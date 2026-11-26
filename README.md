@@ -41,7 +41,18 @@ pnpm supabase login      # opens the browser
 pnpm db:link             # links the MakerZone dev project
 ```
 
-Then fill in `.env.local` (git-ignored) from *Project Settings → API Keys* in the dashboard.
+Then copy `.env.example` to `.env.local` (git-ignored) and fill it in from *Project Settings → API Keys* in the dashboard.
+
+## Environment variables
+
+All variables are listed in [`.env.example`](.env.example) and validated with Zod in [`src/lib/env/schema.ts`](src/lib/env/schema.ts). `pnpm dev` and `pnpm build` stop with a list of every missing or malformed value, and they also stop if a `NEXT_PUBLIC_` name looks like a secret.
+
+| Import | Use for | Where |
+|---|---|---|
+| `publicEnv` from `@/lib/env/public` | `NEXT_PUBLIC_*` values (inlined into the browser bundle) | anywhere |
+| `serverEnv` from `@/lib/env/server` | secrets | server code only (`server-only`: importing it in a Client Component fails the build) |
+
+ESLint blocks direct `process.env` reads in `src/` outside `src/lib/env/`. To add a variable: add it to the schema, map it in `public.ts` or `server.ts`, document it in `.env.example`, and set it in Vercel/GitHub for each environment.
 
 | Command | Purpose |
 |---|---|
