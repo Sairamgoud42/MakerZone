@@ -75,6 +75,21 @@ pnpm db:link             # links the MakerZone dev project
 
 Then copy `.env.example` to `.env.local` (git-ignored) and fill it in from _Project Settings → API Keys_ in the dashboard.
 
+| Command               | Purpose                                                              |
+| --------------------- | -------------------------------------------------------------------- |
+| `pnpm db:new <name>`  | New empty migration in `supabase/migrations/`                        |
+| `pnpm db:push:dry`    | Show which migrations would be applied to the linked project         |
+| `pnpm db:push`        | Apply pending migrations to the linked project                       |
+| `pnpm db:types`       | Regenerate `src/types/database.ts` from the linked project           |
+| `pnpm db:test:remote` | Run the pgTAP tests against the linked project (no Docker needed)    |
+| `pnpm db:test`        | Run the pgTAP tests against a local stack (needs Docker; used by CI) |
+
+**How to write migrations:** read [docs/database/migrations.md](docs/database/migrations.md) first. It covers naming, forward-only changes, the standard columns, the `updated_at` trigger, and the default privileges (new `public` functions and `anon` access need explicit grants). Every schema change (tables, RLS policies, functions, grants) is a migration file. Never change the schema by hand in the dashboard. The secret key is server-only.
+
+**Schemas:** `public` (tenant tables, RLS, exposed via the Data API), plus `platform`, `audit` and `app_private`, which are not exposed. Extensions live in `extensions`.
+
+**CI** applies every migration to a fresh local database (`supabase db reset`), runs the pgTAP tests in `supabase/tests/database/`, and checks that `src/types/database.ts` matches the schema.
+
 ## Environment variables
 
 All variables are listed in [`.env.example`](.env.example) and validated with Zod in [`src/lib/env/schema.ts`](src/lib/env/schema.ts). `pnpm dev` and `pnpm build` stop with a list of every missing or malformed value, and they also stop if a `NEXT_PUBLIC_` name looks like a secret.
@@ -85,15 +100,6 @@ All variables are listed in [`.env.example`](.env.example) and validated with Zo
 | `serverEnv` from `@/lib/env/server` | secrets                                                  | server code only (`server-only`: importing it in a Client Component fails the build) |
 
 ESLint blocks direct `process.env` reads in `src/` outside `src/lib/env/`. To add a variable: add it to the schema, map it in `public.ts` or `server.ts`, document it in `.env.example`, and set it in Vercel/GitHub for each environment.
-
-| Command              | Purpose                                                      |
-| -------------------- | ------------------------------------------------------------ |
-| `pnpm db:new <name>` | New empty migration in `supabase/migrations/`                |
-| `pnpm db:push:dry`   | Show which migrations would be applied to the linked project |
-| `pnpm db:push`       | Apply pending migrations to the linked project               |
-| `pnpm db:types`      | Regenerate `src/types/database.ts` from the linked project   |
-
-Rules: every schema change (tables, RLS policies, functions) is a migration file. Never change the schema by hand in the dashboard. The secret key is server-only.
 
 ## UI & theming
 
