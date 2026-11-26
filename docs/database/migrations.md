@@ -1,0 +1,58 @@
+# Database migration conventions
+
+Applies to every file in `supabase/migrations/`. Design rules (keys, money, time, deletes) are in §22 of the requirements doc; this page covers how migrations are written and shipped.
+
+## Workflow
+
+1. `pnpm db:new <verb>_<object>`, e.g. `create_tenants`, `add_branch_timezone`. This creates `supabase/migrations/<timestamp>_<name>.sql`.
+2. Write the SQL and a pgTAP test in `supabase/tests/database/` (`NNN_<topic>.test.sql`).
+3. Open a PR. CI starts a local Supabase database, applies **all** migrations from scratch (`supabase db reset`), runs `supabase test db`, and checks that `src/types/database.ts` matches the schema.
+4. After review: `pnpm db:push:dry`, then `pnpm db:push` to the dev project; `pnpm db:types` if `public` changed.
+
+## Rules
+
+- **Forward-only.** Never edit a migration that has been applied anywhere (dev included). Fix with a new migration.
+- **Expand → migrate → contract** for breaking changes: add the new column, backfill, switch the code, drop the old column in a later release. App rollbacks stay safe.
+- **No dashboard changes.** Every schema change, policy, grant and function is in a migration.
+- **One topic per migration.** It is easier to review and to bisect.
+- **Idempotent where cheap** (`if not exists`, `create or replace`), but never at the cost of hiding a mistake.
+
+## Every table
+
+- `id uuid primary key default gen_random_uuid()`.
+- Tenant tables: `tenant_id uuid not null`, `unique (tenant_id, id)`, and composite FKs `(tenant_id, x_id)` to tenant parents.
+- `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()` and the trigger:
+
+  ```sql
+  create trigger set_updated_at before update on public.<table>
+    for each row execute function app_private.set_updated_at();
+  ```
+
+- `alter table … enable row level security;` in the **same** migration, with its policies (Task 2.8 adds a CI check).
+- Enumerations: `text` + `check (status in (…))`.
+- `comment on table` / `comment on column` for anything not obvious.
+
+## Schemas and privileges
+
+| Schema        | Holds                                          | Exposed via Data API | Default access                                                                    |
+| ------------- | ---------------------------------------------- | -------------------- | --------------------------------------------------------------------------------- |
+| `public`      | tenant business tables, RPC functions          | yes                  | tables: `authenticated` (RLS decides rows), **not** `anon`. Functions: **nobody** |
+| `platform`    | plans, modules, feature flags, platform admins | no                   | nobody                                                                            |
+| `audit`       | append-only audit trail                        | no                   | nobody                                                                            |
+| `app_private` | security-definer helpers, trigger functions    | no                   | nobody                                                                            |
+
+The foundation migration sets these defaults (for objects created by `postgres`, the migration role). So:
+
+- **Every function callable from the API needs an explicit grant**, e.g. `grant execute on function public.create_appointment(…) to authenticated;`.
+- **Public (anonymous) access** goes only through security-definer functions granted to `anon`, never through tables.
+- `platform`, `audit` and `app_private` stay closed until a migration grants exactly what is needed (e.g. usage on `app_private` for RLS helpers in Task 2.8).
+
+## Functions
+
+- `set search_path = ''` on every function, and schema-qualify everything inside (`public.tenants`, `auth.uid()`).
+- `security definer` only in `app_private` (or for the few public RPCs that need it). Keep them small and validate inputs.
+- Multi-row workflows (booking, invoice, payment, provisioning) are one `plpgsql` function = one transaction (§11.2 rule 4).
+
+## Extensions
+
+Installed in the `extensions` schema: `pgcrypto`, `citext`, `btree_gist`, `pg_trgm`. Use them schema-qualified (`extensions.citext`) or rely on the API search path (`public, extensions`).

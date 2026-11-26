@@ -1,6 +1,6 @@
 # CI for every pull request and every push to main (requirements §21.2).
-# Steps 5–6 of §21.2 (Supabase CLI stack, pgTAP, integration tests) are added
-# with the first migration in Phase 2. Deployments are done by Vercel's Git
+# Integration tests against the database (§21.2 step 6) join the database job
+# with the first API routes (Phase 3). Deployments are done by Vercel's Git
 # integration, not by this workflow.
 name: CI
 
@@ -70,3 +70,49 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  database:
+    name: Migrations, pgTAP, generated types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # Also installs the Supabase CLI binary (pinned dev dependency).
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Docker is preinstalled on GitHub runners. Only Postgres is started.
+      - name: Start local database
+        run: pnpm supabase db start
+
+      - name: Apply all migrations from scratch
+        run: pnpm supabase db reset
+
+      - name: pgTAP tests
+        run: pnpm supabase test db
+
+      # Compares from the `public:` block on. The header carries the PostgREST
+      # version of the cloud project, which the Postgres-only local stack lacks.
+      - name: Generated types match the schema
+        run: |
+          pnpm --silent supabase gen types --lang typescript --schema public > "$RUNNER_TEMP/database.ts"
+          schema_part() { sed -n '/^  public: {/,$p' "$1"; }
+          if [ -z "$(schema_part "$RUNNER_TEMP/database.ts")" ]; then
+            echo "::error::Generated types have no public schema block"; exit 1
+          fi
+          if ! diff -u <(schema_part src/types/database.ts) <(schema_part "$RUNNER_TEMP/database.ts"); then
+            echo "::error file=src/types/database.ts::Out of date. Push the migration to dev and run pnpm db:types."
+            exit 1
+          fi
+
+      - name: Stop local database
+        if: always()
+        run: pnpm supabase stop --no-backup
