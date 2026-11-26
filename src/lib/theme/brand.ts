@@ -37,9 +37,7 @@ function relativeLuminance(hex: string): number {
   const body = normaliseHex(hex).slice(1);
   const [r, g, b] = [0, 2, 4].map((i) => {
     const channel = parseInt(body.slice(i, i + 2), 16) / 255;
-    return channel <= 0.04045
-      ? channel / 12.92
-      : ((channel + 0.055) / 1.055) ** 2.4;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
@@ -61,9 +59,7 @@ export function readableForeground(backgroundHex: string): string {
  * Inline style that applies a tenant brand colour to a subtree.
  * Returns `undefined` (keep platform default) for missing or invalid input.
  */
-export function brandStyle(
-  primaryColour: string | null | undefined,
-): CSSProperties | undefined {
+export function brandStyle(primaryColour: string | null | undefined): CSSProperties | undefined {
   if (!isHexColour(primaryColour)) return undefined;
   const brand = normaliseHex(primaryColour);
   return {

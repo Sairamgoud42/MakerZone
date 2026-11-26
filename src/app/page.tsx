@@ -42,12 +42,9 @@ export default function Home() {
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-10">
       <header className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            MakerZone
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            UI kit preview: components, light/dark theme and tenant brand
-            colours.
+          <h1 className="font-heading text-2xl font-semibold tracking-tight">MakerZone</h1>
+          <p className="text-sm text-muted-foreground">
+            UI kit preview: components, light/dark theme and tenant brand colours.
           </p>
         </div>
         <ThemeToggle />
@@ -115,9 +112,7 @@ export default function Home() {
       </div>
 
       <section className="flex flex-col gap-3">
-        <h2 className="font-heading text-lg font-semibold">
-          Tenant brand colours
-        </h2>
+        <h2 className="font-heading text-lg font-semibold">Tenant brand colours</h2>
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
           {SAMPLE_BRANDS.map(({ name, colour }) => (
             <Card key={name} style={brandStyle(colour)} size="sm">
