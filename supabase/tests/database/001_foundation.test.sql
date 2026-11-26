@@ -1,10 +1,11 @@
--- Task 2.1: schemas, extensions, default privileges, updated_at trigger.
+-- Task 2.1: schemas, extensions, default privileges, updated_at trigger
+-- (migrations 20261126122412_foundation and 20261126124946_explicit_api_grants).
 -- Run: pnpm supabase test db (local stack, CI) · each test file runs in a transaction and rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(24);
+select plan(25);
 
 -- ── Schemas ────────────────────────────────────────────────────────────────
 select has_schema('platform');
@@ -32,8 +33,10 @@ create function public.zz_probe_fn() returns int language sql as 'select 1';
 
 select table_privs_are('public', 'zz_probe_table', 'anon', array[]::text[],
   'new public tables are not granted to anon');
-select ok(has_table_privilege('authenticated', 'public.zz_probe_table', 'select'),
-  'new public tables are granted to authenticated (RLS decides rows)');
+select table_privs_are('public', 'zz_probe_table', 'authenticated', array[]::text[],
+  'new public tables are not granted to authenticated (each migration grants explicitly)');
+select table_privs_are('public', 'zz_probe_table', 'service_role', array[]::text[],
+  'new public tables are not granted to service_role either');
 select function_privs_are('public', 'zz_probe_fn', array[]::text[], 'anon', array[]::text[],
   'new public functions are not executable by anon');
 select function_privs_are('public', 'zz_probe_fn', array[]::text[], 'authenticated', array[]::text[],
