@@ -104,6 +104,34 @@ Full layout in §28 of the requirements doc. Business logic lives **only** in `s
 
 Module folders exist for the MVP modules. Add `salon/`, `clinic/`, `inventory/`, `ecommerce/` and `integrations/` in their phases.
 
+## API errors & logging
+
+**Route handlers** are wrapped in `route()` and validate input with the parse helpers (`@/lib/http`):
+
+```ts
+export const POST = route(async (request) => {
+  const input = await parseJson(request, createCustomerSchema);
+  return Response.json(await createCustomer(input), { status: 201 });
+});
+```
+
+`route()` gives each request an ID (reusing a safe incoming `x-request-id`) and returns it in the `x-request-id` header. It logs one line per request and turns anything thrown into the standard error body:
+
+```json
+{
+  "error": {
+    "code": "QUOTA_EXCEEDED",
+    "message": "…",
+    "details": { "limit": 500 },
+    "requestId": "…"
+  }
+}
+```
+
+**Errors.** Services throw `new AppError(code, { message?, details?, cause? })` from `@/lib/errors` for expected failures. `src/lib/errors/codes.ts` lists the codes and their HTTP status: 401, 402 (quota or read-only subscription), 403, 404, 409, 422 (`VALIDATION_FAILED`, with `details.issues`), 429 (rate limit only) and 500. A Zod error becomes `VALIDATION_FAILED`. Anything else becomes `INTERNAL`: the client gets a generic message and the request ID, and the real error and stack are logged. Next.js `notFound()` / `redirect()` pass through untouched.
+
+**Logging.** Use `logger` from `@/lib/logger` (server only), never `console.*`. Lines are JSON in production and readable in `next dev`. Every line written during a request carries `request_id`, `method` and `route`, and `tenant_id` / `user_id` once the Guard sets them (`updateRequestContext`). Pass errors as `{ err }`. Fields named like `password`, `token`, `authorization`, `cookie` or `api_key` are redacted. `LOG_LEVEL` (default `info`) sets the lowest level written.
+
 ## Conventions
 
 - Branch from `main`; open a PR; CI must be green to merge.
