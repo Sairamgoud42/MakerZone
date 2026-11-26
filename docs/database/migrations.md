@@ -29,19 +29,28 @@ Applies to every file in `supabase/migrations/`. Design rules (keys, money, time
   ```
 
 - `alter table … enable row level security;` in the **same** migration, with its policies (Task 2.8 adds a CI check).
+- **Explicit grants** in the same migration. No role can reach a new table by default:
+
+  ```sql
+  grant select, insert, update, delete on public.<table> to authenticated;  -- RLS decides rows
+  grant select, insert, update, delete on public.<table> to service_role;   -- only if webhooks/cron need it
+  ```
+
+  Grant only the actions the API needs (e.g. no `delete` on ledger tables). Never grant tables to `anon`.
+
 - Enumerations: `text` + `check (status in (…))`.
 - `comment on table` / `comment on column` for anything not obvious.
 
 ## Schemas and privileges
 
-| Schema        | Holds                                          | Exposed via Data API | Default access                                                                    |
-| ------------- | ---------------------------------------------- | -------------------- | --------------------------------------------------------------------------------- |
-| `public`      | tenant business tables, RPC functions          | yes                  | tables: `authenticated` (RLS decides rows), **not** `anon`. Functions: **nobody** |
-| `platform`    | plans, modules, feature flags, platform admins | no                   | nobody                                                                            |
-| `audit`       | append-only audit trail                        | no                   | nobody                                                                            |
-| `app_private` | security-definer helpers, trigger functions    | no                   | nobody                                                                            |
+| Schema        | Holds                                          | Exposed via Data API | Default access                                                         |
+| ------------- | ---------------------------------------------- | -------------------- | ---------------------------------------------------------------------- |
+| `public`      | tenant business tables, RPC functions          | yes                  | **nobody** (tables, sequences and functions are granted per migration) |
+| `platform`    | plans, modules, feature flags, platform admins | no                   | nobody                                                                 |
+| `audit`       | append-only audit trail                        | no                   | nobody                                                                 |
+| `app_private` | security-definer helpers, trigger functions    | no                   | nobody                                                                 |
 
-The foundation migration sets these defaults (for objects created by `postgres`, the migration role). So:
+The Task 2.1 migrations set these defaults for objects created by `postgres`, the migration role. They are the same on the cloud projects and on the CLI local stack used by CI, whose built-in defaults differ. So:
 
 - **Every function callable from the API needs an explicit grant**, e.g. `grant execute on function public.create_appointment(…) to authenticated;`. This applies in every schema: Postgres's built-in "EXECUTE to PUBLIC" for new functions is revoked database-wide for `postgres`.
 - **Public (anonymous) access** goes only through security-definer functions granted to `anon`, never through tables.
