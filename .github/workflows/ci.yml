@@ -99,14 +99,18 @@ jobs:
       - name: pgTAP tests
         run: pnpm supabase test db
 
-      # Compares from the `public:` block on. The header carries the PostgREST
-      # version of the cloud project, which the Postgres-only local stack lacks.
+      # Both files are formatted the same way first: local generation is unformatted,
+      # remote generation is formatted. Then compares from the `public:` block on,
+      # because the header carries the PostgREST version of the cloud project,
+      # which the Postgres-only local stack lacks.
       - name: Generated types match the schema
         run: |
           pnpm --silent supabase gen types --lang typescript --schema public > "$RUNNER_TEMP/database.ts"
-          schema_part() { sed -n '/^  public: {/,$p' "$1"; }
+          schema_part() { pnpm --silent exec prettier --no-config --parser typescript < "$1" | sed -n '/^  public: {/,$p'; }
           if [ -z "$(schema_part "$RUNNER_TEMP/database.ts")" ]; then
-            echo "::error::Generated types have no public schema block"; exit 1
+            echo "::error::Generated types have no public schema block"
+            head -40 "$RUNNER_TEMP/database.ts"
+            exit 1
           fi
           if ! diff -u <(schema_part src/types/database.ts) <(schema_part "$RUNNER_TEMP/database.ts"); then
             echo "::error file=src/types/database.ts::Out of date. Push the migration to dev and run pnpm db:types."
