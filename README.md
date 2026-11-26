@@ -30,6 +30,28 @@ pnpm dev          # http://localhost:3000
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | TypeScript check (no emit) |
 
+## Database (Supabase)
+
+No Docker needed: local development uses a cloud Supabase **dev** project (`businessflow-dev`, Mumbai). The CLI is a dev dependency, so always run it through `pnpm`.
+
+**One-time setup**
+
+```bash
+pnpm supabase login      # opens the browser
+pnpm db:link             # pick businessflow-dev; asks for the database password
+```
+
+Then fill in `.env.local` (git-ignored) from *Project Settings → API Keys* in the dashboard.
+
+| Command | Purpose |
+|---|---|
+| `pnpm db:new <name>` | New empty migration in `supabase/migrations/` |
+| `pnpm db:push:dry` | Show which migrations would be applied to the linked project |
+| `pnpm db:push` | Apply pending migrations to the linked project |
+| `pnpm db:types` | Regenerate `src/types/database.ts` from the linked project |
+
+Rules: every schema change (tables, RLS policies, functions) is a migration file. Never change the schema by hand in the dashboard. The secret key is server-only.
+
 ## UI & theming
 
 - **Components:** [shadcn/ui](https://ui.shadcn.com) on Radix (style `radix-nova`), generated into `src/components/ui/`. Add more with `pnpm dlx shadcn@latest add <name>`. Treat them as our own code.

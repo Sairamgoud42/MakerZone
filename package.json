@@ -7,7 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:link": "supabase link --project-ref slfqgvoqxuamdtxnteye",
+    "db:new": "supabase migration new",
+    "db:push:dry": "supabase db push --remote --dry-run",
+    "db:push": "supabase db push --remote",
+    "db:types": "supabase gen types --remote --lang typescript --schema public > src/types/database.ts"
   },
   "engines": {
     "node": ">=24 <25",
@@ -33,6 +38,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "supabase": "^3.4.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },
