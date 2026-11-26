@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "db:link": "supabase link --project-ref slfqgvoqxuamdtxnteye",
     "db:new": "supabase migration new",
     "db:push:dry": "supabase db push --remote --dry-run",
@@ -25,6 +25,7 @@
     "pnpm": ">=10 <11"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.18.0",
     "@tanstack/react-query": "^5.108.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

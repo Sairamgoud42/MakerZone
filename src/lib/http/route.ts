@@ -13,6 +13,7 @@
  */
 import "server-only";
 
+import * as Sentry from "@sentry/nextjs";
 import { unstable_rethrow } from "next/navigation";
 
 import { ERROR_CODES, toAppError, type AppError, type ErrorBody } from "@/lib/errors";
@@ -28,6 +29,8 @@ export interface RouteOptions {
    * request path (which includes IDs, so set it on routes with dynamic segments).
    */
   name?: string;
+  /** Log successful requests at debug instead of info (health checks, polling). */
+  quiet?: boolean;
 }
 
 type Handler<Context> = (request: Request, context: Context) => unknown;
@@ -89,14 +92,16 @@ export function route<Context = unknown>(handler: Handler<Context>, options: Rou
         };
 
         if (failure?.isServerError) {
-          // Sentry capture is added in Task 1.10.
-          logger.error("request failed", {
-            ...fields,
-            error_code: failure.code,
-            err: failure.cause ?? failure,
+          const err = failure.cause ?? failure;
+          logger.error("request failed", { ...fields, error_code: failure.code, err });
+          // No-op until NEXT_PUBLIC_SENTRY_DSN is set.
+          Sentry.captureException(err, {
+            tags: { request_id: requestId, route: routeName, error_code: failure.code },
           });
         } else if (failure) {
           logger.info("request rejected", { ...fields, error_code: failure.code });
+        } else if (options.quiet) {
+          logger.debug("request completed", fields);
         } else {
           logger.info("request completed", fields);
         }

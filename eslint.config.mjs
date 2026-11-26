@@ -16,7 +16,6 @@ const elements = [
   // Files directly in src/modules, i.e. registry.ts. (Full-path matching only
   // matches folders, so a single file is described through its folder.)
   { type: "registry", pattern: "src/modules" },
-  // src/proxy.ts (Phase 3) will need an element here before it can be added.
   { type: "components", pattern: "src/components" },
   { type: "hooks", pattern: "src/hooks" },
   { type: "services", pattern: "src/services" },
@@ -25,6 +24,12 @@ const elements = [
   { type: "types", pattern: "src/types" },
   // Patterns match the full path from the project root, not just its end.
 ].map((element) => ({ ...element, partialMatch: false }));
+
+// Single files Next.js requires directly in src/. File descriptors match full
+// file paths, so they cover what folder-based elements cannot.
+const files = [
+  { category: "next-entry", pattern: "src/{instrumentation,instrumentation-client,proxy}.ts" },
+];
 
 const to = (...types) => types.map((type) => ({ to: { element: { type } } }));
 // Another module may only be reached through its public index.ts.
@@ -38,6 +43,7 @@ const boundaryRules = {
   settings: {
     "boundaries/include": ["src/**/*"],
     "boundaries/elements": elements,
+    "boundaries/files": files,
     "import/resolver": {
       typescript: { alwaysTryTypes: true, project: "./tsconfig.json" },
     },
@@ -48,8 +54,10 @@ const boundaryRules = {
       {
         default: "disallow",
         message:
-          "{{ from.element.types.[0] }} must not import {{ to.element.types.[0] }}{{#if to.element.captured.module}} ({{ to.element.captured.module }}){{/if}}. Modules are used through their index.ts; business logic stays in src/modules (see README → Project structure).",
+          "{{#if from.element.types.[0]}}{{ from.element.types.[0] }}{{else}}{{ from.file.categories.[0] }}{{/if}} must not import {{ to.element.types.[0] }}{{#if to.element.captured.module}} ({{ to.element.captured.module }}){{/if}}. Modules are used through their index.ts; business logic stays in src/modules (see README → Project structure).",
         policies: [
+          // instrumentation, instrumentation-client, proxy: set up the runtime, call modules.
+          { from: { file: { categories: "next-entry" } }, allow: [moduleApi, ...base] },
           // Routes stay thin: they call modules; infrastructure adapters are reached through modules.
           {
             from: { element: { type: "app" } },
