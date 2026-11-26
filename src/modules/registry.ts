@@ -1,0 +1,313 @@
+/**
+ * Module registry: the single code-side definition of every product module
+ * (requirements §4 catalogue, §12.2 dependency matrix, §17).
+ *
+ * Code defines WHAT exists (keys, dependencies, permissions, features, usage
+ * metrics, navigation). The database defines WHO has it: plans, prices and
+ * limits are DB-only and edited in Super Admin. A seed/sync script (Phase 2)
+ * upserts `modules`, `module_dependencies`, `permissions` and `usage_metrics`
+ * from this file. `module_dependencies` holds these values as the seeded
+ * defaults.
+ *
+ * Registry keys are product modules, not code folders: `core`, for example,
+ * is implemented by `src/modules/core` and `src/modules/customers`.
+ *
+ * Pure data (no server or client imports) so navigation can read it anywhere.
+ * The registry is validated when this file loads, so an invalid entry fails
+ * `next build` and the tests.
+ */
+
+export const MODULE_KEYS = [
+  "platform",
+  "business_admin",
+  "core",
+  "notifications",
+  "appointments",
+  "crm",
+  "reporting",
+  "salon",
+  "clinic",
+  "clinic_records",
+  "inventory",
+  "ecommerce",
+  "integrations",
+  "support",
+] as const;
+
+export type ModuleKey = (typeof MODULE_KEYS)[number];
+
+/** platform = run by us, always present · core = always on for every tenant · sellable / addon = needs an entitlement. */
+export type ModuleKind = "platform" | "core" | "sellable" | "addon";
+
+export type Release = "MVP" | "CR" | "ADV" | "ENT";
+
+export const PERMISSION_ACTIONS = [
+  "view",
+  "create",
+  "update",
+  "delete",
+  "export",
+  "approve",
+  "manage",
+] as const;
+
+export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
+
+/** `{module}.{resource}.{action}`, e.g. `appointments.appointment.create` (§15.1). */
+export type PermissionKey<K extends ModuleKey = ModuleKey> =
+  `${K}.${string}.${PermissionAction}`;
+
+/** `{module}.{feature}`, e.g. `appointments.recurring`. */
+export type FeatureKey<K extends ModuleKey = ModuleKey> = `${K}.${string}`;
+
+export interface NavItem<K extends ModuleKey = ModuleKey> {
+  label: string;
+  href: string;
+  /** Item is shown only when the user holds this permission. */
+  permission: PermissionKey<K>;
+}
+
+export interface ModuleDefinition<K extends ModuleKey = ModuleKey> {
+  key: K;
+  name: string;
+  kind: ModuleKind;
+  release: Release;
+  /** Hard dependencies: must be active before this module can be activated. */
+  requires: readonly ModuleKey[];
+  /** Optional integrations: extra features when both modules are active. */
+  optional: readonly ModuleKey[];
+  permissions: readonly PermissionKey<K>[];
+  features: readonly FeatureKey<K>[];
+  /** Keys of `usage_metrics` this module counts, e.g. `appointments_per_month`. */
+  usageMetrics: readonly string[];
+  nav: readonly NavItem<K>[];
+}
+
+type Registry = { [K in ModuleKey]: ModuleDefinition<K> };
+
+/** Fills the parts each module adds when it is built (permissions, features, metrics, nav). */
+function mod<K extends ModuleKey>(
+  key: K,
+  def: Omit<ModuleDefinition<K>, "key" | "permissions" | "features" | "usageMetrics" | "nav"> &
+    Partial<Pick<ModuleDefinition<K>, "permissions" | "features" | "usageMetrics" | "nav">>,
+): ModuleDefinition<K> {
+  return { key, permissions: [], features: [], usageMetrics: [], nav: [], ...def };
+}
+
+// Dependencies follow the §12.2 matrix (R → requires, O → optional).
+const registry: Registry = {
+  platform: mod("platform", {
+    name: "SaaS Super Admin",
+    kind: "platform",
+    release: "MVP",
+    requires: [],
+    optional: [],
+  }),
+  business_admin: mod("business_admin", {
+    name: "Business Administration",
+    kind: "core",
+    release: "MVP",
+    requires: ["platform"],
+    optional: [],
+  }),
+  core: mod("core", {
+    name: "Shared Business Core",
+    kind: "core",
+    release: "MVP",
+    requires: ["platform", "notifications"],
+    optional: [],
+  }),
+  notifications: mod("notifications", {
+    name: "Notifications",
+    kind: "platform",
+    release: "MVP",
+    requires: ["platform"],
+    optional: [],
+  }),
+  appointments: mod("appointments", {
+    name: "Appointment Management",
+    kind: "sellable",
+    release: "MVP",
+    requires: ["platform", "core", "notifications"],
+    optional: ["crm", "reporting"],
+  }),
+  crm: mod("crm", {
+    name: "Customer Management / CRM",
+    kind: "sellable",
+    release: "MVP",
+    requires: ["platform", "core", "notifications"],
+    optional: ["appointments", "reporting", "inventory", "ecommerce"],
+  }),
+  reporting: mod("reporting", {
+    name: "Reports & Analytics",
+    kind: "sellable",
+    release: "MVP",
+    requires: ["platform", "core"],
+    optional: ["appointments", "crm", "inventory", "ecommerce"],
+  }),
+  salon: mod("salon", {
+    name: "Salon Management",
+    kind: "sellable",
+    release: "CR",
+    requires: ["platform", "core", "appointments", "notifications"],
+    optional: ["crm", "reporting", "inventory"],
+  }),
+  clinic: mod("clinic", {
+    name: "Clinic Management",
+    kind: "sellable",
+    release: "CR",
+    requires: ["platform", "core", "appointments", "notifications"],
+    optional: ["crm", "reporting", "inventory"],
+  }),
+  clinic_records: mod("clinic_records", {
+    name: "Clinical Records",
+    kind: "sellable",
+    release: "ENT",
+    requires: ["platform", "core", "appointments", "clinic"],
+    optional: [],
+  }),
+  inventory: mod("inventory", {
+    name: "Inventory Management",
+    kind: "sellable",
+    release: "ADV",
+    requires: ["platform", "core", "notifications"],
+    optional: ["crm", "reporting", "ecommerce"],
+  }),
+  ecommerce: mod("ecommerce", {
+    name: "E-commerce + Online Store",
+    kind: "sellable",
+    release: "ADV",
+    requires: ["platform", "core", "inventory", "notifications"],
+    optional: ["crm", "reporting"],
+  }),
+  integrations: mod("integrations", {
+    name: "Integrations & API",
+    kind: "addon",
+    release: "ADV",
+    requires: ["platform", "core"],
+    optional: ["appointments", "crm", "reporting", "inventory", "ecommerce"],
+  }),
+  support: mod("support", {
+    name: "Support & Help Centre",
+    kind: "platform",
+    release: "CR",
+    requires: ["platform"],
+    optional: [],
+  }),
+};
+
+// ── Validation ─────────────────────────────────────────────────────────────
+
+const SEGMENT = "[a-z][a-z0-9_]*";
+const ACTIONS = PERMISSION_ACTIONS.join("|");
+
+/** Returns every problem in the registry (empty = valid). Exported for tests. */
+export function findRegistryProblems(
+  modules: Readonly<Record<string, ModuleDefinition>>,
+): string[] {
+  const problems: string[] = [];
+  const keys = new Set(Object.keys(modules));
+  const allPermissions = new Map<string, string>();
+
+  for (const [key, m] of Object.entries(modules)) {
+    if (m.key !== key) problems.push(`${key}: key field is "${m.key}"`);
+
+    for (const field of ["requires", "optional"] as const) {
+      const seen = new Set<string>();
+      for (const dep of m[field]) {
+        if (!keys.has(dep)) problems.push(`${key}.${field}: unknown module "${dep}"`);
+        if (dep === key) problems.push(`${key}.${field}: depends on itself`);
+        if (seen.has(dep)) problems.push(`${key}.${field}: "${dep}" listed twice`);
+        seen.add(dep);
+      }
+    }
+    for (const dep of m.optional) {
+      if (m.requires.includes(dep)) {
+        problems.push(`${key}: "${dep}" is both required and optional`);
+      }
+    }
+
+    const permissionFormat = new RegExp(`^${key}\\.${SEGMENT}\\.(${ACTIONS})$`);
+    for (const p of m.permissions) {
+      if (!permissionFormat.test(p)) {
+        problems.push(`${key}: permission "${p}" must be ${key}.<resource>.<action>`);
+      }
+      const owner = allPermissions.get(p);
+      if (owner) problems.push(`${key}: permission "${p}" already defined by ${owner}`);
+      allPermissions.set(p, key);
+    }
+
+    const featureFormat = new RegExp(`^${key}\\.${SEGMENT}$`);
+    for (const f of m.features) {
+      if (!featureFormat.test(f)) problems.push(`${key}: feature "${f}" must be ${key}.<feature>`);
+    }
+
+    for (const metric of m.usageMetrics) {
+      if (!new RegExp(`^${SEGMENT}$`).test(metric)) {
+        problems.push(`${key}: usage metric "${metric}" must be snake_case`);
+      }
+    }
+
+    for (const item of m.nav) {
+      if (!(m.permissions as readonly string[]).includes(item.permission)) {
+        problems.push(`${key}: nav "${item.label}" uses undeclared permission "${item.permission}"`);
+      }
+      if (!item.href.startsWith("/")) {
+        problems.push(`${key}: nav "${item.label}" href must start with "/"`);
+      }
+    }
+  }
+
+  // Hard dependencies must form a DAG (§25.5). Optional ones may be mutual.
+  const state = new Map<string, "visiting" | "done">();
+  const visit = (key: string, path: string[]) => {
+    if (state.get(key) === "done" || !keys.has(key)) return;
+    if (state.get(key) === "visiting") {
+      problems.push(`dependency cycle: ${[...path.slice(path.indexOf(key)), key].join(" → ")}`);
+      return;
+    }
+    state.set(key, "visiting");
+    for (const dep of modules[key].requires) visit(dep, [...path, key]);
+    state.set(key, "done");
+  };
+  for (const key of keys) visit(key, []);
+
+  return problems;
+}
+
+const problems = findRegistryProblems(registry);
+if (problems.length > 0) {
+  throw new Error(`Invalid module registry:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+}
+
+export const moduleRegistry: Readonly<Registry> = registry;
+
+// ── Queries ────────────────────────────────────────────────────────────────
+
+export function isModuleKey(value: string): value is ModuleKey {
+  return (MODULE_KEYS as readonly string[]).includes(value);
+}
+
+export function getModule<K extends ModuleKey>(key: K): ModuleDefinition<K> {
+  return moduleRegistry[key];
+}
+
+/** Every module `key` needs, directly or transitively, in activation order (dependencies first). */
+export function requiredModules(key: ModuleKey): ModuleKey[] {
+  const order: ModuleKey[] = [];
+  const visit = (k: ModuleKey) => {
+    for (const dep of moduleRegistry[k].requires) {
+      if (!order.includes(dep)) {
+        visit(dep);
+        order.push(dep);
+      }
+    }
+  };
+  visit(key);
+  return order;
+}
+
+/** Modules that hard-depend on `key`, directly or transitively: disabling `key` is blocked while any is active. */
+export function dependantModules(key: ModuleKey): ModuleKey[] {
+  return MODULE_KEYS.filter((k) => k !== key && requiredModules(k).includes(key));
+}

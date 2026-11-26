@@ -1,10 +1,100 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import boundaries from "eslint-plugin-boundaries";
+
+/**
+ * Architecture boundaries (requirements §11.2, §28). Each folder of src/ is an
+ * element type. Imports between them are denied unless a policy below allows it.
+ */
+const elements = [
+  { type: "app", pattern: "src/app" },
+  // Each folder in src/modules is one module. exclusive: its files are only "module",
+  // not also "registry" (the parent folder below).
+  { type: "module", pattern: "src/modules/*", capture: ["module"], exclusive: true },
+  // Files directly in src/modules, i.e. registry.ts. (Full-path matching only
+  // matches folders, so a single file is described through its folder.)
+  { type: "registry", pattern: "src/modules" },
+  // src/proxy.ts (Phase 3) will need an element here before it can be added.
+  { type: "components", pattern: "src/components" },
+  { type: "hooks", pattern: "src/hooks" },
+  { type: "services", pattern: "src/services" },
+  { type: "lib", pattern: "src/lib" },
+  { type: "config", pattern: "src/config" },
+  { type: "types", pattern: "src/types" },
+  // Patterns match the full path from the project root, not just its end.
+].map((element) => ({ ...element, partialMatch: false }));
+
+const to = (...types) => types.map((type) => ({ to: { element: { type } } }));
+// Another module may only be reached through its public index.ts.
+const moduleApi = { to: { element: { type: "module", fileInternalPath: "index.{ts,tsx}" } } };
+const base = to("lib", "config", "types");
+const registry = { to: { element: { type: "registry", fileInternalPath: "registry.ts" } } };
+
+const boundaryRules = {
+  files: ["src/**/*.{ts,tsx}"],
+  plugins: { boundaries },
+  settings: {
+    "boundaries/include": ["src/**/*"],
+    "boundaries/elements": elements,
+    "import/resolver": {
+      typescript: { alwaysTryTypes: true, project: "./tsconfig.json" },
+    },
+  },
+  rules: {
+    "boundaries/dependencies": [
+      "error",
+      {
+        default: "disallow",
+        message:
+          "{{ from.element.types.[0] }} must not import {{ to.element.types.[0] }}{{#if to.element.captured.module}} ({{ to.element.captured.module }}){{/if}}. Modules are used through their index.ts; business logic stays in src/modules (see README → Project structure).",
+        policies: [
+          // Routes stay thin: they call modules; infrastructure adapters are reached through modules.
+          {
+            from: { element: { type: "app" } },
+            allow: [...to("app", "components", "hooks"), registry, moduleApi, ...base],
+          },
+          {
+            from: { element: { type: "components" } },
+            allow: [...to("components", "hooks"), registry, moduleApi, ...base],
+          },
+          { from: { element: { type: "hooks" } }, allow: [...to("hooks"), moduleApi, ...base] },
+          // Business logic: anything inside its own folder, other modules via index.ts, never UI.
+          {
+            from: { element: { type: "module" } },
+            allow: [
+              {
+                to: {
+                  element: {
+                    type: "module",
+                    captured: { module: "{{ from.element.captured.module }}" },
+                  },
+                },
+              },
+              moduleApi,
+              registry,
+              ...to("services"),
+              ...base,
+            ],
+          },
+          { from: { element: { type: "registry" } }, allow: to("types") },
+          { from: { element: { type: "services" } }, allow: [...to("services"), ...base] },
+          { from: { element: { type: "lib" } }, allow: base },
+          { from: { element: { type: "config" } }, allow: to("config", "types") },
+          { from: { element: { type: "types" } }, allow: to("types") },
+        ],
+      },
+    ],
+    // Every file in src/ must belong to one of the element types above.
+    "boundaries/no-unknown-files": "error",
+    "boundaries/no-unknown-dependencies": "error",
+  },
+};
 
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  boundaryRules,
   // Read env through the validated modules, never process.env directly.
   {
     files: ["src/**/*.{ts,tsx}"],
