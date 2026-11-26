@@ -31,6 +31,28 @@ pnpm dev          # http://localhost:3000
 | `pnpm typecheck`    | TypeScript check (no emit)                  |
 | `pnpm format`       | Format everything with Prettier             |
 | `pnpm format:check` | Fail if any file is not formatted (CI uses) |
+| `pnpm test`         | Unit + component tests (Vitest, run once)   |
+| `pnpm test:watch`   | Vitest in watch mode                        |
+| `pnpm test:e2e`     | E2E tests (Playwright)                      |
+
+## Testing
+
+- **Vitest** (`vitest.config.mts`) has two projects:
+  - `unit` runs `src/**/*.test.ts` (and later `tests/integration/`) in Node.
+  - `components` runs `src/**/*.test.tsx` in jsdom with React Testing Library.
+  - Put tests next to the code (`route.ts` → `route.test.ts`, or a module's `__tests__/`).
+  - Tests get placeholder env values from the config. They never read `.env.local` or reach the Supabase project.
+  - `server-only` is stubbed so server code can be tested.
+- **Playwright** (`playwright.config.ts`, tests in `tests/e2e/`): Chromium for now.
+  - Locally it starts `pnpm dev` on port 3100, or reuses one already running there.
+  - With `CI=1` it runs `pnpm start` instead, so run `pnpm build` first.
+  - One-time setup: `pnpm exec playwright install chromium`.
+  - Next.js allows one `next dev` per project, so stop your own dev server first or start it with `pnpm dev --port 3100`.
+- What to test at each layer is in §30 of the requirements doc.
+
+## Data fetching (TanStack Query)
+
+`QueryProvider` (root layout) makes TanStack Query available to Client Components. Server Components fetch data directly and do not need it. Call our API with `apiFetch` from `@/lib/query`. It throws `ApiError` with the standard `code`, `status`, `details` and `requestId`. Queries retry network errors and 5xx up to twice and never retry 4xx. Mutations never retry. Devtools appear in `next dev` only.
 
 ## Formatting & git hooks
 

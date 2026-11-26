@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+
+import { EnvError, parseEnv, serverEnvSchema, validateEnv } from "./schema";
+
+const valid = {
+  NEXT_PUBLIC_SUPABASE_URL: "https://abcdefgh.supabase.co",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_abc",
+  SUPABASE_SECRET_KEY: "sb_secret_abc",
+};
+
+describe("validateEnv", () => {
+  it("accepts a complete environment", () => {
+    expect(() => validateEnv(valid)).not.toThrow();
+  });
+
+  it("accepts the local Supabase stack over http", () => {
+    expect(() =>
+      validateEnv({ ...valid, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" }),
+    ).not.toThrow();
+  });
+
+  it("lists every problem in one error", () => {
+    const run = () =>
+      validateEnv({
+        NEXT_PUBLIC_SUPABASE_URL: "not-a-url",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "  ",
+        SUPABASE_SECRET_KEY: "sb_publishable_wrong",
+      });
+
+    expect(run).toThrow(EnvError);
+    expect(run).toThrow(/NEXT_PUBLIC_SUPABASE_URL must be an http\(s\) URL/);
+    expect(run).toThrow(/NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is required/);
+    expect(run).toThrow(/SUPABASE_SECRET_KEY must be a secret key/);
+  });
+
+  it("refuses NEXT_PUBLIC_ names that look like secrets", () => {
+    expect(() => validateEnv({ ...valid, NEXT_PUBLIC_STRIPE_SECRET_KEY: "x" })).toThrow(
+      /NEXT_PUBLIC_STRIPE_SECRET_KEY/,
+    );
+    expect(() => validateEnv({ ...valid, NEXT_PUBLIC_DB_PASSWORD: "x" })).toThrow(EnvError);
+  });
+
+  it("allows ordinary public names", () => {
+    expect(() => validateEnv({ ...valid, NEXT_PUBLIC_MAPBOX_TOKEN: "pk.x" })).not.toThrow();
+  });
+});
+
+describe("serverEnvSchema", () => {
+  it("defaults LOG_LEVEL and NODE_ENV when unset or blank", () => {
+    const env = parseEnv(
+      serverEnvSchema,
+      { SUPABASE_SECRET_KEY: "sb_secret_x", LOG_LEVEL: "" },
+      "server",
+    );
+    expect(env.LOG_LEVEL).toBe("info");
+    expect(env.NODE_ENV).toBe("development");
+  });
+
+  it("rejects an unknown LOG_LEVEL", () => {
+    expect(() =>
+      parseEnv(
+        serverEnvSchema,
+        { SUPABASE_SECRET_KEY: "sb_secret_x", LOG_LEVEL: "verbose" },
+        "server",
+      ),
+    ).toThrow(/LOG_LEVEL must be one of: debug, info, warn, error/);
+  });
+});

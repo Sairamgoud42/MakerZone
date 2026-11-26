@@ -2,6 +2,16 @@ import { z } from "zod";
 
 import { ERROR_CODES, type ErrorCode } from "./codes";
 
+/** The body of every API error response (§19.1). Shared by the server and API clients. */
+export interface ErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+    details?: Record<string, unknown>;
+    requestId: string;
+  };
+}
+
 export interface AppErrorOptions {
   /** Shown to the user for 4xx codes. Defaults to the code's standard message. */
   message?: string;

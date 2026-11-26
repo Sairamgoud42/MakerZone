@@ -78,7 +78,8 @@ const boundaryRules = {
               ...base,
             ],
           },
-          { from: { element: { type: "registry" } }, allow: to("types") },
+          // registry.test.ts sits next to registry.ts.
+          { from: { element: { type: "registry" } }, allow: [registry, ...to("types")] },
           { from: { element: { type: "services" } }, allow: [...to("services"), ...base] },
           { from: { element: { type: "lib" } }, allow: base },
           { from: { element: { type: "config" } }, allow: to("config", "types") },
