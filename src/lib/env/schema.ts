@@ -18,8 +18,38 @@ const required = (name: string) =>
     .trim()
     .min(1, { error: `${name} is required` });
 
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
+/** Optional enum: unset or blank → `fallback`. */
+const optionalEnum = <const T extends readonly [string, ...string[]]>(
+  name: string,
+  values: T,
+  fallback: T[number],
+) =>
+  z.preprocess(
+    blankToUndefined,
+    z
+      .enum(values, { error: `${name} must be one of: ${values.join(", ")}` })
+      .default(fallback as never),
+  );
+
+/** Optional string: unset or blank → undefined. */
+const optionalString = <S extends z.ZodType>(schema: S) =>
+  z.preprocess(blankToUndefined, schema.optional());
+
 /** Variables inlined into the browser bundle. Never put secrets here. */
 export const publicEnvSchema = z.object({
+  // Set by Vercel ("Automatically expose System Environment Variables"). Unset locally and in CI.
+  NEXT_PUBLIC_VERCEL_ENV: optionalEnum(
+    "NEXT_PUBLIC_VERCEL_ENV",
+    ["production", "preview", "development", "local"],
+    "local",
+  ),
+  NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA: optionalString(z.string()),
+  // Sentry is off when unset. A DSN is public by design (it only allows sending events).
+  NEXT_PUBLIC_SENTRY_DSN: optionalString(
+    z.url({ protocol: /^https$/, error: "NEXT_PUBLIC_SENTRY_DSN must be an https URL" }),
+  ),
   // https://<ref>.supabase.co in cloud projects; http://127.0.0.1:54321 for the CI local stack.
   NEXT_PUBLIC_SUPABASE_URL: required("NEXT_PUBLIC_SUPABASE_URL").pipe(
     z.url({
@@ -34,19 +64,6 @@ export const publicEnvSchema = z.object({
     },
   ),
 });
-
-/** Optional enum: unset or blank → `fallback`. */
-const optionalEnum = <const T extends readonly [string, ...string[]]>(
-  name: string,
-  values: T,
-  fallback: T[number],
-) =>
-  z.preprocess(
-    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
-    z
-      .enum(values, { error: `${name} must be one of: ${values.join(", ")}` })
-      .default(fallback as never),
-  );
 
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 

@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 import { validateEnv } from "./src/lib/env/schema";
@@ -6,7 +7,6 @@ import { validateEnv } from "./src/lib/env/schema";
 validateEnv(process.env);
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -19,4 +19,16 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Build-time only: uploads source maps so Sentry shows original code. Without
+// SENTRY_AUTH_TOKEN (local, CI) nothing is uploaded and no Sentry account is needed.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  telemetry: false,
+  widenClientFileUpload: uploadSourceMaps,
+  sourcemaps: { disable: !uploadSourceMaps },
+});

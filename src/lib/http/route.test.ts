@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -8,6 +9,8 @@ import { logger } from "@/lib/logger";
 import { REQUEST_ID_HEADER, resolveRequestId } from "./request-id";
 import { route } from "./route";
 
+vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
+
 const request = (headers: Record<string, string> = {}) =>
   new Request("http://localhost/api/v1/things", { headers });
 
@@ -15,7 +18,7 @@ let logLines: Array<{ level: string; msg: string; fields: Record<string, unknown
 
 beforeEach(() => {
   logLines = [];
-  for (const level of ["info", "warn", "error"] as const) {
+  for (const level of ["debug", "info", "warn", "error"] as const) {
     vi.spyOn(logger, level).mockImplementation((msg, fields = {}) => {
       logLines.push({ level, msg, fields });
     });
@@ -121,6 +124,37 @@ describe("route()", () => {
 
     expect(body.error.message).toBe(ERROR_CODES.INTERNAL.message);
     expect(body.error).not.toHaveProperty("details");
+  });
+
+  it("reports unexpected errors to Sentry with the request ID, but not expected ones", async () => {
+    const crash = new Error("boom");
+    const res = await route(
+      () => {
+        throw crash;
+      },
+      { name: "/api/v1/things" },
+    )(request(), undefined);
+
+    expect(Sentry.captureException).toHaveBeenCalledWith(crash, {
+      tags: {
+        request_id: res.headers.get(REQUEST_ID_HEADER),
+        route: "/api/v1/things",
+        error_code: "INTERNAL",
+      },
+    });
+
+    vi.mocked(Sentry.captureException).mockClear();
+    await route(() => {
+      throw new AppError("FORBIDDEN");
+    })(request(), undefined);
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it("logs successful quiet routes at debug", async () => {
+    await route(() => ({}), { quiet: true })(request(), undefined);
+    expect(logLines).toEqual([
+      expect.objectContaining({ level: "debug", msg: "request completed" }),
+    ]);
   });
 
   it("lets Next.js control flow such as notFound() through", async () => {

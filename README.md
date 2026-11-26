@@ -154,9 +154,43 @@ export const POST = route(async (request) => {
 
 **Logging.** Use `logger` from `@/lib/logger` (server only), never `console.*`. Lines are JSON in production and readable in `next dev`. Every line written during a request carries `request_id`, `method` and `route`, and `tenant_id` / `user_id` once the Guard sets them (`updateRequestContext`). Pass errors as `{ err }`. Fields named like `password`, `token`, `authorization`, `cookie` or `api_key` are redacted. `LOG_LEVEL` (default `info`) sets the lowest level written.
 
+## CI, deployment & monitoring
+
+**CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:
+
+1. install
+2. format check
+3. lint
+4. typecheck
+5. unit and component tests
+6. build
+7. Playwright E2E against the build
+
+It uses placeholder env values and needs no secrets. The Supabase / pgTAP / integration steps of §21.2 are added in Phase 2.
+
+**Deployment** uses Vercel's Git integration: every PR gets a **Preview** deployment, and every merge to `main` deploys **Production**. Functions run in Mumbai (`bom1`, `vercel.json`). To roll back, use Instant Rollback in the Vercel dashboard.
+
+**Monitoring**
+
+- `GET /api/health` returns `{ status: "ok", environment, version, time }` (uncached). Point an uptime monitor at it.
+- Sentry reports unexpected server errors (5xx from `route()`, plus errors that reach Next.js via `onRequestError`), browser errors and `global-error.tsx`.
+- Sentry stays off until `NEXT_PUBLIC_SENTRY_DSN` is set. It sends no user info, cookies, request bodies or query strings, and has no Session Replay.
+
+**One-time setup** (in the dashboards, not in code):
+
+1. **Vercel:** import the GitHub repo as a new project. The framework and pnpm are detected automatically.
+2. **Vercel → Settings → Environment Variables**, for Production and Preview:
+   - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`. Until the staging and production Supabase projects exist, use the dev project's values, and use only synthetic data.
+   - Optional: `LOG_LEVEL`.
+3. **Sentry:** create a Next.js project. Then in Vercel set:
+   - `NEXT_PUBLIC_SENTRY_DSN`
+   - `SENTRY_AUTH_TOKEN` (an org auth token with source-map upload rights), `SENTRY_ORG`, `SENTRY_PROJECT`. These are build-time only.
+4. Keep **"Automatically expose System Environment Variables"** on (the default). That supplies `NEXT_PUBLIC_VERCEL_ENV` and the commit SHA.
+5. **Branch protection** (require the CI check before merging) needs GitHub Pro or a public repository. Until then, check that CI is green before merging.
+
 ## Conventions
 
-- Branch from `main`; open a PR; CI must be green to merge.
+- Branch from `main`; open a PR; CI must be green before you merge (not yet enforced by GitHub, see above).
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `docs:` …), checked by the `commit-msg` hook.
 - Business logic lives in `src/modules/*` only (see §28 of the requirements doc).
 - Never commit secrets. Use `.env.local` (git-ignored); `.env.example` lists required variables.
