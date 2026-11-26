@@ -6,5 +6,6 @@ export {
   validationError,
   validationIssues,
   type AppErrorOptions,
+  type ErrorBody,
   type ValidationIssue,
 } from "./app-error";

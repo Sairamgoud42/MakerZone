@@ -15,20 +15,12 @@ import "server-only";
 
 import { unstable_rethrow } from "next/navigation";
 
-import { ERROR_CODES, toAppError, type AppError, type ErrorCode } from "@/lib/errors";
+import { ERROR_CODES, toAppError, type AppError, type ErrorBody } from "@/lib/errors";
 import { logger, runWithRequestContext } from "@/lib/logger";
 
 import { REQUEST_ID_HEADER, resolveRequestId } from "./request-id";
 
-/** The body of every error response (§19.1). */
-export interface ErrorBody {
-  error: {
-    code: ErrorCode;
-    message: string;
-    details?: Record<string, unknown>;
-    requestId: string;
-  };
-}
+export type { ErrorBody };
 
 export interface RouteOptions {
   /**
