@@ -43,7 +43,7 @@ Applies to every file in `supabase/migrations/`. Design rules (keys, money, time
 
 The foundation migration sets these defaults (for objects created by `postgres`, the migration role). So:
 
-- **Every function callable from the API needs an explicit grant**, e.g. `grant execute on function public.create_appointment(…) to authenticated;`.
+- **Every function callable from the API needs an explicit grant**, e.g. `grant execute on function public.create_appointment(…) to authenticated;`. This applies in every schema: Postgres's built-in "EXECUTE to PUBLIC" for new functions is revoked database-wide for `postgres`.
 - **Public (anonymous) access** goes only through security-definer functions granted to `anon`, never through tables.
 - `platform`, `audit` and `app_private` stay closed until a migration grants exactly what is needed (e.g. usage on `app_private` for RLS helpers in Task 2.8).
 

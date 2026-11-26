@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(23);
+select plan(24);
 
 -- ── Schemas ────────────────────────────────────────────────────────────────
 select has_schema('platform');
@@ -12,10 +12,11 @@ select has_schema('audit');
 select has_schema('app_private');
 
 -- ── Extensions (all in the extensions schema) ─────────────────────────────
-select has_extension('extensions', 'pgcrypto');
-select has_extension('extensions', 'citext');
-select has_extension('extensions', 'btree_gist');
-select has_extension('extensions', 'pg_trgm');
+-- Three-argument form: with two, pgTAP reads (extension, description).
+select has_extension('extensions', 'pgcrypto',   'pgcrypto is installed in extensions');
+select has_extension('extensions', 'citext',     'citext is installed in extensions');
+select has_extension('extensions', 'btree_gist', 'btree_gist is installed in extensions');
+select has_extension('extensions', 'pg_trgm',    'pg_trgm is installed in extensions');
 
 -- ── Private schemas are closed to API roles ───────────────────────────────
 select schema_privs_are('platform',    'anon',          array[]::text[]);
@@ -37,6 +38,10 @@ select function_privs_are('public', 'zz_probe_fn', array[]::text[], 'anon', arra
   'new public functions are not executable by anon');
 select function_privs_are('public', 'zz_probe_fn', array[]::text[], 'authenticated', array[]::text[],
   'new public functions are not executable by authenticated');
+
+create function app_private.zz_probe_fn() returns int language sql as 'select 1';
+select function_privs_are('app_private', 'zz_probe_fn', array[]::text[], 'authenticated', array[]::text[],
+  'new functions in other schemas are not executable by default either');
 
 -- ── updated_at trigger ─────────────────────────────────────────────────────
 select function_returns('app_private', 'set_updated_at', array[]::text[], 'trigger');

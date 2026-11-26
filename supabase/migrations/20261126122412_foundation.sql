@@ -38,12 +38,15 @@ alter default privileges for role postgres in schema public
   revoke all on tables from anon;
 alter default privileges for role postgres in schema public
   revoke all on sequences from anon;
-alter default privileges for role postgres in schema public
-  revoke execute on functions from public, anon, authenticated;
 
--- Same rule for functions in the private schemas.
-alter default privileges for role postgres in schema platform, audit, app_private
+-- Postgres itself grants EXECUTE on every new function to PUBLIC. That grant is
+-- global, and a per-schema rule cannot take away a global one, so it is revoked
+-- globally (every schema) for objects created by postgres.
+alter default privileges for role postgres
   revoke execute on functions from public;
+-- Supabase's own per-schema grants to the API roles.
+alter default privileges for role postgres in schema public
+  revoke execute on functions from anon, authenticated;
 
 -- ── updated_at trigger ─────────────────────────────────────────────────────
 -- Every table with updated_at gets:
