@@ -75,16 +75,15 @@ pnpm db:link             # links the MakerZone dev project
 
 Then copy `.env.example` to `.env.local` (git-ignored) and fill it in from _Project Settings → API Keys_ in the dashboard.
 
-| Command               | Purpose                                                              |
-| --------------------- | -------------------------------------------------------------------- |
-| `pnpm db:new <name>`  | New empty migration in `supabase/migrations/`                        |
-| `pnpm db:push:dry`    | Show which migrations would be applied to the linked project         |
-| `pnpm db:push`        | Apply pending migrations to the linked project                       |
-| `pnpm db:types`       | Regenerate `src/types/database.ts` from the linked project           |
-| `pnpm db:test:remote` | Run the pgTAP tests against the linked project (no Docker needed)    |
-| `pnpm db:test`        | Run the pgTAP tests against a local stack (needs Docker; used by CI) |
+| Command              | Purpose                                                              |
+| -------------------- | -------------------------------------------------------------------- |
+| `pnpm db:new <name>` | New empty migration in `supabase/migrations/`                        |
+| `pnpm db:push:dry`   | Show which migrations would be applied to the linked project         |
+| `pnpm db:push`       | Apply pending migrations to the linked project                       |
+| `pnpm db:types`      | Regenerate `src/types/database.ts` from the linked project           |
+| `pnpm db:test`       | Run the pgTAP tests against a local stack (needs Docker; used by CI) |
 
-**How to write migrations:** read [docs/database/migrations.md](docs/database/migrations.md) first. It covers naming, forward-only changes, the standard columns, the `updated_at` trigger, and the default privileges (new `public` functions and `anon` access need explicit grants). Every schema change (tables, RLS policies, functions, grants) is a migration file. Never change the schema by hand in the dashboard. The secret key is server-only.
+**How to write migrations:** read [docs/database/migrations.md](docs/database/migrations.md) first. It covers naming, forward-only changes, the standard columns, the `updated_at` trigger, and the default privileges: no API role can reach a new table, sequence or function until its migration grants it. Every schema change (tables, RLS policies, functions, grants) is a migration file. Never change the schema by hand in the dashboard. The secret key is server-only.
 
 **Schemas:** `public` (tenant tables, RLS, exposed via the Data API), plus `platform`, `audit` and `app_private`, which are not exposed. Extensions live in `extensions`.
 

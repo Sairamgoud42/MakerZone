@@ -19,8 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:test": "supabase test db",
-    "db:test:remote": "supabase test db --remote"
+    "db:test": "supabase test db"
   },
   "engines": {
     "node": ">=24 <25",
