@@ -43,7 +43,7 @@ export default function Home() {
       <header className="flex items-center justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            BusinessFlow
+            MakerZone
           </h1>
           <p className="text-muted-foreground text-sm">
             UI kit preview: components, light/dark theme and tenant brand

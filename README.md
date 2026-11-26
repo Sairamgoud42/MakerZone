@@ -1,4 +1,4 @@
-# BusinessFlow
+# MakerZone
 
 Multi-tenant business management SaaS (appointments, CRM, billing, reports; inventory and e-commerce later).
 Modular monolith: Next.js (App Router, TypeScript) + Supabase (Postgres + RLS, Auth, Storage).
@@ -32,13 +32,13 @@ pnpm dev          # http://localhost:3000
 
 ## Database (Supabase)
 
-No Docker needed: local development uses a cloud Supabase **dev** project (`businessflow-dev`, Mumbai). The CLI is a dev dependency, so always run it through `pnpm`.
+No Docker needed: local development uses a cloud Supabase **dev** project (`MakerZone`, ref `slfqgvoqxuamdtxnteye`, Mumbai). The CLI is a dev dependency, so always run it through `pnpm`.
 
 **One-time setup**
 
 ```bash
 pnpm supabase login      # opens the browser
-pnpm db:link             # pick businessflow-dev; asks for the database password
+pnpm db:link             # links the MakerZone dev project
 ```
 
 Then fill in `.env.local` (git-ignored) from *Project Settings → API Keys* in the dashboard.

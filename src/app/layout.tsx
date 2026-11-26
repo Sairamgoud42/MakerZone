@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "BusinessFlow",
-    template: "%s · BusinessFlow",
+    default: "MakerZone",
+    template: "%s · MakerZone",
   },
   description:
     "Appointments, customers, billing and reports for salons, clinics and service businesses.",

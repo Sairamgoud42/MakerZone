@@ -1,4 +1,4 @@
-# BusinessFlow – Multi-Tenant Business Management SaaS
+# MakerZone – Multi-Tenant Business Management SaaS
 ## Complete Requirements, Architecture & Phase-Wise Implementation Plan
 
 > **Document status:** Phase 0 – v0.3, awaiting your review and approval
@@ -64,7 +64,7 @@
 
 ## 1. Product Vision & Go-to-Market
 
-**BusinessFlow** is a multi-tenant SaaS platform where different businesses can register, subscribe and run their daily operations from one centralised, configurable product.
+**MakerZone** is a multi-tenant SaaS platform where different businesses can register, subscribe and run their daily operations from one centralised, configurable product.
 
 - **One platform, one codebase, one database** (modular monolith). There are no separate apps per business type.
 - Businesses buy **individual applications**, **combined applications** or a **custom set of modules**.
@@ -198,7 +198,7 @@ The Business Admin / Branch Manager / Staff "interfaces" are **one workspace wit
 
 ### 5.1 MVP – Pilot with appointment-based businesses (manual subscriptions)
 
-**Goal:** 3–10 real salons/clinics/consultants run daily operations on BusinessFlow.
+**Goal:** 3–10 real salons/clinics/consultants run daily operations on MakerZone.
 
 | Area | Included |
 |---|---|
@@ -1015,7 +1015,7 @@ All durations (trial, grace, read-only) are configurable per plan.
 ```mermaid
 sequenceDiagram
     participant U as Tenant Owner
-    participant APP as BusinessFlow API
+    participant APP as MakerZone API
     participant RZ as Razorpay
     participant WH as Webhook Handler
     participant DB as Postgres
@@ -1102,7 +1102,7 @@ flowchart LR
 - A Host header is **never trusted** unless it matches a verified, active record.
 
 ### 18.2 Custom Domain Lifecycle
-`pending_verification` → (DNS TXT `_businessflow-verify.<domain>` = token; checked by a cron job) → `verified` → add to Vercel project via **Vercel Domains API** → `ssl_pending` → `active` → (optional) `is_primary` → `removing` → `removed`.
+`pending_verification` → (DNS TXT `_makerzone-verify.<domain>` = token; checked by a cron job) → `verified` → add to Vercel project via **Vercel Domains API** → `ssl_pending` → `active` → (optional) `is_primary` → `removing` → `removed`.
 - Replacement: add new → verify → set primary → remove old.
 - **Removal cleanup:** delete from Vercel immediately to prevent **subdomain takeover**. Periodic re-verification (TXT still present, DNS still pointing at us), otherwise alert and deactivate.
 - SSL/expiry monitoring alerts (§8.O).
@@ -2028,10 +2028,10 @@ Status: **P** = Proposed (needs your approval), **A** = Accepted (given in your 
 
 ## 28. Next.js Folder Structure
 
-Based on **your proposed `businessflow/` structure**, refined to keep business logic inside modules (⚠️ D12).
+Based on **your proposed `makerzone/` structure**, refined to keep business logic inside modules (⚠️ D12).
 
 ```
-businessflow/
+makerzone/
 ├── .github/
 │   └── workflows/                 # ci.yml, deploy-staging.yml, deploy-prod.yml
 ├── docs/
@@ -2161,7 +2161,7 @@ About **12–15 hours/week** alongside your job. Estimates include tests and doc
 
 ```mermaid
 gantt
-    title BusinessFlow roadmap (part-time, approximate)
+    title MakerZone roadmap (part-time, approximate)
     dateFormat YYYY-MM-DD
     axisFormat %b %y
     section Foundation
@@ -2411,7 +2411,7 @@ Short answers are enough. My recommended default is in brackets.
 5. **Tenant payment collection** (booking deposits, online orders): tenant's own Razorpay keys vs Razorpay Route? *(Tenant's own keys first; evaluate Route later)*
 6. **Approve proposed ADRs** 003–009, 013–020 and the tool additions (pnpm, Vitest, Playwright, pgTAP, Sentry, Supabase Queues, Vercel WAF)? *(Yes)*
 7. **`supabase/policies/` folder:** keep as documentation, or keep RLS docs only in `docs/database/`? *(Keep docs in `docs/database/`; RLS SQL in migrations)*
-8. **Platform domain name** (e.g. `businessflow.in`)? It is needed for subdomains in Phase 3.
+8. **Platform domain name** (e.g. `makerzone.in`)? It is needed for subdomains in Phase 3.
 9. **SMS & WhatsApp providers:** any preference (Meta Cloud API direct vs a BSP such as Gupshup/Interakt/AiSensy; SMS via MSG91/Twilio/etc.)? *(Decide in Phase 10, but start DLT registration early)*
 10. **Weekly hours available:** is 12–15 h/week realistic?
 11. **Plan contents:** which modules and limits should Starter/Growth/Professional include? (I can propose a default matrix in Phase 2 seed data.)
