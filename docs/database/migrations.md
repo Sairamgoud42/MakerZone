@@ -7,7 +7,8 @@ Applies to every file in `supabase/migrations/`. Design rules (keys, money, time
 1. `pnpm db:new <verb>_<object>`, e.g. `create_tenants`, `add_branch_timezone`. This creates `supabase/migrations/<timestamp>_<name>.sql`.
 2. Write the SQL and a pgTAP test in `supabase/tests/database/` (`NNN_<topic>.test.sql`).
 3. Open a PR. CI starts a local Supabase database, applies **all** migrations from scratch (`supabase db reset`), runs `supabase test db`, and checks that `src/types/database.ts` matches the schema.
-4. After review: `pnpm db:push:dry`, then `pnpm db:push` to the dev project; `pnpm db:types` if `public` changed.
+   If the migration changes `public`, the types check fails and the run uploads a `database-types` artifact. Commit it: `gh run download <run-id> -n database-types -D src/types`. No Docker needed, and the dev project is not touched before review.
+4. After merge: `pnpm db:push:dry`, then `pnpm db:push` to the dev project.
 
 ## Rules
 
@@ -38,6 +39,8 @@ Applies to every file in `supabase/migrations/`. Design rules (keys, money, time
 
   Grant only the actions the API needs (e.g. no `delete` on ledger tables). Never grant tables to `anon`.
 
+  **Exception (Phase 2 only):** the core tables of Tasks 2.2–2.7 are created with RLS on and **no** grants or policies. Their policies need the helper functions and `tenant_users`, so Task 2.8 adds grants and policies for all of them in one migration. Until then the API cannot reach them at all.
+
 - Enumerations: `text` + `check (status in (…))`.
 - `comment on table` / `comment on column` for anything not obvious.
 
@@ -61,6 +64,8 @@ The Task 2.1 migrations set these defaults for objects created by `postgres`, th
 - `set search_path = ''` on every function, and schema-qualify everything inside (`public.tenants`, `auth.uid()`).
 - `security definer` only in `app_private` (or for the few public RPCs that need it). Keep them small and validate inputs.
 - Multi-row workflows (booking, invoice, payment, provisioning) are one `plpgsql` function = one transaction (§11.2 rule 4).
+- **Functions used in CHECK constraints** (e.g. `app_private.is_valid_timezone`) run with the privileges of the role writing the row. Grant them `execute` to `authenticated` and `service_role`, and keep them pure (no table access).
+- Reusable validators so far: `app_private.is_valid_timezone(text)` (IANA names only).
 
 ## Extensions
 
