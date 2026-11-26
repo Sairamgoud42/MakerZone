@@ -9,6 +9,8 @@ export const serverEnv = parseEnv(
   serverEnvSchema,
   {
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+    NODE_ENV: process.env.NODE_ENV,
+    LOG_LEVEL: process.env.LOG_LEVEL,
   },
   "server",
 );

@@ -1,0 +1,115 @@
+/**
+ * Wrapper for every Route Handler (requirements §11.2: handlers stay thin).
+ *
+ *   export const POST = route(async (request) => {
+ *     const input = await parseJson(request, createCustomerSchema);
+ *     return Response.json(await customers.create(input), { status: 201 });
+ *   });
+ *
+ * It gives each request an ID, makes the ID and request context available to
+ * the logger, turns thrown errors into the standard error response, and writes
+ * one log line per request. The handler may return a Response, plain data
+ * (sent as JSON with status 200) or nothing (204).
+ */
+import "server-only";
+
+import { unstable_rethrow } from "next/navigation";
+
+import { ERROR_CODES, toAppError, type AppError, type ErrorCode } from "@/lib/errors";
+import { logger, runWithRequestContext } from "@/lib/logger";
+
+import { REQUEST_ID_HEADER, resolveRequestId } from "./request-id";
+
+/** The body of every error response (§19.1). */
+export interface ErrorBody {
+  error: {
+    code: ErrorCode;
+    message: string;
+    details?: Record<string, unknown>;
+    requestId: string;
+  };
+}
+
+export interface RouteOptions {
+  /**
+   * Name used as `route` in logs, e.g. "/api/v1/customers/[id]". Defaults to the
+   * request path (which includes IDs, so set it on routes with dynamic segments).
+   */
+  name?: string;
+}
+
+type Handler<Context> = (request: Request, context: Context) => unknown;
+
+export function errorResponse(error: AppError, requestId: string): Response {
+  // Unexpected (5xx) errors never reveal their message or details.
+  const body: ErrorBody = {
+    error: error.isServerError
+      ? { code: error.code, message: ERROR_CODES[error.code].message, requestId }
+      : { code: error.code, message: error.message, details: error.details, requestId },
+  };
+  return Response.json(body, { status: error.status });
+}
+
+function toResponse(result: unknown): Response {
+  if (result instanceof Response) return result;
+  if (result === undefined) return new Response(null, { status: 204 });
+  return Response.json(result);
+}
+
+function withRequestId(response: Response, requestId: string): Response {
+  try {
+    response.headers.set(REQUEST_ID_HEADER, requestId);
+    return response;
+  } catch {
+    // Some responses (e.g. Response.redirect) have immutable headers.
+    const copy = new Response(response.body, response);
+    copy.headers.set(REQUEST_ID_HEADER, requestId);
+    return copy;
+  }
+}
+
+export function route<Context = unknown>(handler: Handler<Context>, options: RouteOptions = {}) {
+  return async function handle(request: Request, context: Context): Promise<Response> {
+    // Reading the request makes the route dynamic (never prerendered), as an API must be.
+    const requestId = resolveRequestId(request.headers.get(REQUEST_ID_HEADER));
+    const routeName = options.name ?? new URL(request.url).pathname;
+
+    return runWithRequestContext(
+      { requestId, method: request.method, route: routeName },
+      async () => {
+        const started = performance.now();
+        let response: Response;
+        let failure: AppError | undefined;
+
+        try {
+          response = toResponse(await handler(request, context));
+        } catch (error) {
+          // notFound(), redirect() and other Next.js control flow must reach Next.js.
+          unstable_rethrow(error);
+          failure = toAppError(error);
+          response = errorResponse(failure, requestId);
+        }
+
+        response = withRequestId(response, requestId);
+        const fields = {
+          status: response.status,
+          duration_ms: Math.round(performance.now() - started),
+        };
+
+        if (failure?.isServerError) {
+          // Sentry capture is added in Task 1.10.
+          logger.error("request failed", {
+            ...fields,
+            error_code: failure.code,
+            err: failure.cause ?? failure,
+          });
+        } else if (failure) {
+          logger.info("request rejected", { ...fields, error_code: failure.code });
+        } else {
+          logger.info("request completed", fields);
+        }
+        return response;
+      },
+    );
+  };
+}

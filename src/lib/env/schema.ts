@@ -35,12 +35,31 @@ export const publicEnvSchema = z.object({
   ),
 });
 
-/** Server-only secrets. Read through `@/lib/env/server` only. */
+/** Optional enum: unset or blank → `fallback`. */
+const optionalEnum = <const T extends readonly [string, ...string[]]>(
+  name: string,
+  values: T,
+  fallback: T[number],
+) =>
+  z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z
+      .enum(values, { error: `${name} must be one of: ${values.join(", ")}` })
+      .default(fallback as never),
+  );
+
+export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
+
+/** Server-only values (secrets and runtime settings). Read through `@/lib/env/server` only. */
 export const serverEnvSchema = z.object({
   // Bypasses RLS. Used only by the admin client (src/lib/supabase/admin.ts).
   SUPABASE_SECRET_KEY: required("SUPABASE_SECRET_KEY").startsWith("sb_secret_", {
     error: "SUPABASE_SECRET_KEY must be a secret key (sb_secret_…)",
   }),
+  // Set by Next.js: development for `next dev`, production otherwise, test under test runners.
+  NODE_ENV: optionalEnum("NODE_ENV", ["development", "production", "test"], "development"),
+  // Lowest level written by the logger.
+  LOG_LEVEL: optionalEnum("LOG_LEVEL", LOG_LEVELS, "info"),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
