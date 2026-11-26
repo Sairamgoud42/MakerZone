@@ -1,0 +1,96 @@
+/**
+ * Environment variable schemas.
+ *
+ * Plain module (no `server-only`, no Next.js imports) so it can be used by
+ * `next.config.ts`, the runtime env modules and tests alike.
+ *
+ * Adding a variable:
+ *   1. add it to `publicEnvSchema` (browser-visible, must start with NEXT_PUBLIC_)
+ *      or `serverEnvSchema` (secret, server only)
+ *   2. map it in `public.ts` / `server.ts`
+ *   3. document it in `.env.example`
+ */
+import { z } from "zod";
+
+const required = (name: string) =>
+  z
+    .string({ error: `${name} is required` })
+    .trim()
+    .min(1, { error: `${name} is required` });
+
+/** Variables inlined into the browser bundle. Never put secrets here. */
+export const publicEnvSchema = z.object({
+  // https://<ref>.supabase.co in cloud projects; http://127.0.0.1:54321 for the CI local stack.
+  NEXT_PUBLIC_SUPABASE_URL: required("NEXT_PUBLIC_SUPABASE_URL").pipe(
+    z.url({
+      protocol: /^https?$/,
+      error: "NEXT_PUBLIC_SUPABASE_URL must be an http(s) URL",
+    }),
+  ),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: required(
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  ).startsWith("sb_publishable_", {
+    error:
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a publishable key (sb_publishable_…)",
+  }),
+});
+
+/** Server-only secrets. Read through `@/lib/env/server` only. */
+export const serverEnvSchema = z.object({
+  // Bypasses RLS. Used only by the admin client (src/lib/supabase/admin.ts).
+  SUPABASE_SECRET_KEY: required("SUPABASE_SECRET_KEY").startsWith(
+    "sb_secret_",
+    { error: "SUPABASE_SECRET_KEY must be a secret key (sb_secret_…)" },
+  ),
+});
+
+export type PublicEnv = z.infer<typeof publicEnvSchema>;
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+/** Names that look like secrets must never be exposed with NEXT_PUBLIC_. */
+const SECRET_NAME = /SECRET|SERVICE_ROLE|PRIVATE|PASSWORD/i;
+
+export class EnvError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EnvError";
+  }
+}
+
+/** Parses `source` with `schema`, throwing one readable error listing every problem. */
+export function parseEnv<T extends z.ZodType>(
+  schema: T,
+  source: Record<string, string | undefined>,
+  label: string,
+): z.infer<T> {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const problems = result.error.issues.map((i) => `  - ${i.message}`);
+    throw new EnvError(
+      [
+        `Invalid ${label ? `${label} ` : ""}environment variables:`,
+        ...problems,
+        "Copy .env.example to .env.local and fill in the values.",
+      ].join("\n"),
+    );
+  }
+  return result.data;
+}
+
+/**
+ * Validates the whole environment at startup (`next dev` / `next build`).
+ * Called from next.config.ts so a bad config fails before any page renders.
+ */
+export function validateEnv(source: Record<string, string | undefined>): void {
+  const leaked = Object.keys(source).filter(
+    (name) => name.startsWith("NEXT_PUBLIC_") && SECRET_NAME.test(name),
+  );
+  if (leaked.length > 0) {
+    throw new EnvError(
+      `These look like secrets but would be sent to the browser: ${leaked.join(", ")}. ` +
+        "Remove the NEXT_PUBLIC_ prefix.",
+    );
+  }
+  // One combined parse so every problem is reported at once.
+  parseEnv(publicEnvSchema.extend(serverEnvSchema.shape), source, "");
+}
