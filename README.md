@@ -71,6 +71,29 @@ Rules: every schema change (tables, RLS policies, functions) is a migration file
 - **Tenant branding:** `--primary` follows `--brand`. Wrap tenant-facing UI in `style={brandStyle(branding.primaryColour)}` (`src/lib/theme/brand.ts`). It validates the hex colour and picks readable text; invalid values fall back to the platform default.
 - **Toasts:** `import { toast } from "sonner"` (the `<Toaster />` is already in the root layout).
 
+## Project structure
+
+Full layout in §28 of the requirements doc. Business logic lives **only** in `src/modules/*`.
+
+| Folder | Holds | May import |
+|---|---|---|
+| `src/app` | routes, layouts, route handlers (thin: parse, validate, call a module) | app, components, hooks, modules¹, registry, lib, config, types |
+| `src/components` | `ui/` (shadcn), `shared/`, `layouts/` | components, hooks, modules¹, registry, lib, config, types |
+| `src/hooks` | client hooks (TanStack Query wrappers) | hooks, modules¹, lib, config, types |
+| `src/modules/<name>` | one module: `index.ts` (public API), `services/`, `repositories/`, `validations/`, `types.ts`, `permissions.ts`, `__tests__/` | its own files, other modules¹, registry, services, lib, config, types |
+| `src/modules/registry.ts` | every product module: key, dependencies, permissions, features, usage metrics, nav | types |
+| `src/services` | infrastructure adapters only (Razorpay, Resend, SMS, PDF …) | services, lib, config, types |
+| `src/lib` | framework helpers: env, supabase clients, http, errors, logger | lib, config, types |
+| `src/config` · `src/types` | constants · shared and generated types | config/types · types |
+
+¹ Only through the module's `index.ts` (`import { … } from "@/modules/core"`), never `@/modules/core/services/…`.
+
+`eslint-plugin-boundaries` enforces this table: `pnpm lint` fails on a disallowed import or on a file in `src/` outside these folders. To add a top-level folder, add it to `elements` in `eslint.config.mjs`.
+
+**Module registry.** Registry keys are product modules (§4), not folders: `core` is built in `src/modules/core` and `src/modules/customers`. The registry checks itself when it loads (unknown or duplicate dependencies, hard-dependency cycles, key formats), so a bad entry fails the build. Fill in a module's `permissions`, `features`, `usageMetrics` and `nav` as you build it. Plans, prices and limits stay in the database.
+
+Module folders exist for the MVP modules. Add `salon/`, `clinic/`, `inventory/`, `ecommerce/` and `integrations/` in their phases.
+
 ## Conventions
 
 - Branch from `main`; open a PR; CI must be green to merge.
