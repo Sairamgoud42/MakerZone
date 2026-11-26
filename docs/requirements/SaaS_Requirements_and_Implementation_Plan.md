@@ -1275,14 +1275,15 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    DEV[Local dev<br/>Next.js + Supabase CLI Docker<br/>seed data] -->|PR| PREV[Vercel Preview<br/>→ Staging Supabase]
+    DEV[Local dev<br/>Next.js + cloud Supabase dev project<br/>seed data] -->|PR| PREV[Vercel Preview<br/>→ Staging Supabase]
     PREV -->|merge to main| STG[Staging<br/>staging.platform<br/>Supabase staging project]
     STG -->|manual approval + tag| PROD[Production<br/>platform domain<br/>Supabase prod project<br/>PITR, paid plan]
 ```
 
 | Env | Frontend | DB | Data | Secrets |
 |---|---|---|---|---|
-| Local | `pnpm dev` | Supabase CLI (Docker) | Seed + fixtures | `.env.local` (never committed) |
+| Local | `pnpm dev` | Cloud Supabase **dev** project (no Docker on dev machines); migrations pushed with `supabase db push` | Seed + fixtures | `.env.local` (never committed) |
+| CI | GitHub Actions | Supabase CLI local stack (Docker is preinstalled on GitHub runners) | Seed + fixtures | GitHub Actions secrets |
 | Preview/Staging | Vercel Preview / Staging | Supabase staging project | Synthetic data only | Vercel env (Preview) |
 | Production | Vercel Production | Supabase prod project (Mumbai) | Real | Vercel env (Production) + Supabase Vault |
 
@@ -1293,7 +1294,7 @@ PR opened →
   1. install (pnpm, cached)  2. lint + format check  3. typecheck
   4. unit tests (Vitest)
   5. start Supabase CLI → apply migrations → pgTAP DB/RLS tests → "RLS on every table" check
-  6. integration tests (API + cross-tenant) against local Supabase
+  6. integration tests (API + cross-tenant) against the CI Supabase stack
   7. build
   8. Playwright E2E smoke (critical flows) against Vercel Preview
   → all green required to merge (branch protection)
@@ -2019,7 +2020,7 @@ Status: **P** = Proposed (needs your approval), **A** = Accepted (given in your 
 | 016 | Clinical records as a separate future module | Inside clinic/appointments | P |
 | 017 | Testing: Vitest, pgTAP, Playwright; CI gate | Jest, Cypress | P |
 | 018 | pnpm, Node LTS, Sentry, Vercel WAF rate limiting | npm, Upstash | P |
-| 019 | Environments: local Supabase CLI, staging project, prod project (Mumbai) | Supabase Branching | P |
+| 019 | Environments: cloud dev project (no Docker locally), Supabase CLI stack in CI only, staging project, prod project (Mumbai) | Local Supabase CLI (Docker) on dev machines; Supabase Branching | P |
 | 020 | E-commerce hard-depends on Inventory (configurable) | Soft dependency | P ❓ |
 | 021 | Appointment-first go-to-market | Inventory/e-commerce first | A (your note) |
 
@@ -2203,7 +2204,7 @@ This document → your review → answers to §34 → ADRs accepted → MVP scop
 1.1 GitHub repo + branch protection + PR template + conventional commits
 1.2 Next.js (App Router, TS strict) with pnpm
 1.3 Tailwind + shadcn/ui + theme tokens (light/dark + tenant brand CSS variables)
-1.4 Supabase CLI local stack; create staging + prod projects (Mumbai)
+1.4 Supabase CLI (dev dependency, no Docker) linked to a cloud dev project; create dev + staging + prod projects (Mumbai)
 1.5 Zod-validated environment config + `.env.example`
 1.6 Folder structure (§28) + module registry skeleton + ESLint boundary rules
 1.7 ESLint, Prettier, Husky, lint-staged
@@ -2291,7 +2292,7 @@ Mobile API review → Expo setup → auth (Bearer) → tenant/branch selection �
 | Test type | Tool | What | When |
 |---|---|---|---|
 | Unit | Vitest | Services, tax calculator, slot engine, entitlement/flag evaluation, money/date utils | Every task |
-| API integration | Vitest + local Supabase | Route handlers end-to-end with real DB | Every API task |
+| API integration | Vitest + Supabase (CLI stack in CI; cloud dev project locally) | Route handlers end-to-end with real DB | Every API task |
 | Database | pgTAP | Constraints, functions (`provision_tenant`, `create_appointment`, `stock_move`, `recompute_entitlements`) | Every migration |
 | **RLS security** | pgTAP | Each table: member allowed, non-member denied, anon denied | Every tenant table |
 | **Tenant isolation** | Vitest integration | Tenant A user calling every endpoint with tenant B IDs/headers → 403/404 | Every module |
