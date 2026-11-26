@@ -54,8 +54,7 @@ export const PERMISSION_ACTIONS = [
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
 /** `{module}.{resource}.{action}`, e.g. `appointments.appointment.create` (§15.1). */
-export type PermissionKey<K extends ModuleKey = ModuleKey> =
-  `${K}.${string}.${PermissionAction}`;
+export type PermissionKey<K extends ModuleKey = ModuleKey> = `${K}.${string}.${PermissionAction}`;
 
 /** `{module}.{feature}`, e.g. `appointments.recurring`. */
 export type FeatureKey<K extends ModuleKey = ModuleKey> = `${K}.${string}`;
@@ -250,7 +249,9 @@ export function findRegistryProblems(
 
     for (const item of m.nav) {
       if (!(m.permissions as readonly string[]).includes(item.permission)) {
-        problems.push(`${key}: nav "${item.label}" uses undeclared permission "${item.permission}"`);
+        problems.push(
+          `${key}: nav "${item.label}" uses undeclared permission "${item.permission}"`,
+        );
       }
       if (!item.href.startsWith("/")) {
         problems.push(`${key}: nav "${item.label}" href must start with "/"`);

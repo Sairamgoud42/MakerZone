@@ -27,21 +27,20 @@ export const publicEnvSchema = z.object({
       error: "NEXT_PUBLIC_SUPABASE_URL must be an http(s) URL",
     }),
   ),
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: required(
-    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-  ).startsWith("sb_publishable_", {
-    error:
-      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a publishable key (sb_publishable_…)",
-  }),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: required("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY").startsWith(
+    "sb_publishable_",
+    {
+      error: "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY must be a publishable key (sb_publishable_…)",
+    },
+  ),
 });
 
 /** Server-only secrets. Read through `@/lib/env/server` only. */
 export const serverEnvSchema = z.object({
   // Bypasses RLS. Used only by the admin client (src/lib/supabase/admin.ts).
-  SUPABASE_SECRET_KEY: required("SUPABASE_SECRET_KEY").startsWith(
-    "sb_secret_",
-    { error: "SUPABASE_SECRET_KEY must be a secret key (sb_secret_…)" },
-  ),
+  SUPABASE_SECRET_KEY: required("SUPABASE_SECRET_KEY").startsWith("sb_secret_", {
+    error: "SUPABASE_SECRET_KEY must be a secret key (sb_secret_…)",
+  }),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;

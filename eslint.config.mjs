@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import boundaries from "eslint-plugin-boundaries";
+import prettier from "eslint-config-prettier/flat";
 
 /**
  * Architecture boundaries (requirements §11.2, §28). Each folder of src/ is an
@@ -105,8 +106,7 @@ const eslintConfig = defineConfig([
         {
           object: "process",
           property: "env",
-          message:
-            "Use publicEnv from '@/lib/env/public' or serverEnv from '@/lib/env/server'.",
+          message: "Use publicEnv from '@/lib/env/public' or serverEnv from '@/lib/env/server'.",
         },
       ],
     },
@@ -119,6 +119,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  // Last: turns off ESLint rules that conflict with Prettier (formatting is Prettier's job).
+  prettier,
 ]);
 
 export default eslintConfig;

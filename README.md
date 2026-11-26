@@ -7,10 +7,10 @@ Full requirements and architecture: [docs/requirements/SaaS_Requirements_and_Imp
 
 ## Prerequisites
 
-| Tool | Version |
-|---|---|
-| Node.js | 24 (see `.nvmrc`) |
-| pnpm | 10 |
+| Tool             | Version                                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| Node.js          | 24 (see `.nvmrc`)                                                                                       |
+| pnpm             | 10                                                                                                      |
 | Supabase account | a cloud **dev** project for local development (from Task 1.4). Docker is **not** needed on your machine |
 
 ## Getting started
@@ -22,13 +22,23 @@ pnpm dev          # http://localhost:3000
 
 ## Scripts
 
-| Command | Purpose |
-|---|---|
-| `pnpm dev` | Start the dev server |
-| `pnpm build` | Production build |
-| `pnpm start` | Run the production build |
-| `pnpm lint` | ESLint |
-| `pnpm typecheck` | TypeScript check (no emit) |
+| Command             | Purpose                                     |
+| ------------------- | ------------------------------------------- |
+| `pnpm dev`          | Start the dev server                        |
+| `pnpm build`        | Production build                            |
+| `pnpm start`        | Run the production build                    |
+| `pnpm lint`         | ESLint (incl. architecture boundaries)      |
+| `pnpm typecheck`    | TypeScript check (no emit)                  |
+| `pnpm format`       | Format everything with Prettier             |
+| `pnpm format:check` | Fail if any file is not formatted (CI uses) |
+
+## Formatting & git hooks
+
+- **Prettier** formats code (`.prettierrc.json`: width 100, Tailwind classes sorted, also inside `cn()` / `cva()`). ESLint does not check formatting (`eslint-config-prettier`). Generated files and the requirements doc are excluded (`.prettierignore`).
+- **Husky** hooks are installed by `pnpm install` (the `prepare` script):
+  - `pre-commit` runs **lint-staged** on staged files: `eslint --fix --max-warnings=0` and `prettier --write` (`lint-staged.config.mjs`). Type checking runs in CI.
+  - `commit-msg` runs **commitlint** (Conventional Commits; `commitlint.config.mjs`). The subject may start with a capital letter, e.g. `feat(env): Zod-validated config`.
+- Set your editor to format on save with Prettier so the hook rarely has anything to change.
 
 ## Database (Supabase)
 
@@ -41,25 +51,25 @@ pnpm supabase login      # opens the browser
 pnpm db:link             # links the MakerZone dev project
 ```
 
-Then copy `.env.example` to `.env.local` (git-ignored) and fill it in from *Project Settings → API Keys* in the dashboard.
+Then copy `.env.example` to `.env.local` (git-ignored) and fill it in from _Project Settings → API Keys_ in the dashboard.
 
 ## Environment variables
 
 All variables are listed in [`.env.example`](.env.example) and validated with Zod in [`src/lib/env/schema.ts`](src/lib/env/schema.ts). `pnpm dev` and `pnpm build` stop with a list of every missing or malformed value, and they also stop if a `NEXT_PUBLIC_` name looks like a secret.
 
-| Import | Use for | Where |
-|---|---|---|
-| `publicEnv` from `@/lib/env/public` | `NEXT_PUBLIC_*` values (inlined into the browser bundle) | anywhere |
-| `serverEnv` from `@/lib/env/server` | secrets | server code only (`server-only`: importing it in a Client Component fails the build) |
+| Import                              | Use for                                                  | Where                                                                                |
+| ----------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `publicEnv` from `@/lib/env/public` | `NEXT_PUBLIC_*` values (inlined into the browser bundle) | anywhere                                                                             |
+| `serverEnv` from `@/lib/env/server` | secrets                                                  | server code only (`server-only`: importing it in a Client Component fails the build) |
 
 ESLint blocks direct `process.env` reads in `src/` outside `src/lib/env/`. To add a variable: add it to the schema, map it in `public.ts` or `server.ts`, document it in `.env.example`, and set it in Vercel/GitHub for each environment.
 
-| Command | Purpose |
-|---|---|
-| `pnpm db:new <name>` | New empty migration in `supabase/migrations/` |
-| `pnpm db:push:dry` | Show which migrations would be applied to the linked project |
-| `pnpm db:push` | Apply pending migrations to the linked project |
-| `pnpm db:types` | Regenerate `src/types/database.ts` from the linked project |
+| Command              | Purpose                                                      |
+| -------------------- | ------------------------------------------------------------ |
+| `pnpm db:new <name>` | New empty migration in `supabase/migrations/`                |
+| `pnpm db:push:dry`   | Show which migrations would be applied to the linked project |
+| `pnpm db:push`       | Apply pending migrations to the linked project               |
+| `pnpm db:types`      | Regenerate `src/types/database.ts` from the linked project   |
 
 Rules: every schema change (tables, RLS policies, functions) is a migration file. Never change the schema by hand in the dashboard. The secret key is server-only.
 
@@ -75,16 +85,16 @@ Rules: every schema change (tables, RLS policies, functions) is a migration file
 
 Full layout in §28 of the requirements doc. Business logic lives **only** in `src/modules/*`.
 
-| Folder | Holds | May import |
-|---|---|---|
-| `src/app` | routes, layouts, route handlers (thin: parse, validate, call a module) | app, components, hooks, modules¹, registry, lib, config, types |
-| `src/components` | `ui/` (shadcn), `shared/`, `layouts/` | components, hooks, modules¹, registry, lib, config, types |
-| `src/hooks` | client hooks (TanStack Query wrappers) | hooks, modules¹, lib, config, types |
-| `src/modules/<name>` | one module: `index.ts` (public API), `services/`, `repositories/`, `validations/`, `types.ts`, `permissions.ts`, `__tests__/` | its own files, other modules¹, registry, services, lib, config, types |
-| `src/modules/registry.ts` | every product module: key, dependencies, permissions, features, usage metrics, nav | types |
-| `src/services` | infrastructure adapters only (Razorpay, Resend, SMS, PDF …) | services, lib, config, types |
-| `src/lib` | framework helpers: env, supabase clients, http, errors, logger | lib, config, types |
-| `src/config` · `src/types` | constants · shared and generated types | config/types · types |
+| Folder                     | Holds                                                                                                                         | May import                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `src/app`                  | routes, layouts, route handlers (thin: parse, validate, call a module)                                                        | app, components, hooks, modules¹, registry, lib, config, types        |
+| `src/components`           | `ui/` (shadcn), `shared/`, `layouts/`                                                                                         | components, hooks, modules¹, registry, lib, config, types             |
+| `src/hooks`                | client hooks (TanStack Query wrappers)                                                                                        | hooks, modules¹, lib, config, types                                   |
+| `src/modules/<name>`       | one module: `index.ts` (public API), `services/`, `repositories/`, `validations/`, `types.ts`, `permissions.ts`, `__tests__/` | its own files, other modules¹, registry, services, lib, config, types |
+| `src/modules/registry.ts`  | every product module: key, dependencies, permissions, features, usage metrics, nav                                            | types                                                                 |
+| `src/services`             | infrastructure adapters only (Razorpay, Resend, SMS, PDF …)                                                                   | services, lib, config, types                                          |
+| `src/lib`                  | framework helpers: env, supabase clients, http, errors, logger                                                                | lib, config, types                                                    |
+| `src/config` · `src/types` | constants · shared and generated types                                                                                        | config/types · types                                                  |
 
 ¹ Only through the module's `index.ts` (`import { … } from "@/modules/core"`), never `@/modules/core/services/…`.
 
@@ -97,6 +107,6 @@ Module folders exist for the MVP modules. Add `salon/`, `clinic/`, `inventory/`,
 ## Conventions
 
 - Branch from `main`; open a PR; CI must be green to merge.
-- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `docs:` …).
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `docs:` …), checked by the `commit-msg` hook.
 - Business logic lives in `src/modules/*` only (see §28 of the requirements doc).
 - Never commit secrets. Use `.env.local` (git-ignored); `.env.example` lists required variables.
