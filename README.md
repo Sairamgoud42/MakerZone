@@ -1,4 +1,4 @@
-# BusinessFlow
+# MakerZone
 
 Multi-tenant business management SaaS (appointments, CRM, billing, reports; inventory and e-commerce later).
 Modular monolith: Next.js (App Router, TypeScript) + Supabase (Postgres + RLS, Auth, Storage).
@@ -11,7 +11,7 @@ Full requirements and architecture: [docs/requirements/SaaS_Requirements_and_Imp
 |---|---|
 | Node.js | 24 (see `.nvmrc`) |
 | pnpm | 10 |
-| Docker Desktop (WSL2) | for local Supabase (from Task 1.4) |
+| Supabase account | a cloud **dev** project for local development (from Task 1.4). Docker is **not** needed on your machine |
 
 ## Getting started
 
@@ -29,6 +29,36 @@ pnpm dev          # http://localhost:3000
 | `pnpm start` | Run the production build |
 | `pnpm lint` | ESLint |
 | `pnpm typecheck` | TypeScript check (no emit) |
+
+## Database (Supabase)
+
+No Docker needed: local development uses a cloud Supabase **dev** project (`MakerZone`, ref `slfqgvoqxuamdtxnteye`, Mumbai). The CLI is a dev dependency, so always run it through `pnpm`.
+
+**One-time setup**
+
+```bash
+pnpm supabase login      # opens the browser
+pnpm db:link             # links the MakerZone dev project
+```
+
+Then fill in `.env.local` (git-ignored) from *Project Settings → API Keys* in the dashboard.
+
+| Command | Purpose |
+|---|---|
+| `pnpm db:new <name>` | New empty migration in `supabase/migrations/` |
+| `pnpm db:push:dry` | Show which migrations would be applied to the linked project |
+| `pnpm db:push` | Apply pending migrations to the linked project |
+| `pnpm db:types` | Regenerate `src/types/database.ts` from the linked project |
+
+Rules: every schema change (tables, RLS policies, functions) is a migration file. Never change the schema by hand in the dashboard. The secret key is server-only.
+
+## UI & theming
+
+- **Components:** [shadcn/ui](https://ui.shadcn.com) on Radix (style `radix-nova`), generated into `src/components/ui/`. Add more with `pnpm dlx shadcn@latest add <name>`. Treat them as our own code.
+- **Colours:** use the semantic Tailwind tokens (`bg-background`, `text-muted-foreground`, `bg-primary` …), never raw colours like `bg-zinc-900`, so light/dark and tenant branding work everywhere. Tokens live in `src/app/globals.css`.
+- **Dark mode:** `next-themes` (light / dark / system) via `ThemeProvider` in the root layout; `ThemeToggle` switches it.
+- **Tenant branding:** `--primary` follows `--brand`. Wrap tenant-facing UI in `style={brandStyle(branding.primaryColour)}` (`src/lib/theme/brand.ts`). It validates the hex colour and picks readable text; invalid values fall back to the platform default.
+- **Toasts:** `import { toast } from "sonner"` (the `<Toaster />` is already in the root layout).
 
 ## Conventions
 

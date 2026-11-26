@@ -1,4 +1,4 @@
-# BusinessFlow – Multi-Tenant Business Management SaaS
+# MakerZone – Multi-Tenant Business Management SaaS
 ## Complete Requirements, Architecture & Phase-Wise Implementation Plan
 
 > **Document status:** Phase 0 – v0.3, awaiting your review and approval
@@ -64,7 +64,7 @@
 
 ## 1. Product Vision & Go-to-Market
 
-**BusinessFlow** is a multi-tenant SaaS platform where different businesses can register, subscribe and run their daily operations from one centralised, configurable product.
+**MakerZone** is a multi-tenant SaaS platform where different businesses can register, subscribe and run their daily operations from one centralised, configurable product.
 
 - **One platform, one codebase, one database** (modular monolith). There are no separate apps per business type.
 - Businesses buy **individual applications**, **combined applications** or a **custom set of modules**.
@@ -198,7 +198,7 @@ The Business Admin / Branch Manager / Staff "interfaces" are **one workspace wit
 
 ### 5.1 MVP – Pilot with appointment-based businesses (manual subscriptions)
 
-**Goal:** 3–10 real salons/clinics/consultants run daily operations on BusinessFlow.
+**Goal:** 3–10 real salons/clinics/consultants run daily operations on MakerZone.
 
 | Area | Included |
 |---|---|
@@ -1015,7 +1015,7 @@ All durations (trial, grace, read-only) are configurable per plan.
 ```mermaid
 sequenceDiagram
     participant U as Tenant Owner
-    participant APP as BusinessFlow API
+    participant APP as MakerZone API
     participant RZ as Razorpay
     participant WH as Webhook Handler
     participant DB as Postgres
@@ -1102,7 +1102,7 @@ flowchart LR
 - A Host header is **never trusted** unless it matches a verified, active record.
 
 ### 18.2 Custom Domain Lifecycle
-`pending_verification` → (DNS TXT `_businessflow-verify.<domain>` = token; checked by a cron job) → `verified` → add to Vercel project via **Vercel Domains API** → `ssl_pending` → `active` → (optional) `is_primary` → `removing` → `removed`.
+`pending_verification` → (DNS TXT `_makerzone-verify.<domain>` = token; checked by a cron job) → `verified` → add to Vercel project via **Vercel Domains API** → `ssl_pending` → `active` → (optional) `is_primary` → `removing` → `removed`.
 - Replacement: add new → verify → set primary → remove old.
 - **Removal cleanup:** delete from Vercel immediately to prevent **subdomain takeover**. Periodic re-verification (TXT still present, DNS still pointing at us), otherwise alert and deactivate.
 - SSL/expiry monitoring alerts (§8.O).
@@ -1275,14 +1275,15 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    DEV[Local dev<br/>Next.js + Supabase CLI Docker<br/>seed data] -->|PR| PREV[Vercel Preview<br/>→ Staging Supabase]
+    DEV[Local dev<br/>Next.js + cloud Supabase dev project<br/>seed data] -->|PR| PREV[Vercel Preview<br/>→ Staging Supabase]
     PREV -->|merge to main| STG[Staging<br/>staging.platform<br/>Supabase staging project]
     STG -->|manual approval + tag| PROD[Production<br/>platform domain<br/>Supabase prod project<br/>PITR, paid plan]
 ```
 
 | Env | Frontend | DB | Data | Secrets |
 |---|---|---|---|---|
-| Local | `pnpm dev` | Supabase CLI (Docker) | Seed + fixtures | `.env.local` (never committed) |
+| Local | `pnpm dev` | Cloud Supabase **dev** project (no Docker on dev machines); migrations pushed with `supabase db push` | Seed + fixtures | `.env.local` (never committed) |
+| CI | GitHub Actions | Supabase CLI local stack (Docker is preinstalled on GitHub runners) | Seed + fixtures | GitHub Actions secrets |
 | Preview/Staging | Vercel Preview / Staging | Supabase staging project | Synthetic data only | Vercel env (Preview) |
 | Production | Vercel Production | Supabase prod project (Mumbai) | Real | Vercel env (Production) + Supabase Vault |
 
@@ -1293,7 +1294,7 @@ PR opened →
   1. install (pnpm, cached)  2. lint + format check  3. typecheck
   4. unit tests (Vitest)
   5. start Supabase CLI → apply migrations → pgTAP DB/RLS tests → "RLS on every table" check
-  6. integration tests (API + cross-tenant) against local Supabase
+  6. integration tests (API + cross-tenant) against the CI Supabase stack
   7. build
   8. Playwright E2E smoke (critical flows) against Vercel Preview
   → all green required to merge (branch protection)
@@ -2019,7 +2020,7 @@ Status: **P** = Proposed (needs your approval), **A** = Accepted (given in your 
 | 016 | Clinical records as a separate future module | Inside clinic/appointments | P |
 | 017 | Testing: Vitest, pgTAP, Playwright; CI gate | Jest, Cypress | P |
 | 018 | pnpm, Node LTS, Sentry, Vercel WAF rate limiting | npm, Upstash | P |
-| 019 | Environments: local Supabase CLI, staging project, prod project (Mumbai) | Supabase Branching | P |
+| 019 | Environments: cloud dev project (no Docker locally), Supabase CLI stack in CI only, staging project, prod project (Mumbai) | Local Supabase CLI (Docker) on dev machines; Supabase Branching | P |
 | 020 | E-commerce hard-depends on Inventory (configurable) | Soft dependency | P ❓ |
 | 021 | Appointment-first go-to-market | Inventory/e-commerce first | A (your note) |
 
@@ -2027,10 +2028,10 @@ Status: **P** = Proposed (needs your approval), **A** = Accepted (given in your 
 
 ## 28. Next.js Folder Structure
 
-Based on **your proposed `businessflow/` structure**, refined to keep business logic inside modules (⚠️ D12).
+Based on **your proposed `makerzone/` structure**, refined to keep business logic inside modules (⚠️ D12).
 
 ```
-businessflow/
+makerzone/
 ├── .github/
 │   └── workflows/                 # ci.yml, deploy-staging.yml, deploy-prod.yml
 ├── docs/
@@ -2160,7 +2161,7 @@ About **12–15 hours/week** alongside your job. Estimates include tests and doc
 
 ```mermaid
 gantt
-    title BusinessFlow roadmap (part-time, approximate)
+    title MakerZone roadmap (part-time, approximate)
     dateFormat YYYY-MM-DD
     axisFormat %b %y
     section Foundation
@@ -2203,7 +2204,7 @@ This document → your review → answers to §34 → ADRs accepted → MVP scop
 1.1 GitHub repo + branch protection + PR template + conventional commits
 1.2 Next.js (App Router, TS strict) with pnpm
 1.3 Tailwind + shadcn/ui + theme tokens (light/dark + tenant brand CSS variables)
-1.4 Supabase CLI local stack; create staging + prod projects (Mumbai)
+1.4 Supabase CLI (dev dependency, no Docker) linked to a cloud dev project; create dev + staging + prod projects (Mumbai)
 1.5 Zod-validated environment config + `.env.example`
 1.6 Folder structure (§28) + module registry skeleton + ESLint boundary rules
 1.7 ESLint, Prettier, Husky, lint-staged
@@ -2291,7 +2292,7 @@ Mobile API review → Expo setup → auth (Bearer) → tenant/branch selection �
 | Test type | Tool | What | When |
 |---|---|---|---|
 | Unit | Vitest | Services, tax calculator, slot engine, entitlement/flag evaluation, money/date utils | Every task |
-| API integration | Vitest + local Supabase | Route handlers end-to-end with real DB | Every API task |
+| API integration | Vitest + Supabase (CLI stack in CI; cloud dev project locally) | Route handlers end-to-end with real DB | Every API task |
 | Database | pgTAP | Constraints, functions (`provision_tenant`, `create_appointment`, `stock_move`, `recompute_entitlements`) | Every migration |
 | **RLS security** | pgTAP | Each table: member allowed, non-member denied, anon denied | Every tenant table |
 | **Tenant isolation** | Vitest integration | Tenant A user calling every endpoint with tenant B IDs/headers → 403/404 | Every module |
@@ -2410,7 +2411,7 @@ Short answers are enough. My recommended default is in brackets.
 5. **Tenant payment collection** (booking deposits, online orders): tenant's own Razorpay keys vs Razorpay Route? *(Tenant's own keys first; evaluate Route later)*
 6. **Approve proposed ADRs** 003–009, 013–020 and the tool additions (pnpm, Vitest, Playwright, pgTAP, Sentry, Supabase Queues, Vercel WAF)? *(Yes)*
 7. **`supabase/policies/` folder:** keep as documentation, or keep RLS docs only in `docs/database/`? *(Keep docs in `docs/database/`; RLS SQL in migrations)*
-8. **Platform domain name** (e.g. `businessflow.in`)? It is needed for subdomains in Phase 3.
+8. **Platform domain name** (e.g. `makerzone.in`)? It is needed for subdomains in Phase 3.
 9. **SMS & WhatsApp providers:** any preference (Meta Cloud API direct vs a BSP such as Gupshup/Interakt/AiSensy; SMS via MSG91/Twilio/etc.)? *(Decide in Phase 10, but start DLT registration early)*
 10. **Weekly hours available:** is 12–15 h/week realistic?
 11. **Plan contents:** which modules and limits should Starter/Growth/Professional include? (I can propose a default matrix in Phase 2 seed data.)
