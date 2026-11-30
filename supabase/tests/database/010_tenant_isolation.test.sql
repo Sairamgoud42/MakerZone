@@ -1,0 +1,176 @@
+-- Task 2.10: tenant isolation on EVERY tenant table (§13.4 rule 9), generically.
+-- Both tenants get rows in every tenant table; then real users scan every table
+-- they may read. A new tenant table without seed rows here fails the coverage check.
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+
+select plan(6);
+
+-- ── Users: A owns T1, M1 is a member of T1, B owns T2, M2 is a member of T2, X has nothing ──
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000001001', 'a@example.com'),
+  ('00000000-0000-0000-0000-000000001002', 'm1@example.com'),
+  ('00000000-0000-0000-0000-000000001003', 'b@example.com'),
+  ('00000000-0000-0000-0000-000000001004', 'm2@example.com'),
+  ('00000000-0000-0000-0000-000000001005', 'x@example.com');
+
+-- Fills every tenant table for one tenant (what provisioning + normal use would create).
+create function pg_temp.seed_tenant(p_tenant uuid, p_slug text, p_owner uuid, p_member uuid)
+returns void language plpgsql as $$
+declare
+  v_branch  uuid := gen_random_uuid();
+  v_owner_m uuid := gen_random_uuid();
+  v_member  uuid := gen_random_uuid();
+  v_role    uuid := gen_random_uuid();
+  v_sub     uuid := gen_random_uuid();
+begin
+  insert into public.tenants (id, slug, legal_name, display_name, business_type, owner_user_id)
+  values (p_tenant, p_slug, p_slug, p_slug, 'salon', p_owner);
+  insert into public.tenant_settings (tenant_id) values (p_tenant);
+  insert into public.tenant_branding (tenant_id) values (p_tenant);
+  insert into public.onboarding_progress (tenant_id) values (p_tenant);
+  insert into public.tenant_branches (id, tenant_id, name, code, is_default) values (v_branch, p_tenant, 'Main', 'MAIN', true);
+
+  insert into public.tenant_users (id, tenant_id, user_id, is_owner, all_branches, joined_at) values
+    (v_owner_m, p_tenant, p_owner, true, true, now()),
+    (v_member, p_tenant, p_member, false, false, now());
+  insert into public.tenant_user_branches (tenant_id, tenant_user_id, branch_id) values (p_tenant, v_member, v_branch);
+
+  insert into public.roles (id, tenant_id, key, name, is_system, is_locked, template_key)
+  values (v_role, p_tenant, 'owner', 'Owner', true, true, 'owner');
+  insert into public.role_permissions (tenant_id, role_id, permission_key, scope)
+  select p_tenant, v_role, permission_key, scope from platform.role_template_permissions where role_template_key = 'owner';
+  insert into public.user_roles (tenant_id, tenant_user_id, role_id) values (p_tenant, v_owner_m, v_role);
+
+  insert into public.subscriptions (id, tenant_id, plan_id, status, trial_ends_at, current_period_end)
+  select v_sub, p_tenant, id, 'trialing', now() + interval '14 days', now() + interval '14 days'
+  from platform.plans where key = 'starter';
+  insert into public.subscription_items (tenant_id, subscription_id, item_type, ref_key) values (p_tenant, v_sub, 'module', 'crm');
+  insert into public.tenant_limit_overrides (tenant_id, metric_key, hard_limit, reason) values (p_tenant, 'users', 5, 'test');
+  perform app_private.recompute_entitlements(p_tenant);
+  insert into public.usage_counters (tenant_id, metric_key, period, used) values (p_tenant, 'users', 'all', 2);
+
+  insert into public.invitations (tenant_id, email, token_hash) values (p_tenant, 'new@' || p_slug || '.example', md5(p_slug) || md5(p_slug));
+  insert into public.tenant_domains (tenant_id, hostname, type, status, verified_at, is_primary)
+  values (p_tenant, p_slug || '.makerzone.app', 'subdomain', 'active', now(), true);
+  insert into public.files (tenant_id, bucket, path, mime, size_bytes, uploaded_by)
+  values (p_tenant, 'tenant-files', p_tenant::text || '/core/a.pdf', 'application/pdf', 1, p_owner);
+  insert into public.document_sequences (tenant_id, branch_id, doc_type, financial_year) values (p_tenant, v_branch, 'invoice', '2026-27');
+  insert into public.outbox_events (tenant_id, event_type) values (p_tenant, 'tenant.seeded');
+  insert into public.idempotency_keys (tenant_id, key, resource, request_hash)
+  values (p_tenant, 'seed-' || p_slug, 'POST /seed', md5(p_slug) || md5(p_slug));
+end;
+$$;
+
+do $$ begin
+  perform pg_temp.seed_tenant('00000000-0000-0000-0000-00000000aa01', 'iso-one',
+    '00000000-0000-0000-0000-000000001001', '00000000-0000-0000-0000-000000001002');
+  perform pg_temp.seed_tenant('00000000-0000-0000-0000-00000000aa02', 'iso-two',
+    '00000000-0000-0000-0000-000000001003', '00000000-0000-0000-0000-000000001004');
+end $$;
+
+-- Every public table with tenant_id that authenticated may read (table or column grant).
+create temp table iso_tables as
+select c.relname::text as name
+from pg_class c
+join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+  and has_column_privilege('authenticated', c.oid, a.attnum, 'select');
+
+create temp table iso_results (who text, name text, t1 bigint, t2 bigint);
+grant select on iso_tables to authenticated;
+grant insert, select on iso_results to authenticated;
+
+-- Counts, per table, the rows of T1 and T2 the current role can see.
+create function pg_temp.scan(p_who text) returns void language plpgsql as $$
+declare
+  r record;
+  v_t1 bigint;
+  v_t2 bigint;
+begin
+  for r in select name from iso_tables loop
+    execute format(
+      'select count(tenant_id) filter (where tenant_id = %L), count(tenant_id) filter (where tenant_id = %L) from public.%I',
+      '00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000aa02', r.name)
+      into v_t1, v_t2;
+    insert into iso_results values (p_who, r.name, v_t1, v_t2);
+  end loop;
+end;
+$$;
+grant execute on function pg_temp.scan(text) to authenticated;
+
+-- Coverage: as postgres every readable tenant table must hold rows of both tenants.
+do $$ begin perform pg_temp.scan('postgres'); end $$;
+select is(
+  array(select name from iso_results where who = 'postgres' and (t1 = 0 or t2 = 0) order by 1),
+  array[]::text[],
+  'every readable tenant table has rows for both tenants (add a fixture for new tables)'
+);
+
+-- ── A (owner of T1, every Owner permission) ────────────────────────────────
+do $$ begin
+  perform set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-000000001001", "role": "authenticated"}', true);
+  perform set_config('role', 'authenticated', true);
+  perform pg_temp.scan('owner_t1');
+end $$;
+reset role;
+
+select is(
+  array(select name from iso_results where who = 'owner_t1' and t2 > 0 order by 1),
+  array[]::text[],
+  'the owner of T1 sees no T2 rows in any tenant table'
+);
+select is(
+  array(select name from iso_results where who = 'owner_t1' and t1 = 0 order by 1),
+  array[]::text[],
+  'the owner of T1 sees T1 rows in every tenant table (policies are not simply empty)'
+);
+
+-- ── X (no membership) ──────────────────────────────────────────────────────
+do $$ begin
+  perform set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-000000001005", "role": "authenticated"}', true);
+  perform set_config('role', 'authenticated', true);
+  perform pg_temp.scan('outsider');
+end $$;
+reset role;
+
+select is(
+  array(select name from iso_results where who = 'outsider' and (t1 > 0 or t2 > 0) order by 1),
+  array[]::text[],
+  'a user without membership sees no rows in any tenant table'
+);
+
+-- ── tenants (keyed by id, not tenant_id) and anon ──────────────────────────
+do $$
+declare v_ids uuid[];
+begin
+  perform set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-000000001001", "role": "authenticated"}', true);
+  perform set_config('role', 'authenticated', true);
+  select array_agg(id) into v_ids from public.tenants;
+  insert into iso_results values ('owner_t1', 'tenants', coalesce(array_length(v_ids, 1), 0),
+    case when '00000000-0000-0000-0000-00000000aa02' = any (coalesce(v_ids, '{}')) then 1 else 0 end);
+end $$;
+reset role;
+select is(
+  (select t1::text || '/' || t2::text from iso_results where who = 'owner_t1' and name = 'tenants'),
+  '1/0', 'the owner of T1 sees exactly one tenant row, not T2'
+);
+
+select is(
+  array(
+    select c.relname::text
+    from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+      and (has_table_privilege('anon', c.oid, 'select')
+           or exists (select 1 from pg_attribute a
+                      where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+                        and has_column_privilege('anon', c.oid, a.attnum, 'select')))
+    order by 1
+  ),
+  array[]::text[],
+  'anon can read no public table, not even single columns'
+);
+
+select * from finish();
+rollback;

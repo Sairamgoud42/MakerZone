@@ -87,6 +87,15 @@ Then copy `.env.example` to `.env.local` (git-ignored) and fill it in from _Proj
 
 **Schemas:** `public` (tenant tables, RLS, exposed via the Data API), plus `platform`, `audit` and `app_private`, which are not exposed. Extensions live in `extensions`.
 
+**Database docs:**
+
+| Page                                             | Covers                      |
+| ------------------------------------------------ | --------------------------- |
+| [schema.md](docs/database/schema.md)             | every table and its rules   |
+| [erd.md](docs/database/erd.md)                   | relationships               |
+| [rls-policies.md](docs/database/rls-policies.md) | who can read and write what |
+| [migrations.md](docs/database/migrations.md)     | how to change the schema    |
+
 **CI** applies every migration to a fresh local database (`supabase db reset`), runs the pgTAP tests in `supabase/tests/database/`, and checks that `src/types/database.ts` matches the schema.
 
 ## Environment variables
