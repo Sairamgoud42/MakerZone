@@ -1265,6 +1265,19 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      accept_invitation: { Args: { p_token_hash: string }; Returns: string };
+      create_invitation: {
+        Args: {
+          p_all_branches: boolean;
+          p_branch_ids: string[];
+          p_email: string;
+          p_role_ids: string[];
+          p_tenant_id: string;
+          p_token_hash: string;
+        };
+        Returns: Json;
+      };
+      invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
       provision_tenant: {
         Args: {
           p_branch_name?: string;
@@ -1290,6 +1303,11 @@ export type Database = {
         };
         Returns: string;
       };
+      resend_invitation: {
+        Args: { p_invitation_id: string; p_token_hash: string };
+        Returns: Json;
+      };
+      revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       slug_availability: { Args: { p_slug: string }; Returns: string };
     };
     Enums: {

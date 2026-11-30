@@ -7,3 +7,14 @@ export {
   type ProvisionedTenant,
   type SlugAvailability,
 } from "./services/provisioning";
+export {
+  acceptInvitation,
+  createInvitation,
+  listInvitations,
+  previewInvitation,
+  resendInvitation,
+  revokeInvitation,
+  type InvitationPreview,
+  type InvitationSent,
+  type InvitationSummary,
+} from "./services/invitations";

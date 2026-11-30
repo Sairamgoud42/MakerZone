@@ -96,6 +96,7 @@ Related pages:
 | `record_audit(…)`, `redact_sensitive(jsonb)`                                                                                                           | audit trail with redaction                                          |
 | `next_document_number(…)`                                                                                                                              | gap-free document numbers                                           |
 | `public.provision_tenant(…)`, `public.slug_availability(slug)`, `slug_problem(slug)`                                                                   | provisioning in one transaction (§8.A); slug rules and availability |
+| `public.create_invitation`, `resend_invitation`, `revoke_invitation`, `invitation_preview`, `accept_invitation`; `user_permission_keys(user, tenant)`  | invitations (FR-BA-06) with §15.1 guard rails                       |
 | `current_user_tenant_ids()`, `current_user_membership_ids()`, `current_user_role_ids()`, `tenant_ids_with_permission(key)`, `is_platform_admin(roles)` | RLS helpers                                                         |
 
 ## Not built yet (later phases)

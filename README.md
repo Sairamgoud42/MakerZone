@@ -247,6 +247,31 @@ Rules:
 - `GET /api/v1/tenants/slug-availability?slug=` returns `available`, `taken`, `reserved`, `format` or `required`. The slug rules live in one database function, `app_private.slug_problem()`.
 - Database errors map to API errors with `toAppErrorFromDatabase()` (`src/lib/supabase/errors.ts`). A taken slug is a 409 on `slug`, and a failed check is a 422 on its field.
 
+## Invitations
+
+**API** (business chosen with the `X-Tenant-Id` header; the database re-checks every permission):
+
+| Endpoint                               | Does                                                                |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `GET /api/v1/invitations`              | list (`business_admin.user.view`)                                   |
+| `POST /api/v1/invitations`             | invite `{ email, roleIds, branchIds, allBranches }` (`user.create`) |
+| `POST /api/v1/invitations/{id}/resend` | new link, old one stops working; at most once a minute, 10 times    |
+| `DELETE /api/v1/invitations/{id}`      | revoke (`user.delete`)                                              |
+| `POST /api/v1/invitations/preview`     | `{ token }`: business, inviter, status; no session needed           |
+| `POST /api/v1/invitations/accept`      | `{ token }`: join; the signed-in, confirmed email must match        |
+
+**Rules** (`supabase/migrations/*_invitations.sql`, enforced in the database, §15.1):
+
+- Invited roles must belong to the business and can never include Owner (ownership is transferred).
+- An inviter can't grant permissions they don't have.
+- A branch-scoped inviter can only invite into their own branches.
+- An existing member can't be invited again.
+- Only one invitation per email can be pending at a time.
+
+**Token:** a random 32-byte token. Only its SHA-256 hash is stored. The email link is `<app>/invitations/accept#token=…`. The part after `#` never reaches a server, so tokens stay out of logs. The accept page moves it to `localStorage` (cleared once used), so sign-up and email confirmation can happen in between.
+
+**Email:** `src/services/email` (Resend REST API). Set `RESEND_API_KEY` and `EMAIL_FROM` (a domain verified in Resend). Without a key, `next dev` writes the email, including the link, to the log, and other environments fail to send. If sending fails, the invitation still exists (`emailSent: false`), so it can be resent.
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:
@@ -278,8 +303,9 @@ It uses placeholder env values and needs no secrets. The Supabase / pgTAP / inte
 3. **Sentry:** create a Next.js project. Then in Vercel set:
    - `NEXT_PUBLIC_SENTRY_DSN`
    - `SENTRY_AUTH_TOKEN` (an org auth token with source-map upload rights), `SENTRY_ORG`, `SENTRY_PROJECT`. These are build-time only.
-4. Keep **"Automatically expose System Environment Variables"** on (the default). That supplies `NEXT_PUBLIC_VERCEL_ENV` and the commit SHA.
-5. **Branch protection** (require the CI check before merging) needs GitHub Pro or a public repository. Until then, check that CI is green before merging.
+4. **Resend:** verify your sending domain, create an API key, and set `RESEND_API_KEY` and `EMAIL_FROM` in Vercel.
+5. Keep **"Automatically expose System Environment Variables"** on (the default). That supplies `NEXT_PUBLIC_VERCEL_ENV` and the commit SHA.
+6. **Branch protection** (require the CI check before merging) needs GitHub Pro or a public repository. Until then, check that CI is green before merging.
 
 ## Conventions
 
