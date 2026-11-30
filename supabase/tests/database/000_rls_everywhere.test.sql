@@ -1,0 +1,99 @@
+-- "RLS everywhere" (§13.4 rules 1, 2, 9): runs on every PR and covers every
+-- table that exists, including tables added by later migrations. Failures name
+-- the offending tables.
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+
+select plan(7);
+
+-- Tables that only service_role may touch: RLS on, deliberately without policies.
+create temp table service_only (name text);
+insert into service_only values ('public.outbox_events'), ('public.webhook_events'), ('public.idempotency_keys');
+
+create temp table app_tables as
+select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname in ('public', 'platform', 'audit') and c.relkind in ('r', 'p');
+
+select is(
+  array(select name from app_tables where not relrowsecurity order by 1),
+  array[]::text[],
+  'every table in public, platform and audit has RLS enabled'
+);
+
+select is(
+  array(
+    select t.name from app_tables t
+    where t.name not in (select name from service_only)
+      and not exists (select 1 from pg_policy p where p.polrelid = t.oid)
+    order by 1
+  ),
+  array[]::text[],
+  'every table has at least one policy (service-only tables excepted)'
+);
+
+select is(
+  array(
+    select distinct g.table_schema || '.' || g.table_name
+    from information_schema.role_table_grants g
+    where g.table_schema in ('public', 'platform', 'audit') and g.grantee = 'anon'
+    order by 1
+  ),
+  array[]::text[],
+  'no table is granted to anon (public access goes through functions only)'
+);
+
+select is(
+  array(
+    select distinct g.table_schema || '.' || g.table_name
+    from information_schema.role_table_grants g
+    where g.table_schema || '.' || g.table_name in (select name from service_only)
+      and g.grantee in ('anon', 'authenticated')
+    order by 1
+  ),
+  array[]::text[],
+  'service-only tables are not granted to anon or authenticated'
+);
+
+-- §13.4 rule 2: auth.uid() wrapped in a scalar sub-select so it runs once per statement.
+select is(
+  array(
+    select p.schemaname || '.' || p.tablename || ':' || p.policyname
+    from pg_policies p
+    where p.schemaname in ('public', 'platform', 'audit', 'storage')
+      -- Stored policies print (select auth.uid()) as "( SELECT auth.uid() AS uid)".
+      and (coalesce(p.qual, '') || ' ' || coalesce(p.with_check, '')) ~ '(?<!SELECT )auth\.uid\(\)'
+    order by 1
+  ),
+  array[]::text[],
+  'policies call auth.uid() as (select auth.uid())'
+);
+
+select is(
+  array(
+    select g.table_schema || '.' || g.table_name
+    from information_schema.role_table_grants g
+    join app_tables t on t.name = g.table_schema || '.' || g.table_name
+    where g.grantee = 'authenticated'
+      and not exists (
+        select 1 from pg_policy p
+        where p.polrelid = t.oid
+          and (p.polroles = '{0}' or 'authenticated'::regrole = any (p.polroles))
+      )
+    group by 1
+    order by 1
+  ),
+  array[]::text[],
+  'every table granted to authenticated has a policy for authenticated'
+);
+
+select is(
+  (select count(*)::int from storage.buckets where id in ('tenant-files', 'user-files') and not public),
+  2,
+  'the tenant-files and user-files buckets exist and are private'
+);
+
+select * from finish();
+rollback;

@@ -21,9 +21,11 @@ select has_extension('extensions', 'pg_trgm',    'pg_trgm is installed in extens
 
 -- ── Private schemas are closed to API roles ───────────────────────────────
 select schema_privs_are('platform',    'anon',          array[]::text[]);
-select schema_privs_are('platform',    'authenticated', array[]::text[]);
+select schema_privs_are('platform',    'authenticated', array['USAGE'],
+  'authenticated may use platform (PLAT-R tables, readable via RLS)');
 select schema_privs_are('audit',       'anon',          array[]::text[]);
-select schema_privs_are('audit',       'authenticated', array[]::text[]);
+select schema_privs_are('audit',       'authenticated', array['USAGE'],
+  'authenticated may use audit (logs readable with audit_log.view)');
 select schema_privs_are('app_private', 'anon',          array[]::text[]);
 select schema_privs_are('app_private', 'authenticated', array[]::text[]);
 

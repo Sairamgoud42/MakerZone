@@ -71,17 +71,16 @@ Plans, prices, modules per plan, features and limits (`platform.plans`, `plan_pr
     for each row execute function app_private.set_updated_at();
   ```
 
-- `alter table … enable row level security;` in the **same** migration, with its policies (Task 2.8 adds a CI check).
+- `alter table … enable row level security;` in the **same** migration, with its policies. The `000_rls_everywhere` test fails the build otherwise.
 - **Explicit grants** in the same migration. No role can reach a new table by default:
 
   ```sql
-  grant select, insert, update, delete on public.<table> to authenticated;  -- RLS decides rows
-  grant select, insert, update, delete on public.<table> to service_role;   -- only if webhooks/cron need it
+  grant select on public.<table> to authenticated;                           -- RLS decides rows
+  grant update (col_a, col_b) on public.<table> to authenticated;            -- column list: never tenant_id / id
+  grant select, insert, update, delete on public.<table> to service_role;    -- webhooks, cron, worker
   ```
 
-  Grant only the actions the API needs (e.g. no `delete` on ledger tables). Never grant tables to `anon`.
-
-  **Exception (Phase 2 only):** the core tables of Tasks 2.2–2.7 are created with RLS on and **no** grants or policies. Their policies need the helper functions and `tenant_users`, so Task 2.8 adds grants and policies for all of them in one migration. Until then the API cannot reach them at all.
+  Grant only the actions the API needs (e.g. no `delete` on ledger tables). Never grant tables to `anon`. Policies use the helpers in [rls-policies.md](rls-policies.md) (`tenant_id in (select app_private.current_user_tenant_ids())`). Add the table to that file.
 
 - Enumerations: `text` + `check (status in (…))`.
 - `comment on table` / `comment on column` for anything not obvious.
