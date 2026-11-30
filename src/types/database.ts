@@ -1265,6 +1265,19 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      provision_tenant: {
+        Args: {
+          p_branch_name?: string;
+          p_business_type: string;
+          p_currency?: string;
+          p_display_name: string;
+          p_legal_name: string;
+          p_plan_key?: string;
+          p_slug: string;
+          p_timezone?: string;
+        };
+        Returns: string;
+      };
       record_auth_event: {
         Args: {
           p_email?: string;
@@ -1277,6 +1290,7 @@ export type Database = {
         };
         Returns: string;
       };
+      slug_availability: { Args: { p_slug: string }; Returns: string };
     };
     Enums: {
       [_ in never]: never;
