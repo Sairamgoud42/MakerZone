@@ -109,6 +109,20 @@ The Task 2.1 migrations set these defaults for objects created by `postgres`, th
 - **Functions used in CHECK constraints** (e.g. `app_private.is_valid_timezone`) run with the privileges of the role writing the row. Grant them `execute` to `authenticated` and `service_role`, and keep them pure (no table access).
 - Reusable validators so far: `app_private.is_valid_timezone(text)` (IANA names only).
 
+## Shared helpers (Phase 2)
+
+| Function / trigger                                           | Use it for                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `app_private.set_updated_at()`                               | `BEFORE UPDATE` trigger on every table with `updated_at`                              |
+| `app_private.prevent_mutation()`                             | append-only tables: `BEFORE UPDATE OR DELETE` (row) and `BEFORE TRUNCATE` (statement) |
+| `app_private.record_audit(tenant, actor_type, actor, …)`     | every audited action (§8.C); sensitive keys in `changes` are redacted at any depth    |
+| `app_private.next_document_number(tenant, branch, type, fy)` | gap-free invoice / receipt numbers inside the same transaction (max 16 characters)    |
+| `app_private.recompute_entitlements(tenant)`                 | after any change to a tenant's subscription, items or limit overrides                 |
+| `app_private.feature_flag_enabled(flag, tenant)`             | Guard check 6 (§14)                                                                   |
+
+- **Files** go under `{tenant_id}/{module}/{entity}/…` (user avatars under `users/{user_id}/…`); the `files` row is checked against that.
+- **Outbox, webhook and idempotency tables** are service-only: never grant them to `anon` or `authenticated`.
+
 ## Extensions
 
 Installed in the `extensions` schema: `pgcrypto`, `citext`, `btree_gist`, `pg_trgm`. Use them schema-qualified (`extensions.citext`) or rely on the API search path (`public, extensions`).
