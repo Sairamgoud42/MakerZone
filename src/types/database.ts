@@ -9,6 +9,153 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      document_sequences: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          doc_type: string;
+          financial_year: string;
+          next_value: number;
+          padding: number;
+          prefix: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          doc_type: string;
+          financial_year: string;
+          next_value?: number;
+          padding?: number;
+          prefix?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          doc_type?: string;
+          financial_year?: string;
+          next_value?: number;
+          padding?: number;
+          prefix?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_sequences_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      files: {
+        Row: {
+          bucket: string;
+          checksum: string | null;
+          created_at: string;
+          deleted_at: string | null;
+          entity_id: string | null;
+          entity_type: string | null;
+          id: string;
+          mime: string;
+          original_name: string | null;
+          path: string;
+          size_bytes: number;
+          tenant_id: string | null;
+          uploaded_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          bucket: string;
+          checksum?: string | null;
+          created_at?: string;
+          deleted_at?: string | null;
+          entity_id?: string | null;
+          entity_type?: string | null;
+          id?: string;
+          mime: string;
+          original_name?: string | null;
+          path: string;
+          size_bytes: number;
+          tenant_id?: string | null;
+          uploaded_by?: string | null;
+        };
+        Update: {
+          bucket?: string;
+          checksum?: string | null;
+          created_at?: string;
+          deleted_at?: string | null;
+          entity_id?: string | null;
+          entity_type?: string | null;
+          id?: string;
+          mime?: string;
+          original_name?: string | null;
+          path?: string;
+          size_bytes?: number;
+          tenant_id?: string | null;
+          uploaded_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "files_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      idempotency_keys: {
+        Row: {
+          created_at: string;
+          expires_at: string;
+          key: string;
+          request_hash: string;
+          resource: string;
+          response: Json | null;
+          response_status: number | null;
+          status: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expires_at?: string;
+          key: string;
+          request_hash: string;
+          resource: string;
+          response?: Json | null;
+          response_status?: number | null;
+          status?: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          expires_at?: string;
+          key?: string;
+          request_hash?: string;
+          resource?: string;
+          response?: Json | null;
+          response_status?: number | null;
+          status?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "idempotency_keys_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       invitations: {
         Row: {
           accepted_at: string | null;
@@ -114,6 +261,60 @@ export type Database = {
           },
         ];
       };
+      outbox_events: {
+        Row: {
+          attempts: number;
+          available_at: string;
+          created_at: string;
+          event_type: string;
+          id: string;
+          last_error: string | null;
+          locked_until: string | null;
+          max_attempts: number;
+          payload: NonNullable<Json>;
+          processed_at: string | null;
+          status: string;
+          tenant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          available_at?: string;
+          created_at?: string;
+          event_type: string;
+          id?: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          max_attempts?: number;
+          payload?: NonNullable<Json>;
+          processed_at?: string | null;
+          status?: string;
+          tenant_id?: string | null;
+        };
+        Update: {
+          attempts?: number;
+          available_at?: string;
+          created_at?: string;
+          event_type?: string;
+          id?: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          max_attempts?: number;
+          payload?: NonNullable<Json>;
+          processed_at?: string | null;
+          status?: string;
+          tenant_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "outbox_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_file_id: string | null;
@@ -146,7 +347,15 @@ export type Database = {
           updated_at?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "profiles_avatar_file_fkey";
+            columns: ["avatar_file_id"];
+            isOneToOne: false;
+            referencedRelation: "files";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       role_permissions: {
         Row: {
@@ -515,9 +724,83 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "tenant_branding_favicon_file_fkey";
+            columns: ["tenant_id", "favicon_file_id"];
+            isOneToOne: false;
+            referencedRelation: "files";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "tenant_branding_logo_file_fkey";
+            columns: ["tenant_id", "logo_file_id"];
+            isOneToOne: false;
+            referencedRelation: "files";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
             foreignKeyName: "tenant_branding_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tenant_domains: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          hostname: string;
+          id: string;
+          is_primary: boolean;
+          last_checked_at: string | null;
+          removed_at: string | null;
+          ssl_status: string | null;
+          status: string;
+          tenant_id: string;
+          type: string;
+          updated_at: string;
+          verification_token: string | null;
+          verified_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          hostname: string;
+          id?: string;
+          is_primary?: boolean;
+          last_checked_at?: string | null;
+          removed_at?: string | null;
+          ssl_status?: string | null;
+          status?: string;
+          tenant_id: string;
+          type: string;
+          updated_at?: string;
+          verification_token?: string | null;
+          verified_at?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          hostname?: string;
+          id?: string;
+          is_primary?: boolean;
+          last_checked_at?: string | null;
+          removed_at?: string | null;
+          ssl_status?: string | null;
+          status?: string;
+          tenant_id?: string;
+          type?: string;
+          updated_at?: string;
+          verification_token?: string | null;
+          verified_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_domains_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
             referencedRelation: "tenants";
             referencedColumns: ["id"];
           },
@@ -936,6 +1219,46 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"];
           },
         ];
+      };
+      webhook_events: {
+        Row: {
+          attempts: number;
+          event_id: string;
+          event_type: string | null;
+          id: string;
+          last_error: string | null;
+          payload: NonNullable<Json>;
+          processed_at: string | null;
+          provider: string;
+          received_at: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          event_id: string;
+          event_type?: string | null;
+          id?: string;
+          last_error?: string | null;
+          payload: NonNullable<Json>;
+          processed_at?: string | null;
+          provider: string;
+          received_at?: string;
+          status?: string;
+        };
+        Update: {
+          attempts?: number;
+          event_id?: string;
+          event_type?: string | null;
+          id?: string;
+          last_error?: string | null;
+          payload?: NonNullable<Json>;
+          processed_at?: string | null;
+          provider?: string;
+          received_at?: string;
+          status?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {
