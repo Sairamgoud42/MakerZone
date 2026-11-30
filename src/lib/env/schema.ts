@@ -46,6 +46,15 @@ export const publicEnvSchema = z.object({
     "local",
   ),
   NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA: optionalString(z.string()),
+  // Public origin of the app (no trailing slash). Used for links in auth emails;
+  // must also be in Supabase Auth → URL Configuration (Site URL / Redirect URLs).
+  NEXT_PUBLIC_APP_URL: z.preprocess(
+    blankToUndefined,
+    z
+      .url({ protocol: /^https?$/, error: "NEXT_PUBLIC_APP_URL must be an http(s) URL" })
+      .refine((v) => !v.endsWith("/"), { error: "NEXT_PUBLIC_APP_URL must not end with /" })
+      .default("http://localhost:3000"),
+  ),
   // Sentry is off when unset. A DSN is public by design (it only allows sending events).
   NEXT_PUBLIC_SENTRY_DSN: optionalString(
     z.url({ protocol: /^https$/, error: "NEXT_PUBLIC_SENTRY_DSN must be an https URL" }),
