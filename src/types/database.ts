@@ -1278,6 +1278,7 @@ export type Database = {
         Returns: Json;
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
+      my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       provision_tenant: {
         Args: {
           p_branch_name?: string;

@@ -249,7 +249,7 @@ Rules:
 
 ## Invitations
 
-**API** (business chosen with the `X-Tenant-Id` header; the database re-checks every permission):
+**API** (business chosen with `X-Tenant-Id` or the web switcher, see below; the database re-checks every permission):
 
 | Endpoint                               | Does                                                                |
 | -------------------------------------- | ------------------------------------------------------------------- |
@@ -271,6 +271,23 @@ Rules:
 **Token:** a random 32-byte token. Only its SHA-256 hash is stored. The email link is `<app>/invitations/accept#token=…`. The part after `#` never reaches a server, so tokens stay out of logs. The accept page moves it to `localStorage` (cleared once used), so sign-up and email confirmation can happen in between.
 
 **Email:** `src/services/email` (Resend REST API). Set `RESEND_API_KEY` and `EMAIL_FROM` (a domain verified in Resend). Without a key, `next dev` writes the email, including the link, to the log, and other environments fail to send. If sending fails, the invitation still exists (`emailSent: false`), so it can be resent.
+
+## Active business and branch
+
+A user can belong to several businesses and work in several branches (§3.3, §13.2).
+
+| Endpoint                        | Does                                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| `GET /api/v1/me`                | user, profile, `workspaces` (active memberships with their branches and roles), `active` |
+| `PUT /api/v1/me/active-context` | `{ tenantId, branchId? }`: check and switch; the web remembers it in cookies             |
+
+**How the active context is chosen:**
+
+1. `X-Tenant-Id` (and optionally `X-Branch-Id`) headers. Mobile and API clients use these. It's an explicit choice, so a business the user doesn't belong to returns `403 NOT_A_MEMBER`. A suspended business, or a branch outside the user's scope, returns `403 FORBIDDEN`.
+2. Otherwise the httpOnly `mz_tenant` / `mz_branch` cookies, which the header switcher (`src/app/_components/workspace-switcher.tsx`) sets. These are only a remembered choice: if it no longer applies (the user left, the business was suspended, the branch was unassigned), the app falls back instead of failing.
+3. Otherwise the first active workspace, with businesses the user owns first. The branch defaults to the default branch, or the first branch the user is assigned to.
+
+The list comes from `my_workspaces()`: active memberships only, closed businesses hidden, and inactive branches left out. A choice from the browser is never trusted on its own; RLS and the database functions check membership again on every call.
 
 ## CI, deployment & monitoring
 
