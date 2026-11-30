@@ -289,6 +289,29 @@ A user can belong to several businesses and work in several branches (§3.3, §1
 
 The list comes from `my_workspaces()`: active memberships only, closed businesses hidden, and inactive branches left out. A choice from the browser is never trusted on its own; RLS and the database functions check membership again on every call.
 
+## Branches
+
+| Endpoint                      | Does                                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /api/v1/branches`        | list the active business's branches (`?includeInactive=true` for deactivated ones too)          |
+| `POST /api/v1/branches`       | create `{ name, code, address?, gstin?, stateCode?, timezone?, phone?, email?, workingHours? }` |
+| `GET /api/v1/branches/{id}`   | one branch                                                                                      |
+| `PATCH /api/v1/branches/{id}` | change any field (`null` clears it), `isActive`, or `isDefault: true`                           |
+
+**Rules** (`supabase/migrations/*_branch_management.sql`, enforced in the database):
+
+- Branches are written only through `create_branch` / `update_branch`. There are no direct table writes.
+- **Permissions:**
+  - creating needs `branch.create`
+  - editing fields needs `branch.update`; a branch manager can edit only their own branches
+  - activating or deactivating needs `branch.delete`
+  - creating, (de)activating and changing the default need access to all branches
+- **Plan limit:** the plan's `branches` hard limit counts active branches. Going over it, by creating a branch or reactivating one, returns `402 QUOTA_EXCEEDED` with the limit. Starter allows 1, Growth 2, Professional 5.
+- **Default branch:** there is always exactly one, and it must stay active. To change it, make another branch the default.
+- **Audit:** every change writes an audit row with the before and after values.
+
+**Working hours:** `{ "mon": [{ "open": "09:00", "close": "18:00" }], …, "sun": [] }`. Use 24-hour times; shifts must not overlap; at most 4 shifts a day. A missing or empty day means closed.
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:
