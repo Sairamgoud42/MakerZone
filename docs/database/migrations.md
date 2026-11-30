@@ -82,6 +82,13 @@ Plans, prices, modules per plan, features and limits (`platform.plans`, `plan_pr
 
   Grant only the actions the API needs (e.g. no `delete` on ledger tables). Never grant tables to `anon`. Policies use the helpers in [rls-policies.md](rls-policies.md) (`tenant_id in (select app_private.current_user_tenant_ids())`). Add the table to that file.
 
+- **Indexes and keys.** The `009_schema_review` test enforces these:
+  - every foreign key has an index starting with one of its columns. Exceptions: actor columns that point at `auth.users` with `on delete set null`, and references to `platform.modules` / `platform.usage_metrics`.
+  - every tenant table has an index whose first column is `tenant_id`
+  - every tenant table with an `id` has `unique (tenant_id, id)`
+  - foreign keys between tenant tables are composite (`tenant_id, …`)
+  - every table has a primary key
+  - Index the columns your RLS policies filter on, too.
 - Enumerations: `text` + `check (status in (…))`.
 - `comment on table` / `comment on column` for anything not obvious.
 
