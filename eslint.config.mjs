@@ -35,7 +35,9 @@ const to = (...types) => types.map((type) => ({ to: { element: { type } } }));
 // Another module may only be reached through its public index.ts.
 const moduleApi = { to: { element: { type: "module", fileInternalPath: "index.{ts,tsx}" } } };
 const base = to("lib", "config", "types");
-const registry = { to: { element: { type: "registry", fileInternalPath: "registry.ts" } } };
+const registry = {
+  to: { element: { type: "registry", fileInternalPath: "{registry,role-templates}.ts" } },
+};
 
 const boundaryRules = {
   files: ["src/**/*.{ts,tsx}"],

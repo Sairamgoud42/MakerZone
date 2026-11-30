@@ -129,6 +129,8 @@ Full layout in §28 of the requirements doc. Business logic lives **only** in `s
 
 **Module registry.** Registry keys are product modules (§4), not folders: `core` is built in `src/modules/core` and `src/modules/customers`. The registry checks itself when it loads (unknown or duplicate dependencies, hard-dependency cycles, key formats), so a bad entry fails the build. Fill in a module's `permissions`, `features`, `usageMetrics` and `nav` as you build it. Plans, prices and limits stay in the database.
 
+**Permissions and system roles.** The registry's permissions follow the §15.2 matrix, written as letters (`customer: "VCUDEM"`). The seven system roles (Owner … Sales Executive) are in `src/modules/role-templates.ts`. After changing either file, run `pnpm db:catalog` to generate the catalogue sync migration. CI checks that it is up to date ([docs/database/migrations.md](docs/database/migrations.md)).
+
 Module folders exist for the MVP modules. Add `salon/`, `clinic/`, `inventory/`, `ecommerce/` and `integrations/` in their phases.
 
 ## API errors & logging
