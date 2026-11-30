@@ -132,7 +132,7 @@ Full layout in §28 of the requirements doc. Business logic lives **only** in `s
 | `src/lib`                  | framework helpers: env, supabase clients, http, errors, logger                                                                | lib, config, types                                                    |
 | `src/config` · `src/types` | constants · shared and generated types                                                                                        | config/types · types                                                  |
 
-¹ Only through the module's `index.ts` (`import { … } from "@/modules/core"`), never `@/modules/core/services/…`.
+¹ Only through the module's public entries: `index.ts` (`@/modules/auth`) and, for server-only services, `server.ts` (`@/modules/auth/server`). Never import `@/modules/auth/services/…`. Keep `index.ts` client-safe (schemas, types), because forms import it.
 
 `eslint-plugin-boundaries` enforces this table: `pnpm lint` fails on a disallowed import or on a file in `src/` outside these folders. To add a top-level folder, add it to `elements` in `eslint.config.mjs`.
 
@@ -169,6 +169,50 @@ export const POST = route(async (request) => {
 **Errors.** Services throw `new AppError(code, { message?, details?, cause? })` from `@/lib/errors` for expected failures. `src/lib/errors/codes.ts` lists the codes and their HTTP status: 401, 402 (quota or read-only subscription), 403, 404, 409, 422 (`VALIDATION_FAILED`, with `details.issues`), 429 (rate limit only) and 500. A Zod error becomes `VALIDATION_FAILED`. Anything else becomes `INTERNAL`: the client gets a generic message and the request ID, and the real error and stack are logged. Next.js `notFound()` / `redirect()` pass through untouched.
 
 **Logging.** Use `logger` from `@/lib/logger` (server only), never `console.*`. Lines are JSON in production and readable in `next dev`. Every line written during a request carries `request_id`, `method` and `route`, and `tenant_id` / `user_id` once the Guard sets them (`updateRequestContext`). Pass errors as `{ err }`. Fields named like `password`, `token`, `authorization`, `cookie` or `api_key` are redacted. `LOG_LEVEL` (default `info`) sets the lowest level written.
+
+## Authentication
+
+Supabase Auth with SSR cookies for the web, and `Authorization: Bearer <jwt>` for mobile and integrations (§19.1).
+
+**Supabase clients** (`src/lib/supabase/`):
+
+| File         | Function                                  | Use in                                                  |
+| ------------ | ----------------------------------------- | ------------------------------------------------------- |
+| `server.ts`  | `createSupabaseServerClient()`            | Server Components, Actions, Route Handlers              |
+| `request.ts` | `createSupabaseClientForRequest(request)` | Route Handlers: Bearer token if sent, otherwise cookies |
+| `browser.ts` | `createSupabaseBrowserClient()`           | Client Components                                       |
+
+All of them act as the user, so RLS applies.
+
+**Shared logic.** The forms (Server Actions in `src/app/(auth)/actions.ts`) and the API use the same Zod schemas (`@/modules/auth`) and services (`@/modules/auth/server`). `runAction()` gives Actions the same error model as `route()`.
+
+**API:**
+
+| Endpoint                            | Does                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------- |
+| `POST /api/v1/auth/signup`          | creates the account; same answer for existing emails                 |
+| `POST /api/v1/auth/login`           | sets cookies and returns the tokens (for Bearer clients)             |
+| `POST /api/v1/auth/password/forgot` | always 202                                                           |
+| `POST /api/v1/auth/password/reset`  | needs the session from the reset link                                |
+| `GET /auth/confirm`                 | target of every email link; redirects only to same-site `next` paths |
+
+**Password policy:** 10–72 characters, at least one letter and one number (`passwordSchema`, and Supabase's own settings).
+
+**Supabase dashboard settings** (once per project; the local stack reads `supabase/config.jsonc`):
+
+1. **Authentication → URL Configuration:**
+   - Site URL = `NEXT_PUBLIC_APP_URL`
+   - Redirect URLs: `<app URL>/**` (and `http://localhost:3000/**` on dev)
+2. **Authentication → Sign In / Providers → Email:**
+   - "Confirm email" on
+   - minimum password length 10
+   - "Letters and digits"
+   - leaked-password protection on (Pro plan)
+3. **Optional, recommended:** so email links work on any device, change the "Confirm signup" and "Reset password" templates to:
+   - `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`
+   - `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
+
+   The default links only work in the browser that started the flow.
 
 ## CI, deployment & monitoring
 

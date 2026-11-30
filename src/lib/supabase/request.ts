@@ -1,0 +1,38 @@
+/**
+ * Supabase client for a Route Handler request (§19.1 auth):
+ *   - `Authorization: Bearer <jwt>` (mobile, integrations) → stateless client with that token
+ *   - otherwise the web session from cookies
+ * Either way the client acts as that user and RLS applies.
+ */
+import "server-only";
+
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+import { publicEnv } from "@/lib/env/public";
+import type { Database } from "@/types/database";
+
+import { createSupabaseServerClient } from "./server";
+
+const BEARER = /^Bearer\s+(\S+)$/i;
+
+/** The JWT from an `Authorization: Bearer …` header, or null. */
+export function bearerToken(request: Request): string | null {
+  return BEARER.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
+}
+
+export async function createSupabaseClientForRequest(
+  request: Request,
+): Promise<SupabaseClient<Database>> {
+  const token = bearerToken(request);
+  if (!token) return createSupabaseServerClient();
+
+  return createClient<Database>(
+    publicEnv.NEXT_PUBLIC_SUPABASE_URL,
+    publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      // The caller owns the session; the server never stores or refreshes it.
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    },
+  );
+}
