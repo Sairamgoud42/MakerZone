@@ -76,7 +76,7 @@ select c.relname::text as name
 from pg_class c
 join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
 where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
-  and has_column_privilege('authenticated', c.oid, 'tenant_id', 'select');
+  and has_column_privilege('authenticated', c.oid, a.attnum, 'select');
 
 create temp table iso_results (who text, name text, t1 bigint, t2 bigint);
 grant select on iso_tables to authenticated;
