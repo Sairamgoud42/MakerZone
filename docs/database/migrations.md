@@ -33,6 +33,25 @@ Plans, prices, modules per plan, features and limits (`platform.plans`, `plan_pr
 - Never change plans in a new migration. Use Super Admin (Phase 4), so edits made there are not overwritten.
 - After any change to a tenant's subscription, items or limit overrides, call `app_private.recompute_entitlements(tenant_id)` in the same transaction.
 
+## Feature flags and platform admins
+
+- **Feature flags** (`platform.feature_flags`, `feature_flag_rules`) are DB-only, managed in Super Admin. `app_private.feature_flag_enabled(flag, tenant)` decides in the §8.Q order:
+  1. the tenant's own rule
+  2. the rule for the plan of the tenant's live subscription
+  3. the global rule (with `rollout_percent`: only tenants whose stable bucket is below it)
+  4. the flag's default
+
+  Unknown flags are off. Flags are a separate check from entitlements and permissions (§14), never merged.
+
+- **The first Super Admin** is added once per environment, by hand, after that person has signed up:
+
+  ```sql
+  insert into platform.platform_admins (user_id, role)
+  select id, 'super_admin' from auth.users where email = '<founder email>';
+  ```
+
+  After that, Super Admin (Phase 4) manages platform admins. The last active Super Admin cannot be deactivated or demoted.
+
 ## Rules
 
 - **Forward-only.** Never edit a migration that has been applied anywhere (dev included). Fix with a new migration.
