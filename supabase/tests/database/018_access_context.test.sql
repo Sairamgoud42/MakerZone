@@ -52,7 +52,7 @@ select function_privs_are('public', 'write_audit_log',
 -- ── Owner ──────────────────────────────────────────────────────────────────
 create temp table owner_ctx (c jsonb);
 grant select, insert on owner_ctx to authenticated;
-do $ begin perform pg_temp.login('00000000-0000-0000-0000-000000001801'); end $;
+do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000001801'); end $$;
 insert into owner_ctx select public.access_context((select id from ids where name = 't1'));
 reset role;
 
