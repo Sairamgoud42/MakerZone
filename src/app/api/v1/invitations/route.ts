@@ -1,27 +1,36 @@
-// /api/v1/invitations (§19.2), for the business in X-Tenant-Id.
-//   GET   list (business_admin.user.view, via RLS)
-//   POST  invite (business_admin.user.create, checked by create_invitation)
+// /api/v1/invitations (§19.2), for the active business (X-Tenant-Id or the web cookie).
+//   GET   list (business_admin.user.view)
+//   POST  invite (business_admin.user.create; the users limit counts active members)
+// The guard runs first; create_invitation and RLS check again in the database.
 import { parseJson, route } from "@/lib/http";
-import { requireTenantId } from "@/lib/http/tenant-context";
-import { createAuthenticatedClient } from "@/lib/supabase/request";
 import { createInvitationSchema } from "@/modules/tenants";
-import { createInvitation, listInvitations } from "@/modules/tenants/server";
+import {
+  createInvitation,
+  getRequestContext,
+  listInvitations,
+  requireAccess,
+} from "@/modules/tenants/server";
 
 export const GET = route(
   async (request) => {
-    const { client } = await createAuthenticatedClient(request);
-    const tenantId = requireTenantId(request);
-    return { data: await listInvitations(client, tenantId) };
+    const ctx = await getRequestContext(request);
+    requireAccess(ctx, { module: "business_admin", permission: "business_admin.user.view" });
+    return { data: await listInvitations(ctx.client, ctx.tenant.id) };
   },
   { name: "/api/v1/invitations" },
 );
 
 export const POST = route(
   async (request) => {
-    const { client } = await createAuthenticatedClient(request);
-    const tenantId = requireTenantId(request);
+    const ctx = await getRequestContext(request);
     const input = await parseJson(request, createInvitationSchema);
-    return Response.json(await createInvitation(client, tenantId, input), { status: 201 });
+    const { warnings } = requireAccess(ctx, {
+      module: "business_admin",
+      permission: "business_admin.user.create",
+      quota: { metric: "users" },
+    });
+    const invitation = await createInvitation(ctx.client, ctx.tenant.id, input);
+    return Response.json({ ...invitation, warnings }, { status: 201 });
   },
   { name: "/api/v1/invitations" },
 );

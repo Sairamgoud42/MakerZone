@@ -1269,6 +1269,7 @@ export type Database = {
     };
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
+      access_context: { Args: { p_tenant_id: string }; Returns: Json };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
         Args: {
@@ -1319,6 +1320,19 @@ export type Database = {
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };
         Returns: undefined;
+      };
+      write_audit_log: {
+        Args: {
+          p_action: string;
+          p_changes?: Json;
+          p_entity_id?: string;
+          p_entity_type: string;
+          p_ip?: unknown;
+          p_request_id?: string;
+          p_tenant_id: string;
+          p_user_agent?: string;
+        };
+        Returns: string;
       };
     };
     Enums: {

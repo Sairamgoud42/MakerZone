@@ -42,3 +42,11 @@ export {
   type HostContext,
   type PublicSite,
 } from "./services/hostname-resolver";
+export {
+  buildRequestContext,
+  getActionContext,
+  getRequestContext,
+  loadAccessSnapshot,
+  requireAccess,
+  type RequestContext,
+} from "./services/request-context";
