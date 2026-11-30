@@ -9,6 +9,111 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      invitations: {
+        Row: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          all_branches: boolean;
+          branch_ids: string[];
+          created_at: string;
+          email: string;
+          expires_at: string;
+          id: string;
+          invited_by: string | null;
+          last_sent_at: string;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          role_ids: string[];
+          send_count: number;
+          status: string;
+          tenant_id: string;
+          token_hash: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          all_branches?: boolean;
+          branch_ids?: string[];
+          created_at?: string;
+          email: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          last_sent_at?: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          role_ids?: string[];
+          send_count?: number;
+          status?: string;
+          tenant_id: string;
+          token_hash: string;
+          updated_at?: string;
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          all_branches?: boolean;
+          branch_ids?: string[];
+          created_at?: string;
+          email?: string;
+          expires_at?: string;
+          id?: string;
+          invited_by?: string | null;
+          last_sent_at?: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          role_ids?: string[];
+          send_count?: number;
+          status?: string;
+          tenant_id?: string;
+          token_hash?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invitations_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      onboarding_progress: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          steps: NonNullable<Json>;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          steps?: NonNullable<Json>;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          steps?: NonNullable<Json>;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "onboarding_progress_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_file_id: string | null;
@@ -215,6 +320,103 @@ export type Database = {
             foreignKeyName: "tenant_settings_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tenant_user_branches: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          created_by: string | null;
+          tenant_id: string;
+          tenant_user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          tenant_id: string;
+          tenant_user_id: string;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          tenant_id?: string;
+          tenant_user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_user_branches_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "tenant_user_branches_member_fkey";
+            columns: ["tenant_id", "tenant_user_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_users";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      tenant_users: {
+        Row: {
+          all_branches: boolean;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          invited_by: string | null;
+          is_owner: boolean;
+          joined_at: string | null;
+          status: string;
+          status_changed_at: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          all_branches?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          invited_by?: string | null;
+          is_owner?: boolean;
+          joined_at?: string | null;
+          status?: string;
+          status_changed_at?: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id: string;
+        };
+        Update: {
+          all_branches?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          invited_by?: string | null;
+          is_owner?: boolean;
+          joined_at?: string | null;
+          status?: string;
+          status_changed_at?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_users_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
             referencedRelation: "tenants";
             referencedColumns: ["id"];
           },
