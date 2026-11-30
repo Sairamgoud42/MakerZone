@@ -24,6 +24,14 @@ export const ERROR_CODES = {
     status: 402,
     message: "Your subscription is read-only. Renew to make changes.",
   },
+  /**
+   * Subscription suspended or expired (§16.2): only billing stays reachable.
+   * Added in Task 3.8 (not in the original §19.1 list).
+   */
+  SUBSCRIPTION_INACTIVE: {
+    status: 402,
+    message: "Your subscription is not active. Renew it to continue.",
+  },
   /** Input failed validation. `details.issues` lists each problem. */
   VALIDATION_FAILED: { status: 422, message: "Some fields are invalid." },
   NOT_FOUND: { status: 404, message: "Not found." },

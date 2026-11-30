@@ -330,6 +330,48 @@ The proxy (`src/proxy.ts`) resolves every request's Host header (§18.1):
 - **Lookups:** `public_site_by_slug` / `public_site_by_hostname` return public fields only. They are cached per server instance: found sites for 60 s, misses for 10 s, errors never. Call `invalidateHostCache()` after changing a slug, domain or status.
 - **Headers:** the proxy sets `x-mz-host-kind` and `x-mz-site-tenant-id` on the request after removing any copies the client sent.
 
+## Access guard
+
+Every workspace route and action loads the request context once, then checks access:
+
+```ts
+export const POST = route(async (request) => {
+  const ctx = await getRequestContext(request); // getActionContext() in Server Actions
+  const { warnings } = requireAccess(ctx, {
+    module: "appointments",
+    permission: "appointments.appointment.create",
+    branchId: "active", // or a branch id; omit for business-wide actions
+    quota: { metric: "appointments_per_month" }, // create actions only
+  });
+  return createAppointment(ctx.client, ctx.tenant.id, input);
+});
+```
+
+- **Loading the context:** `getRequestContext` (`src/modules/tenants/services/request-context.ts`) makes one `access_context()` call. It returns:
+  - membership and branch scope
+  - permissions
+  - the subscription
+  - entitlements and enabled modules
+  - feature flags
+  - usage
+- **The guard:** `requireAccess` (`src/modules/tenants/access.ts`, pure) runs the §14 checks in order:
+
+| #   | Check                                                                           | Fails with                                                                               |
+| --- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1   | signed in                                                                       | `401 UNAUTHENTICATED`                                                                    |
+| 2   | active member of an active business                                             | `403 NOT_A_MEMBER`                                                                       |
+| 3   | subscription status (§16.2; dates that have passed count before the jobs run)   | `402 SUBSCRIPTION_INACTIVE` (suspended / expired), `402 SUBSCRIPTION_READ_ONLY` (writes) |
+| 4   | module in the plan, and `feature` if given (core modules always)                | `403 MODULE_NOT_ENTITLED`                                                                |
+| 5   | module turned on (core modules always)                                          | `403 MODULE_DISABLED`                                                                    |
+| 6   | `flag` on, if given                                                             | `404 FEATURE_DISABLED`                                                                   |
+| 7   | permission held                                                                 | `403 FORBIDDEN`                                                                          |
+| 8   | branch in the member's scope                                                    | `403 FORBIDDEN`                                                                          |
+| 9   | `quota`: hard limit not passed; at the soft limit it returns `warnings` instead | `402 QUOTA_EXCEEDED`                                                                     |
+
+- **Not the only check:** the guard is the app's check. RLS and the database functions check membership, permissions and limits again on every query.
+- **`GET /api/v1/me/context`** returns the same snapshot, so clients can show or hide features.
+- **Audit:** `auditService.record(ctx, { action: "customer.exported", entityType: "customer", changes })` (`@/modules/audit/server`) writes through `write_audit_log()`. The actor is always the signed-in user, and sensitive keys are redacted. Database functions also write their own audit rows.
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:

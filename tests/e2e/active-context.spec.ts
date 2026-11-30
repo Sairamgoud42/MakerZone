@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 test.describe("active business and branch", () => {
   test("the API needs a session", async ({ request }) => {
     expect((await request.get("/api/v1/me")).status()).toBe(401);
+    expect((await request.get("/api/v1/me/context")).status()).toBe(401);
 
     const put = await request.put("/api/v1/me/active-context", {
       data: { tenantId: "6f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b11" },

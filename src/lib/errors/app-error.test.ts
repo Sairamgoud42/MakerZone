@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AppError, ERROR_CODES, isErrorCode, toAppError, validationError } from ".";
 
 describe("ERROR_CODES", () => {
-  it("has the 15 standard codes from §19.1", () => {
+  it("has the 15 standard codes from §19.1 plus SUBSCRIPTION_INACTIVE", () => {
     expect(Object.keys(ERROR_CODES).sort()).toEqual(
       [
         "UNAUTHENTICATED",
@@ -15,6 +15,7 @@ describe("ERROR_CODES", () => {
         "FEATURE_DISABLED",
         "QUOTA_EXCEEDED",
         "SUBSCRIPTION_READ_ONLY",
+        "SUBSCRIPTION_INACTIVE",
         "VALIDATION_FAILED",
         "NOT_FOUND",
         "CONFLICT",

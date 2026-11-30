@@ -100,6 +100,7 @@ Related pages:
 | `public.my_workspaces()`                                                                                                                                             | the caller's active memberships with usable branches and roles (switchers, §13.2)             |
 | `public.create_branch(tenant, jsonb)`, `public.update_branch(branch, jsonb)`; `require_branch_permission(…)`, `check_branch_limit(tenant)`, `reject_unknown_keys(…)` | branch writes (FR-BA-04): branch scope, plan limit, one active default, audit                 |
 | `public.public_site_by_slug(slug)`, `public.public_site_by_hostname(host)`; `public_site(tenant)`                                                                    | hostname resolver (§18.1): public fields of an active business / verified active domain; anon |
+| `public.access_context(tenant)`, `current_usage(tenant)`; `public.write_audit_log(…)`                                                                                | the access guard's snapshot (§14) in one call; AuditService writes (actor = caller)           |
 | `current_user_tenant_ids()`, `current_user_membership_ids()`, `current_user_role_ids()`, `tenant_ids_with_permission(key)`, `is_platform_admin(roles)`               | RLS helpers                                                                                   |
 
 ## Not built yet (later phases)
