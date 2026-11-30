@@ -66,6 +66,17 @@ export interface NavItem<K extends ModuleKey = ModuleKey> {
   permission: PermissionKey<K>;
 }
 
+/**
+ * A usage metric counted by the UsageService (§8.B).
+ * gauge: current count (users, storage) · period: per calendar month (key ends in _per_month).
+ */
+export interface UsageMetric {
+  key: string;
+  name: string;
+  type: "gauge" | "period";
+  unit: "count" | "bytes" | "inr";
+}
+
 export interface ModuleDefinition<K extends ModuleKey = ModuleKey> {
   key: K;
   name: string;
@@ -77,8 +88,8 @@ export interface ModuleDefinition<K extends ModuleKey = ModuleKey> {
   optional: readonly ModuleKey[];
   permissions: readonly PermissionKey<K>[];
   features: readonly FeatureKey<K>[];
-  /** Keys of `usage_metrics` this module counts, e.g. `appointments_per_month`. */
-  usageMetrics: readonly string[];
+  /** Metrics this module counts; synced to platform.usage_metrics. Limits are DB-only (plan_limits). */
+  usageMetrics: readonly UsageMetric[];
   nav: readonly NavItem<K>[];
 }
 
@@ -130,6 +141,19 @@ function mod<K extends ModuleKey>(
   return { key, permissions: [], features: [], usageMetrics: [], nav: [], ...def };
 }
 
+const gauge = (key: string, name: string, unit: UsageMetric["unit"] = "count"): UsageMetric => ({
+  key,
+  name,
+  type: "gauge",
+  unit,
+});
+const perMonth = (key: string, name: string, unit: UsageMetric["unit"] = "count"): UsageMetric => ({
+  key,
+  name,
+  type: "period",
+  unit,
+});
+
 // Dependencies follow the §12.2 matrix (R → requires, O → optional).
 // Permissions follow the §15.2 matrix: each resource lists every action any role
 // can hold on it. Which role gets which is in role-templates.ts. The endpoint
@@ -158,6 +182,11 @@ const registry: Registry = {
       module: "VM", // module configuration
       audit_log: "V",
     }),
+    usageMetrics: [
+      gauge("users", "Users"),
+      gauge("branches", "Branches"),
+      gauge("active_modules", "Active modules"),
+    ],
   }),
   core: mod("core", {
     name: "Shared Business Core",
@@ -178,6 +207,14 @@ const registry: Registry = {
       order: "VCUDE", // sales / online orders live in Core (§12.2 note)
       import_export: "VCE", // import / export jobs
     }),
+    usageMetrics: [
+      gauge("customers", "Customers"),
+      gauge("products", "Products"),
+      gauge("storage_bytes", "File storage", "bytes"),
+      perMonth("orders_per_month", "Orders per month"),
+      perMonth("transactions_per_month", "Transactions per month"),
+      perMonth("transaction_value_per_month", "Transaction value per month", "inr"),
+    ],
   }),
   notifications: mod("notifications", {
     name: "Notifications",
@@ -188,6 +225,10 @@ const registry: Registry = {
     permissions: permissionsOf("notifications", {
       template: "VUM", // notification templates & preferences
     }),
+    usageMetrics: [
+      perMonth("sms_per_month", "SMS messages per month"),
+      perMonth("whatsapp_per_month", "WhatsApp messages per month"),
+    ],
   }),
   appointments: mod("appointments", {
     name: "Appointment Management",
@@ -199,6 +240,7 @@ const registry: Registry = {
       appointment: "VCUDE",
       booking_policy: "VM",
     }),
+    usageMetrics: [perMonth("appointments_per_month", "Appointments per month")],
   }),
   crm: mod("crm", {
     name: "Customer Management / CRM",
@@ -269,6 +311,7 @@ const registry: Registry = {
     permissions: permissionsOf("integrations", {
       api_key: "VCUDM", // integrations & API keys
     }),
+    usageMetrics: [perMonth("api_calls_per_month", "API calls per month")],
   }),
   support: mod("support", {
     name: "Support & Help Centre",
@@ -294,6 +337,7 @@ export function findRegistryProblems(
   const problems: string[] = [];
   const keys = new Set(Object.keys(modules));
   const allPermissions = new Map<string, string>();
+  const allMetrics = new Map<string, string>();
 
   for (const [key, m] of Object.entries(modules)) {
     if (m.key !== key) problems.push(`${key}: key field is "${m.key}"`);
@@ -329,9 +373,18 @@ export function findRegistryProblems(
     }
 
     for (const metric of m.usageMetrics) {
-      if (!new RegExp(`^${SEGMENT}$`).test(metric)) {
-        problems.push(`${key}: usage metric "${metric}" must be snake_case`);
+      if (!new RegExp(`^${SEGMENT}$`).test(metric.key)) {
+        problems.push(`${key}: usage metric "${metric.key}" must be snake_case`);
       }
+      if ((metric.type === "period") !== metric.key.endsWith("_per_month")) {
+        problems.push(
+          `${key}: usage metric "${metric.key}" must end in _per_month exactly when its type is period`,
+        );
+      }
+      if (!metric.name.trim()) problems.push(`${key}: usage metric "${metric.key}" needs a name`);
+      const owner = allMetrics.get(metric.key);
+      if (owner) problems.push(`${key}: usage metric "${metric.key}" already defined by ${owner}`);
+      allMetrics.set(metric.key, key);
     }
 
     for (const item of m.nav) {

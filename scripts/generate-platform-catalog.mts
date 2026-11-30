@@ -48,6 +48,16 @@ export function catalogSql(): string {
     }),
   );
 
+  const metrics = MODULE_KEYS.flatMap((key) =>
+    moduleRegistry[key].usageMetrics.map((u) => [
+      q(u.key),
+      q(u.name),
+      q(u.type),
+      q(u.unit),
+      q(key),
+    ]),
+  );
+
   const templates = ROLE_TEMPLATES.map((t, i) => [
     q(t.key),
     q(t.name),
@@ -64,7 +74,7 @@ export function catalogSql(): string {
 -- Source: src/modules/registry.ts and src/modules/role-templates.ts. Change those,
 -- then run \`pnpm db:catalog\` to write a new sync migration.
 --
--- ${modules.length} modules · ${dependencies.length} dependencies · ${permissions.length} permissions · ${templates.length} role templates · ${templatePermissions.length} template grants
+-- ${modules.length} modules · ${dependencies.length} dependencies · ${permissions.length} permissions · ${metrics.length} usage metrics · ${templates.length} role templates · ${templatePermissions.length} template grants
 
 create temp table _catalog_modules (key text, name text, kind text, release text, sort int);
 insert into _catalog_modules values
@@ -77,6 +87,10 @@ ${values(dependencies)};
 create temp table _catalog_permissions (key text, module_key text, resource text, action text, description text);
 insert into _catalog_permissions values
 ${values(permissions)};
+
+create temp table _catalog_usage_metrics (key text, name text, type text, unit text, module_key text);
+insert into _catalog_usage_metrics values
+${values(metrics)};
 
 create temp table _catalog_role_templates (key text, name text, description text, is_locked boolean, sort int);
 insert into _catalog_role_templates values
@@ -111,6 +125,15 @@ on conflict (key) do update
   set description = excluded.description
   where platform.permissions.description is distinct from excluded.description;
 
+-- Usage metrics: upsert. Limits for them are DB-only (platform.plan_limits).
+insert into platform.usage_metrics (key, name, type, unit, module_key)
+select key, name, type, unit, module_key from _catalog_usage_metrics
+on conflict (key) do update
+  set name = excluded.name, type = excluded.type, unit = excluded.unit, module_key = excluded.module_key
+  where (platform.usage_metrics.name, platform.usage_metrics.type, platform.usage_metrics.unit,
+         platform.usage_metrics.module_key)
+        is distinct from (excluded.name, excluded.type, excluded.unit, excluded.module_key);
+
 -- Role templates: upsert; templates no longer in code are removed (tenant roles keep their copy).
 insert into platform.role_templates (key, name, description, is_locked, sort)
 select key, name, description, is_locked, sort from _catalog_role_templates
@@ -142,8 +165,12 @@ on conflict (role_template_key, permission_key) do update
 delete from platform.permissions
 where key not in (select key from _catalog_permissions);
 
+-- Metrics removed from the registry. Fails (FK) while plan limits or counters use one.
+delete from platform.usage_metrics
+where key not in (select key from _catalog_usage_metrics);
+
 drop table _catalog_modules, _catalog_dependencies, _catalog_permissions,
-  _catalog_role_templates, _catalog_role_template_permissions;
+  _catalog_usage_metrics, _catalog_role_templates, _catalog_role_template_permissions;
 `;
 }
 

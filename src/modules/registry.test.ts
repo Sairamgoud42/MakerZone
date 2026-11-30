@@ -116,7 +116,10 @@ describe("findRegistryProblems", () => {
       a: mod("a", {
         permissions: ["a.item.view", "a.item.fly", "b.item.view"] as never,
         features: ["a.ok", "a.Bad"] as never,
-        usageMetrics: ["items_per_month", "Items"],
+        usageMetrics: [
+          { key: "items_per_month", name: "Items", type: "period", unit: "count" },
+          { key: "Items", name: "Bad", type: "gauge", unit: "count" },
+        ],
         nav: [
           { label: "Items", href: "/items", permission: "a.item.view" },
           { label: "Bad", href: "items", permission: "a.other.view" },
@@ -131,6 +134,49 @@ describe("findRegistryProblems", () => {
         'a: usage metric "Items" must be snake_case',
         'a: nav "Bad" uses undeclared permission "a.other.view"',
         'a: nav "Bad" href must start with "/"',
+      ].sort(),
+    );
+  });
+
+  it("checks usage metric types, names and uniqueness", () => {
+    const problems = findRegistryProblems({
+      a: mod("a", {
+        usageMetrics: [
+          { key: "items", name: "Items", type: "period", unit: "count" },
+          { key: "calls_per_month", name: " ", type: "gauge", unit: "count" },
+        ],
+      }),
+      b: mod("b", {
+        usageMetrics: [{ key: "items", name: "Items", type: "gauge", unit: "count" }],
+      }),
+    });
+    expect(problems.sort()).toEqual(
+      [
+        'a: usage metric "items" must end in _per_month exactly when its type is period',
+        'a: usage metric "calls_per_month" must end in _per_month exactly when its type is period',
+        'a: usage metric "calls_per_month" needs a name',
+        'b: usage metric "items" already defined by a',
+      ].sort(),
+    );
+  });
+
+  it("defines the §8.B usage metrics", () => {
+    const keys = Object.values(moduleRegistry).flatMap((m) => m.usageMetrics.map((u) => u.key));
+    expect(keys.sort()).toEqual(
+      [
+        "active_modules",
+        "api_calls_per_month",
+        "appointments_per_month",
+        "branches",
+        "customers",
+        "orders_per_month",
+        "products",
+        "sms_per_month",
+        "storage_bytes",
+        "transaction_value_per_month",
+        "transactions_per_month",
+        "users",
+        "whatsapp_per_month",
       ].sort(),
     );
   });
