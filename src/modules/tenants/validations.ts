@@ -53,3 +53,31 @@ export type ProvisionTenantInput = z.infer<typeof provisionTenantSchema>;
 
 export const SLUG_STATUSES = ["available", "taken", "reserved", "format", "required"] as const;
 export type SlugStatus = (typeof SLUG_STATUSES)[number];
+
+// ── Invitations (FR-BA-06) ──────────────────────────────────────────────────
+
+export const createInvitationSchema = z
+  .object({
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.email({ error: "Enter a valid email address." })),
+    roleIds: z.array(z.uuid()).min(1, { error: "Choose at least one role." }),
+    branchIds: z.array(z.uuid()).default([]),
+    allBranches: z.boolean().default(false),
+  })
+  .refine((v) => v.allBranches || v.branchIds.length > 0, {
+    path: ["branchIds"],
+    error: "Choose all branches or at least one branch.",
+  });
+
+/** The secret from the invitation link (base64url, 32 bytes). */
+export const invitationTokenSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, { error: "This invitation link is not valid." }),
+});
+
+export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
+
+export const INVITATION_STATUSES = ["pending", "accepted", "revoked", "expired"] as const;
+export type InvitationStatus = (typeof INVITATION_STATUSES)[number];

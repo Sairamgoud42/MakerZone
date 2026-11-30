@@ -86,6 +86,12 @@ export const serverEnvSchema = z.object({
   NODE_ENV: optionalEnum("NODE_ENV", ["development", "production", "test"], "development"),
   // Lowest level written by the logger.
   LOG_LEVEL: optionalEnum("LOG_LEVEL", LOG_LEVELS, "info"),
+  // Transactional email (Resend). Without a key, emails are logged in development
+  // and fail elsewhere. EMAIL_FROM must use a domain verified in Resend.
+  RESEND_API_KEY: optionalString(
+    z.string().startsWith("re_", { error: "RESEND_API_KEY must start with re_" }),
+  ),
+  EMAIL_FROM: optionalString(z.string().min(3)),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
