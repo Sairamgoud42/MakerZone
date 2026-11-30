@@ -80,7 +80,7 @@ Related pages:
 | Table               | Holds                                             | Key rules                                                                                         |
 | ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `audit.logs`        | who did what to which entity, with before / after | append-only (no update, delete, truncate); written by `app_private.record_audit()` with redaction |
-| `audit.auth_events` | logins, logouts, failures, MFA, password events   | append-only                                                                                       |
+| `audit.auth_events` | logins, logouts, failures, MFA, password events   | append-only; written only by `public.record_auth_event()` (service_role)                          |
 
 ## app_private: functions
 

@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { publicEnv } from "@/lib/env/public";
 import { route, safeNextPath } from "@/lib/http";
+import { requestMetaFromHeaders } from "@/lib/http/request-meta";
 import { logger } from "@/lib/logger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { EMAIL_OTP_TYPES } from "@/modules/auth";
@@ -39,7 +40,11 @@ export const GET = route(
         : { tokenHash: parsed.data.token_hash, type: parsed.data.type };
 
     try {
-      await verifyEmailLink(await createSupabaseServerClient(), link);
+      await verifyEmailLink(
+        await createSupabaseServerClient(),
+        link,
+        requestMetaFromHeaders(request.headers),
+      );
     } catch (error) {
       logger.info("email link rejected", { err: error });
       return redirectTo("/login?error=link_expired");

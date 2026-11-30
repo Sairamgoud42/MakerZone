@@ -194,9 +194,24 @@ All of them act as the user, so RLS applies.
 | `POST /api/v1/auth/login`           | sets cookies and returns the tokens (for Bearer clients)             |
 | `POST /api/v1/auth/password/forgot` | always 202                                                           |
 | `POST /api/v1/auth/password/reset`  | needs the session from the reset link                                |
+| `POST /api/v1/auth/logout`          | ends this session (cookies, or the Bearer token's session); 204      |
+| `POST /api/v1/auth/logout-all`      | ends every session of the user on all devices; 204                   |
 | `GET /auth/confirm`                 | target of every email link; redirects only to same-site `next` paths |
 
 **Password policy:** 10–72 characters, at least one letter and one number (`passwordSchema`, and Supabase's own settings).
+
+**Session refresh.** `src/proxy.ts` (Next.js 16's name for middleware) runs before every page and API request:
+
+- it refreshes an expired access token and writes the new cookies, uncached
+- it gives each request an `x-request-id`
+
+It does not authorise anything: routes and actions check access themselves. "Sign out everywhere" revokes all refresh tokens immediately. Access tokens already issued stay valid until they expire (at most 1 hour).
+
+**Auth event log.**
+
+- What is recorded in `audit.auth_events`: logins, failed logins, logouts (this device / everywhere), password reset requests, password changes and email verifications, with IP, user agent and request ID.
+- How it is written: through `public.record_auth_event`, which only `service_role` can call. The server uses `src/lib/supabase/admin.ts`, so browsers cannot forge or flood events.
+- A failed write is logged and never blocks sign-in.
 
 **Supabase dashboard settings** (once per project; the local stack reads `supabase/config.jsonc`):
 
