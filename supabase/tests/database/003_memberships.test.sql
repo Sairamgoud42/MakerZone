@@ -21,9 +21,9 @@ select is(
   (select count(*)::int from information_schema.role_table_grants
    where table_schema = 'public'
      and table_name in ('tenant_users', 'tenant_user_branches', 'invitations', 'onboarding_progress')
-     and grantee in ('anon', 'authenticated', 'service_role')),
+     and grantee = 'anon'),
   0,
-  'API roles have no privileges on these tables yet (granted with policies in 2.8)'
+  'anon has no privileges on these tables (access rules: 008_rls)'
 );
 
 -- ── Fixtures: three users, two tenants, a branch in each ───────────────────

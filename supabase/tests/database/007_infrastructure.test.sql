@@ -19,8 +19,8 @@ select ok((select bool_and(c.relrowsecurity) from pg_class c join expected_table
 select is(
   (select count(*)::int from information_schema.role_table_grants g
    join expected_tables e on e.oid = (quote_ident(g.table_schema) || '.' || quote_ident(g.table_name))::regclass
-   where g.grantee in ('anon', 'authenticated', 'service_role')),
-  0, 'API roles have no privileges yet (granted with policies in 2.8)'
+   where g.grantee = 'anon'),
+  0, 'anon has no privileges on these tables (access rules: 008_rls)'
 );
 
 -- ── Fixtures ───────────────────────────────────────────────────────────────

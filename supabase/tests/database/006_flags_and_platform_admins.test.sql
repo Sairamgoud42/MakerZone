@@ -21,8 +21,8 @@ select is(
   (select count(*)::int from information_schema.role_table_grants
    where table_schema = 'platform'
      and table_name in ('feature_flags', 'feature_flag_rules', 'platform_admins', 'platform_settings')
-     and grantee in ('anon', 'authenticated', 'service_role')),
-  0, 'API roles have no privileges yet (granted with policies in 2.8)'
+     and grantee = 'anon'),
+  0, 'anon has no privileges on these tables (access rules: 008_rls)'
 );
 
 -- ── Fixtures ───────────────────────────────────────────────────────────────
