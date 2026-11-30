@@ -1283,6 +1283,8 @@ export type Database = {
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
+      public_site_by_hostname: { Args: { p_hostname: string }; Returns: Json };
+      public_site_by_slug: { Args: { p_slug: string }; Returns: Json };
       provision_tenant: {
         Args: {
           p_branch_name?: string;

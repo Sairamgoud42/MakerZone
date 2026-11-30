@@ -33,3 +33,12 @@ export {
   updateBranch,
   type Branch,
 } from "./services/branches";
+export {
+  findSiteByHostname,
+  findSiteBySlug,
+  getHostConfig,
+  invalidateHostCache,
+  resolveHost,
+  type HostContext,
+  type PublicSite,
+} from "./services/hostname-resolver";

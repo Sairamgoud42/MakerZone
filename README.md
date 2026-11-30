@@ -312,6 +312,24 @@ The list comes from `my_workspaces()`: active memberships only, closed businesse
 
 **Working hours:** `{ "mon": [{ "open": "09:00", "close": "18:00" }], …, "sun": [] }`. Use 24-hour times; shifts must not overlap; at most 4 shifts a day. A missing or empty day means closed.
 
+## Hostnames (business sites)
+
+The proxy (`src/proxy.ts`) resolves every request's Host header (§18.1):
+
+| Host                                                                         | Serves                                                      |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `app.<platform>`, the host of `NEXT_PUBLIC_APP_URL`, Vercel deployment hosts | the workspace (this app)                                    |
+| `admin.<platform>`                                                           | Super Admin (Phase 4)                                       |
+| `<platform>`, `www.`, `help.`                                                | marketing / help (later)                                    |
+| `<slug>.<platform>`                                                          | that business's public site, if the business is active      |
+| a custom domain                                                              | its business's site, if the domain is verified and active   |
+| anything else (`api.`, `a.b.`, unknown domains, failed lookups)              | `404 Site not found`: a host never falls back to a business |
+
+- **Platform domain:** `NEXT_PUBLIC_PLATFORM_DOMAIN` (default `localhost`). Locally, open `http://<slug>.localhost:3000`; browsers send `*.localhost` to your machine.
+- **Business sites:** served from `src/app/sites/[slug]` through a rewrite. That route can't be reached directly. For now it's a placeholder; the booking portal and store come later.
+- **Lookups:** `public_site_by_slug` / `public_site_by_hostname` return public fields only. They are cached per server instance: found sites for 60 s, misses for 10 s, errors never. Call `invalidateHostCache()` after changing a slug, domain or status.
+- **Headers:** the proxy sets `x-mz-host-kind` and `x-mz-site-tenant-id` on the request after removing any copies the client sent.
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:
