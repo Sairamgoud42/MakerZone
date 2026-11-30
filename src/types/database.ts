@@ -238,6 +238,171 @@ export type Database = {
           },
         ];
       };
+      subscription_events: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          event_type: string;
+          from_status: string | null;
+          id: string;
+          payload: NonNullable<Json>;
+          subscription_id: string;
+          tenant_id: string;
+          to_status: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          event_type: string;
+          from_status?: string | null;
+          id?: string;
+          payload?: NonNullable<Json>;
+          subscription_id: string;
+          tenant_id: string;
+          to_status?: string | null;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          event_type?: string;
+          from_status?: string | null;
+          id?: string;
+          payload?: NonNullable<Json>;
+          subscription_id?: string;
+          tenant_id?: string;
+          to_status?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_events_subscription_fkey";
+            columns: ["tenant_id", "subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "subscriptions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      subscription_items: {
+        Row: {
+          created_at: string;
+          currency: string;
+          id: string;
+          item_type: string;
+          quantity: number;
+          ref_key: string;
+          subscription_id: string;
+          tenant_id: string;
+          unit_amount: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          item_type: string;
+          quantity?: number;
+          ref_key: string;
+          subscription_id: string;
+          tenant_id: string;
+          unit_amount?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          item_type?: string;
+          quantity?: number;
+          ref_key?: string;
+          subscription_id?: string;
+          tenant_id?: string;
+          unit_amount?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_items_subscription_fkey";
+            columns: ["tenant_id", "subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "subscriptions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      subscriptions: {
+        Row: {
+          billing_cycle: string;
+          cancel_at_period_end: boolean;
+          created_at: string;
+          created_by: string | null;
+          current_period_end: string;
+          current_period_start: string;
+          grace_ends_at: string | null;
+          id: string;
+          plan_id: string;
+          provider: string;
+          provider_subscription_id: string | null;
+          read_only_ends_at: string | null;
+          status: string;
+          status_changed_at: string;
+          tenant_id: string;
+          trial_ends_at: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          billing_cycle?: string;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          current_period_end: string;
+          current_period_start?: string;
+          grace_ends_at?: string | null;
+          id?: string;
+          plan_id: string;
+          provider?: string;
+          provider_subscription_id?: string | null;
+          read_only_ends_at?: string | null;
+          status: string;
+          status_changed_at?: string;
+          tenant_id: string;
+          trial_ends_at?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          billing_cycle?: string;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          current_period_end?: string;
+          current_period_start?: string;
+          grace_ends_at?: string | null;
+          id?: string;
+          plan_id?: string;
+          provider?: string;
+          provider_subscription_id?: string | null;
+          read_only_ends_at?: string | null;
+          status?: string;
+          status_changed_at?: string;
+          tenant_id?: string;
+          trial_ends_at?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tenant_branches: {
         Row: {
           address: NonNullable<Json>;
@@ -353,6 +518,135 @@ export type Database = {
             foreignKeyName: "tenant_branding_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tenant_entitlements: {
+        Row: {
+          computed_at: string;
+          features: NonNullable<Json>;
+          limits: NonNullable<Json>;
+          module_key: string;
+          source: string;
+          tenant_id: string;
+          valid_until: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          computed_at?: string;
+          features?: NonNullable<Json>;
+          limits?: NonNullable<Json>;
+          module_key: string;
+          source: string;
+          tenant_id: string;
+          valid_until?: string | null;
+        };
+        Update: {
+          computed_at?: string;
+          features?: NonNullable<Json>;
+          limits?: NonNullable<Json>;
+          module_key?: string;
+          source?: string;
+          tenant_id?: string;
+          valid_until?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_entitlements_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tenant_limit_overrides: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          expires_at: string | null;
+          hard_limit: number | null;
+          metric_key: string;
+          reason: string;
+          soft_limit: number | null;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          expires_at?: string | null;
+          hard_limit?: number | null;
+          metric_key: string;
+          reason: string;
+          soft_limit?: number | null;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          expires_at?: string | null;
+          hard_limit?: number | null;
+          metric_key?: string;
+          reason?: string;
+          soft_limit?: number | null;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_limit_overrides_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tenant_modules: {
+        Row: {
+          created_at: string;
+          disabled_at: string | null;
+          enabled_at: string | null;
+          is_enabled: boolean;
+          module_key: string;
+          settings: NonNullable<Json>;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          disabled_at?: string | null;
+          enabled_at?: string | null;
+          is_enabled?: boolean;
+          module_key: string;
+          settings?: NonNullable<Json>;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          disabled_at?: string | null;
+          enabled_at?: string | null;
+          is_enabled?: boolean;
+          module_key?: string;
+          settings?: NonNullable<Json>;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_modules_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
             referencedRelation: "tenants";
             referencedColumns: ["id"];
           },
@@ -569,6 +863,39 @@ export type Database = {
           updated_by?: string | null;
         };
         Relationships: [];
+      };
+      usage_counters: {
+        Row: {
+          metric_key: string;
+          period: string;
+          tenant_id: string;
+          updated_at: string;
+          used: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          metric_key: string;
+          period: string;
+          tenant_id: string;
+          updated_at?: string;
+          used?: number;
+        };
+        Update: {
+          metric_key?: string;
+          period?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          used?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "usage_counters_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       user_roles: {
         Row: {
