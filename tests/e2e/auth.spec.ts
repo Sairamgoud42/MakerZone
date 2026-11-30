@@ -53,3 +53,18 @@ test.describe("auth pages", () => {
     await expect(page.getByText("The passwords do not match.")).toBeVisible();
   });
 });
+
+test.describe("session plumbing (proxy)", () => {
+  test("signed-out visitors see a sign-in link on the home page", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  });
+
+  test("every page response carries a request id from the proxy", async ({ request }) => {
+    const response = await request.get("/login");
+    expect(response.headers()["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+
+    const traced = await request.get("/login", { headers: { "x-request-id": "trace-12345678" } });
+    expect(traced.headers()["x-request-id"]).toBe("trace-12345678");
+  });
+});

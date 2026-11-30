@@ -65,10 +65,10 @@ All platform writes go through platform-admin functions (Phase 4) or the catalog
 
 ## audit
 
-| Table               | Read                            | Write                                            |
-| ------------------- | ------------------------------- | ------------------------------------------------ |
-| `audit.logs`        | `business_admin.audit_log.view` | `app_private.record_audit()` only; never updated |
-| `audit.auth_events` | own events                      | auth functions only; never updated               |
+| Table               | Read                            | Write                                                           |
+| ------------------- | ------------------------------- | --------------------------------------------------------------- |
+| `audit.logs`        | `business_admin.audit_log.view` | `app_private.record_audit()` only; never updated                |
+| `audit.auth_events` | own events                      | `public.record_auth_event()` (service_role only); never updated |
 
 ## storage
 

@@ -5,15 +5,20 @@
  *
  * Account enumeration: sign-up and password reset answer the same whether or
  * not the email is registered.
+ *
+ * `meta` (IP, user agent, request id) goes into the auth event log (§8.C).
  */
 import "server-only";
 
 import type { AuthError, Session, SupabaseClient, User } from "@supabase/supabase-js";
 
 import { AppError } from "@/lib/errors";
+import type { RequestMeta } from "@/lib/http/request-meta";
 import { logger } from "@/lib/logger";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
 
+import { recordAuthEvent } from "./auth-events";
 import type {
   EmailOtpType,
   ForgotPasswordInput,
@@ -103,12 +108,24 @@ export async function signUp(
 
 export type SignInResult = { user: Pick<User, "id" | "email">; session: Session };
 
-export async function signIn(client: Client, input: SignInInput): Promise<SignInResult> {
+export async function signIn(
+  client: Client,
+  input: SignInInput,
+  meta: RequestMeta = {},
+): Promise<SignInResult> {
   const { data, error } = await client.auth.signInWithPassword({
     email: input.email,
     password: input.password,
   });
-  if (error) throw toAuthAppError(error);
+  if (error) {
+    const appError = toAuthAppError(error);
+    if (appError.code === "UNAUTHENTICATED") {
+      // Wrong password or unconfirmed email: kept for burst detection (§26).
+      await recordAuthEvent("login_failed", { email: input.email }, meta);
+    }
+    throw appError;
+  }
+  await recordAuthEvent("login", { userId: data.user.id, email: data.user.email }, meta);
   return { user: { id: data.user.id, email: data.user.email }, session: data.session };
 }
 
@@ -116,10 +133,12 @@ export async function requestPasswordReset(
   client: Client,
   input: ForgotPasswordInput,
   options: { redirectTo: string },
+  meta: RequestMeta = {},
 ): Promise<void> {
   const { error } = await client.auth.resetPasswordForEmail(input.email, {
     redirectTo: options.redirectTo,
   });
+  await recordAuthEvent("password_reset_requested", { email: input.email }, meta);
   if (!error) return;
   // Unknown emails must look like known ones; only throttling is reported.
   const appError = toAuthAppError(error);
@@ -131,6 +150,7 @@ export async function requestPasswordReset(
 export async function updatePassword(
   client: Client,
   input: Pick<ResetPasswordInput, "password">,
+  meta: RequestMeta = {},
 ): Promise<void> {
   const { data, error: userError } = await client.auth.getUser();
   if (userError || !data.user) {
@@ -141,6 +161,48 @@ export async function updatePassword(
   }
   const { error } = await client.auth.updateUser({ password: input.password });
   if (error) throw toAuthAppError(error);
+  await recordAuthEvent("password_changed", { userId: data.user.id }, meta);
+}
+
+export type SignOutScope = "local" | "global";
+
+/**
+ * Ends the web session from cookies. scope "global" signs out every device
+ * (logout-all). Signing out without a session is not an error.
+ */
+export async function signOut(
+  client: Client,
+  scope: SignOutScope,
+  meta: RequestMeta = {},
+): Promise<void> {
+  const { data } = await client.auth.getClaims();
+  const userId = data?.claims.sub;
+  const { error } = await client.auth.signOut({ scope });
+  if (error && toAuthAppError(error).code !== "UNAUTHENTICATED") throw toAuthAppError(error);
+  if (userId) await recordAuthEvent(scope === "global" ? "logout_all" : "logout", { userId }, meta);
+}
+
+/**
+ * Revokes the session behind a Bearer token (mobile). A stateless client has
+ * no session to end, so this uses the admin API after verifying the token.
+ */
+export async function signOutBearer(
+  token: string,
+  scope: SignOutScope,
+  meta: RequestMeta = {},
+): Promise<void> {
+  const admin = getSupabaseAdminClient();
+  const { data, error: claimsError } = await admin.auth.getClaims(token);
+  if (claimsError || !data)
+    throw new AppError("UNAUTHENTICATED", { cause: claimsError ?? undefined });
+
+  const { error } = await admin.auth.admin.signOut(token, scope);
+  if (error && toAuthAppError(error).code !== "UNAUTHENTICATED") throw toAuthAppError(error);
+  await recordAuthEvent(
+    scope === "global" ? "logout_all" : "logout",
+    { userId: data.claims.sub },
+    meta,
+  );
 }
 
 export type EmailLink = { code: string } | { tokenHash: string; type: EmailOtpType };
@@ -150,10 +212,19 @@ export type EmailLink = { code: string } | { tokenHash: string; type: EmailOtpTy
  * `code`: PKCE link, opened in the browser that started the flow.
  * `tokenHash`: works on any device (requires the token_hash email template).
  */
-export async function verifyEmailLink(client: Client, link: EmailLink): Promise<void> {
-  const { error } =
+export async function verifyEmailLink(
+  client: Client,
+  link: EmailLink,
+  meta: RequestMeta = {},
+): Promise<void> {
+  const { data, error } =
     "code" in link
       ? await client.auth.exchangeCodeForSession(link.code)
       : await client.auth.verifyOtp({ token_hash: link.tokenHash, type: link.type });
   if (error) throw toAuthAppError(error);
+
+  // A PKCE code does not say which link it was, so only token_hash links are logged.
+  if ("type" in link && (link.type === "signup" || link.type === "email") && data.user) {
+    await recordAuthEvent("email_verified", { userId: data.user.id }, meta);
+  }
 }

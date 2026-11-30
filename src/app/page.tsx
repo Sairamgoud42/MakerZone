@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { brandStyle } from "@/lib/theme/brand";
 
+import { AccountStatus } from "./_components/account-status";
 import { ToastDemo } from "./_components/toast-demo";
 
 // Sample tenant colours to show that brand overrides work. Real values will
@@ -47,7 +50,13 @@ export default function Home() {
             UI kit preview: components, light/dark theme and tenant brand colours.
           </p>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          {/* Reads the session: streams in, the rest of the page stays static. */}
+          <Suspense fallback={null}>
+            <AccountStatus />
+          </Suspense>
+          <ThemeToggle />
+        </div>
       </header>
 
       <div className="grid gap-6 md:grid-cols-2">

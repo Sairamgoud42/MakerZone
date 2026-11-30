@@ -5,14 +5,24 @@ import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import type { Database } from "@/types/database";
 
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+
+import { recordAuthEvent } from "./auth-events";
 import {
   requestPasswordReset,
   signIn,
+  signOut,
+  signOutBearer,
   signUp,
   toAuthAppError,
   updatePassword,
   verifyEmailLink,
 } from "./auth-service";
+
+vi.mock("./auth-events", () => ({ recordAuthEvent: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: vi.fn() }));
+
+const meta = { ip: "203.0.113.7", userAgent: "test", requestId: "req-1" };
 
 /** An AuthError-like value, as Supabase returns them. */
 const authError = (code: string, status = 400) =>
@@ -203,5 +213,137 @@ describe("verifyEmailLink", () => {
       code: "UNAUTHENTICATED",
       details: { reason: "link_expired" },
     });
+  });
+});
+
+describe("auth events (§8.C)", () => {
+  it("records a successful login with the request meta", async () => {
+    const auth = {
+      signInWithPassword: vi
+        .fn()
+        .mockResolvedValue({ data: { user: { id: "u1", email: "a@b.co" }, session }, error: null }),
+    };
+    await signIn(fakeClient(auth), { email: "a@b.co", password: "pw" }, meta);
+    expect(recordAuthEvent).toHaveBeenCalledWith("login", { userId: "u1", email: "a@b.co" }, meta);
+  });
+
+  it("records a failed login against the typed email", async () => {
+    const auth = {
+      signInWithPassword: vi
+        .fn()
+        .mockResolvedValue({ data: {}, error: authError("invalid_credentials") }),
+    };
+    await signIn(fakeClient(auth), { email: "a@b.co", password: "pw" }, meta).catch(() => {});
+    expect(recordAuthEvent).toHaveBeenCalledWith("login_failed", { email: "a@b.co" }, meta);
+  });
+
+  it("does not record rate-limited logins as failed passwords", async () => {
+    const auth = {
+      signInWithPassword: vi
+        .fn()
+        .mockResolvedValue({ data: {}, error: authError("over_request_rate_limit", 429) }),
+    };
+    await signIn(fakeClient(auth), { email: "a@b.co", password: "pw" }, meta).catch(() => {});
+    expect(recordAuthEvent).not.toHaveBeenCalled();
+  });
+
+  it("records password reset requests and password changes", async () => {
+    await requestPasswordReset(
+      fakeClient({ resetPasswordForEmail: vi.fn().mockResolvedValue({ error: null }) }),
+      { email: "a@b.co" },
+      { redirectTo: "x" },
+      meta,
+    );
+    expect(recordAuthEvent).toHaveBeenCalledWith(
+      "password_reset_requested",
+      { email: "a@b.co" },
+      meta,
+    );
+
+    await updatePassword(
+      fakeClient({
+        getUser: vi.fn().mockResolvedValue({ data: { user: { id: "u1" } }, error: null }),
+        updateUser: vi.fn().mockResolvedValue({ error: null }),
+      }),
+      { password: "salon2026ok" },
+      meta,
+    );
+    expect(recordAuthEvent).toHaveBeenCalledWith("password_changed", { userId: "u1" }, meta);
+  });
+
+  it("records email verification for token_hash sign-up links only", async () => {
+    const verifyOtp = vi.fn().mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
+    await verifyEmailLink(fakeClient({ verifyOtp }), { tokenHash: "th", type: "signup" }, meta);
+    expect(recordAuthEvent).toHaveBeenCalledWith("email_verified", { userId: "u1" }, meta);
+
+    vi.mocked(recordAuthEvent).mockClear();
+    await verifyEmailLink(fakeClient({ verifyOtp }), { tokenHash: "th", type: "recovery" }, meta);
+    expect(recordAuthEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("signOut (cookie session)", () => {
+  const client = (signOutError: unknown = null) =>
+    fakeClient({
+      getClaims: vi.fn().mockResolvedValue({ data: { claims: { sub: "u1" } }, error: null }),
+      signOut: vi.fn().mockResolvedValue({ error: signOutError }),
+    });
+
+  it("signs out this device and records logout", async () => {
+    const c = client();
+    await signOut(c, "local", meta);
+    expect(c.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(recordAuthEvent).toHaveBeenCalledWith("logout", { userId: "u1" }, meta);
+  });
+
+  it("signs out every device and records logout_all", async () => {
+    const c = client();
+    await signOut(c, "global", meta);
+    expect(c.auth.signOut).toHaveBeenCalledWith({ scope: "global" });
+    expect(recordAuthEvent).toHaveBeenCalledWith("logout_all", { userId: "u1" }, meta);
+  });
+
+  it("treats an already-ended session as signed out", async () => {
+    await expect(
+      signOut(client(authError("session_not_found", 404)), "local"),
+    ).resolves.toBeUndefined();
+  });
+
+  it("does not record anything when nobody was signed in", async () => {
+    const c = fakeClient({
+      getClaims: vi.fn().mockResolvedValue({ data: null, error: null }),
+      signOut: vi.fn().mockResolvedValue({ error: null }),
+    });
+    await signOut(c, "local", meta);
+    expect(recordAuthEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("signOutBearer (mobile)", () => {
+  function adminWith(claims: unknown, signOutError: unknown = null) {
+    const admin = {
+      auth: {
+        getClaims: vi.fn().mockResolvedValue(claims),
+        admin: { signOut: vi.fn().mockResolvedValue({ error: signOutError }) },
+      },
+    };
+    vi.mocked(getSupabaseAdminClient).mockReturnValue(admin as never);
+    return admin;
+  }
+
+  it("verifies the token, revokes its session and records the logout", async () => {
+    const admin = adminWith({ data: { claims: { sub: "u2" } }, error: null });
+    await signOutBearer("jwt-token", "global", meta);
+    expect(admin.auth.getClaims).toHaveBeenCalledWith("jwt-token");
+    expect(admin.auth.admin.signOut).toHaveBeenCalledWith("jwt-token", "global");
+    expect(recordAuthEvent).toHaveBeenCalledWith("logout_all", { userId: "u2" }, meta);
+  });
+
+  it("rejects an invalid token without calling the admin API", async () => {
+    const admin = adminWith({ data: null, error: authError("bad_jwt", 401) });
+    await expect(signOutBearer("forged", "local", meta)).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
+    expect(admin.auth.admin.signOut).not.toHaveBeenCalled();
   });
 });

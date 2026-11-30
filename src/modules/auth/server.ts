@@ -7,11 +7,15 @@ import "server-only";
 export {
   requestPasswordReset,
   signIn,
+  signOut,
+  signOutBearer,
   signUp,
   toAuthAppError,
   updatePassword,
   verifyEmailLink,
   type EmailLink,
   type SignInResult,
+  type SignOutScope,
   type SignUpResult,
 } from "./services/auth-service";
+export { recordAuthEvent, type AuthEvent, type AuthEventSubject } from "./services/auth-events";
