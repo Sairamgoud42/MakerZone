@@ -26,3 +26,10 @@ export {
   writeActiveContextCookies,
   type WorkspaceContext,
 } from "./services/workspaces";
+export {
+  createBranch,
+  getBranch,
+  listBranches,
+  updateBranch,
+  type Branch,
+} from "./services/branches";

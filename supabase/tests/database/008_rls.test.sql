@@ -88,9 +88,9 @@ select lives_ok(
   $$ update public.tenant_settings set timezone = 'Asia/Dubai' where tenant_id = '00000000-0000-0000-0000-00000000f801' $$,
   'A (settings.update) can change T1 settings');
 update public.tenant_settings set timezone = 'Europe/London' where tenant_id = '00000000-0000-0000-0000-00000000f802';
-select lives_ok(
+select throws_ok(
   $$ insert into public.tenant_branches (tenant_id, name, code) values ('00000000-0000-0000-0000-00000000f801', 'Second', 'SEC') $$,
-  'A (branch.create) can add a branch to T1');
+  '42501', null, 'branches are written only by functions, even with branch.create (Task 3.6)');
 select throws_ok(
   $$ insert into public.tenant_branches (tenant_id, name, code) values ('00000000-0000-0000-0000-00000000f802', 'Hijack', 'HJK') $$,
   '42501', null, 'A cannot add a branch to T2');

@@ -630,6 +630,7 @@ export type Database = {
           timezone: string | null;
           updated_at: string;
           updated_by: string | null;
+          working_hours: NonNullable<Json>;
         };
         ComputedFields: never;
         Insert: {
@@ -649,6 +650,7 @@ export type Database = {
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          working_hours?: NonNullable<Json>;
         };
         Update: {
           address?: NonNullable<Json>;
@@ -667,6 +669,7 @@ export type Database = {
           timezone?: string | null;
           updated_at?: string;
           updated_by?: string | null;
+          working_hours?: NonNullable<Json>;
         };
         Relationships: [
           {
@@ -1266,6 +1269,7 @@ export type Database = {
     };
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
+      create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
         Args: {
           p_all_branches: boolean;
@@ -1310,6 +1314,10 @@ export type Database = {
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       slug_availability: { Args: { p_slug: string }; Returns: string };
+      update_branch: {
+        Args: { p_branch_id: string; p_changes: Json };
+        Returns: undefined;
+      };
     };
     Enums: {
       [_ in never]: never;
