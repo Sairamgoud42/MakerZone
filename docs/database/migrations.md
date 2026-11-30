@@ -10,9 +10,9 @@ Applies to every file in `supabase/migrations/`. Design rules (keys, money, time
    If the migration changes `public`, the types check fails and the run uploads a `database-types` artifact. Commit it: `gh run download <run-id> -n database-types -D src/types`. No Docker needed, and the dev project is not touched before review.
 4. After merge: `pnpm db:push:dry`, then `pnpm db:push` to the dev project.
 
-## Platform catalogue (modules, permissions, role templates)
+## Platform catalogue (modules, permissions, usage metrics, role templates)
 
-The `platform.modules`, `module_dependencies`, `permissions`, `role_templates` and `role_template_permissions` rows come from code: `src/modules/registry.ts` and `src/modules/role-templates.ts`. Never write them by hand.
+The `platform.modules`, `module_dependencies`, `permissions`, `usage_metrics`, `role_templates` and `role_template_permissions` rows come from code: `src/modules/registry.ts` and `src/modules/role-templates.ts`. Never write them by hand.
 
 - After changing either file, run `pnpm db:catalog`. It writes a new `<timestamp>_sync_platform_catalog.sql` migration, but only if the catalogue changed.
 - CI runs `pnpm db:catalog --check` and fails if the code and the latest sync migration disagree.
@@ -22,7 +22,16 @@ The `platform.modules`, `module_dependencies`, `permissions`, `role_templates` a
   - template grants are made to match the code exactly
   - dependencies are only inserted, never overwritten (Super Admin may change them)
   - permissions removed from code are deleted, which fails while a tenant role still holds one
+  - usage metrics are upserted; removed ones are deleted, which fails while plan limits or counters use them
 - It ships like any migration, so every environment gets the same catalogue through `db push`. Seed files are not used for it: `--include-seed` would also send dev fixtures to staging and production.
+
+## Plan configuration (DB-only)
+
+Plans, prices, modules per plan, features and limits (`platform.plans`, `plan_prices`, `plan_modules`, `plan_features`, `plan_limits`) are configuration owned by Super Admin, not code (§2.2).
+
+- `*_seed_plans.sql` inserts the starting data once and skips existing rows.
+- Never change plans in a new migration. Use Super Admin (Phase 4), so edits made there are not overwritten.
+- After any change to a tenant's subscription, items or limit overrides, call `app_private.recompute_entitlements(tenant_id)` in the same transaction.
 
 ## Rules
 
