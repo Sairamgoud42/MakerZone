@@ -55,6 +55,17 @@ export const publicEnvSchema = z.object({
       .refine((v) => !v.endsWith("/"), { error: "NEXT_PUBLIC_APP_URL must not end with /" })
       .default("http://localhost:3000"),
   ),
+  // Platform domain (§18.1): businesses get <slug>.<domain>; the workspace is
+  // app.<domain>. "localhost" in development (glow.localhost:3000 works in browsers).
+  NEXT_PUBLIC_PLATFORM_DOMAIN: z.preprocess(
+    (v) => (typeof v === "string" ? v.trim().toLowerCase() || undefined : v),
+    z
+      .string()
+      .regex(/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/, {
+        error: "NEXT_PUBLIC_PLATFORM_DOMAIN must be a domain name, e.g. makerzone.in",
+      })
+      .default("localhost"),
+  ),
   // Sentry is off when unset. A DSN is public by design (it only allows sending events).
   NEXT_PUBLIC_SENTRY_DSN: optionalString(
     z.url({ protocol: /^https$/, error: "NEXT_PUBLIC_SENTRY_DSN must be an https URL" }),
@@ -92,6 +103,10 @@ export const serverEnvSchema = z.object({
     z.string().startsWith("re_", { error: "RESEND_API_KEY must start with re_" }),
   ),
   EMAIL_FROM: optionalString(z.string().min(3)),
+  // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
+  VERCEL_URL: optionalString(z.string()),
+  VERCEL_BRANCH_URL: optionalString(z.string()),
+  VERCEL_PROJECT_PRODUCTION_URL: optionalString(z.string()),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;

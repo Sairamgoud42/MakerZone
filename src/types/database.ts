@@ -1296,6 +1296,8 @@ export type Database = {
         };
         Returns: string;
       };
+      public_site_by_hostname: { Args: { p_hostname: string }; Returns: Json };
+      public_site_by_slug: { Args: { p_slug: string }; Returns: Json };
       record_auth_event: {
         Args: {
           p_email?: string;
