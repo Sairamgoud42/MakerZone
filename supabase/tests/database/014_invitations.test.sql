@@ -47,15 +47,15 @@ grant select on fx to authenticated;
 
 -- M: branch manager scoped to MAIN; S: staff.
 insert into public.tenant_users (id, tenant_id, user_id, all_branches, joined_at)
-select '00000000-0000-0000-0000-00000000c403', t1, '00000000-0000-0000-0000-000000001403', false, now() from fx
+select '00000000-0000-0000-0000-00000000c403'::uuid, t1, '00000000-0000-0000-0000-000000001403'::uuid, false, now() from fx
 union all
-select '00000000-0000-0000-0000-00000000c404', t1, '00000000-0000-0000-0000-000000001404', false, now() from fx;
+select '00000000-0000-0000-0000-00000000c404'::uuid, t1, '00000000-0000-0000-0000-000000001404'::uuid, false, now() from fx;
 insert into public.tenant_user_branches (tenant_id, tenant_user_id, branch_id)
-select t1, '00000000-0000-0000-0000-00000000c403', main_branch from fx;
+select t1, '00000000-0000-0000-0000-00000000c403'::uuid, main_branch from fx;
 insert into public.user_roles (tenant_id, tenant_user_id, role_id)
-select t1, '00000000-0000-0000-0000-00000000c403', bm_role from fx
+select t1, '00000000-0000-0000-0000-00000000c403'::uuid, bm_role from fx
 union all
-select t1, '00000000-0000-0000-0000-00000000c404', staff_role from fx;
+select t1, '00000000-0000-0000-0000-00000000c404'::uuid, staff_role from fx;
 
 -- ── Privileges ─────────────────────────────────────────────────────────────
 select function_privs_are('public', 'create_invitation',
