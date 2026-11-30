@@ -113,9 +113,21 @@ jobs:
             exit 1
           fi
           if ! diff -u <(schema_part src/types/database.ts) <(schema_part "$RUNNER_TEMP/database.ts"); then
-            echo "::error file=src/types/database.ts::Out of date. Push the migration to dev and run pnpm db:types."
+            mkdir -p "$RUNNER_TEMP/types"
+            pnpm --silent exec prettier --no-config --parser typescript < "$RUNNER_TEMP/database.ts" > "$RUNNER_TEMP/types/database.ts"
+            echo "::error file=src/types/database.ts::Out of date. Download the 'database-types' artifact of this run into src/types/ (gh run download <run-id> -n database-types -D src/types) or run pnpm db:types after pushing to dev."
             exit 1
           fi
+
+      # Lets a PR pick up regenerated types without Docker or touching the dev project.
+      - name: Upload regenerated types
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: database-types
+          path: ${{ runner.temp }}/types/database.ts
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Stop local database
         if: always()
