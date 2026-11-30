@@ -84,6 +84,43 @@ export interface ModuleDefinition<K extends ModuleKey = ModuleKey> {
 
 type Registry = { [K in ModuleKey]: ModuleDefinition<K> };
 
+/** Letters used in the §15.2 role-permission matrix. */
+export const ACTION_LETTERS = {
+  V: "view",
+  C: "create",
+  U: "update",
+  D: "delete",
+  E: "export",
+  A: "approve",
+  M: "manage",
+} as const satisfies Record<string, PermissionAction>;
+
+export type ActionLetters = string;
+
+/** Expands matrix letters ("VCUD") into actions, in canonical order. Throws on unknown letters. */
+export function actionsFromLetters(letters: ActionLetters): PermissionAction[] {
+  const actions = new Set<PermissionAction>();
+  for (const letter of letters) {
+    const action = ACTION_LETTERS[letter as keyof typeof ACTION_LETTERS];
+    if (!action) throw new Error(`Unknown permission letter "${letter}" in "${letters}"`);
+    actions.add(action);
+  }
+  return PERMISSION_ACTIONS.filter((a) => actions.has(a));
+}
+
+/**
+ * The permission catalogue of one module, written like the §15.2 matrix:
+ * `{ customer: "VCUDEM" }` → core.customer.view, core.customer.create, …
+ */
+function permissionsOf<K extends ModuleKey>(
+  key: K,
+  resources: Record<string, ActionLetters>,
+): PermissionKey<K>[] {
+  return Object.entries(resources).flatMap(([resource, letters]) =>
+    actionsFromLetters(letters).map((action) => `${key}.${resource}.${action}` as PermissionKey<K>),
+  );
+}
+
 /** Fills the parts each module adds when it is built (permissions, features, metrics, nav). */
 function mod<K extends ModuleKey>(
   key: K,
@@ -94,6 +131,10 @@ function mod<K extends ModuleKey>(
 }
 
 // Dependencies follow the §12.2 matrix (R → requires, O → optional).
+// Permissions follow the §15.2 matrix: each resource lists every action any role
+// can hold on it. Which role gets which is in role-templates.ts. The endpoint
+// table in §19 writes `business.*` / `billing.*`; the keys here use the module
+// key (`business_admin.*`), as §15.1 and the registry validation require.
 const registry: Registry = {
   platform: mod("platform", {
     name: "SaaS Super Admin",
@@ -108,6 +149,15 @@ const registry: Registry = {
     release: "MVP",
     requires: ["platform"],
     optional: [],
+    permissions: permissionsOf("business_admin", {
+      settings: "VUM", // business profile & settings
+      subscription: "VUM", // platform subscription & billing (FR-BA-10)
+      branch: "VCUDM",
+      user: "VCUDM", // users & invitations
+      role: "VCUDM", // roles & permissions
+      module: "VM", // module configuration
+      audit_log: "V",
+    }),
   }),
   core: mod("core", {
     name: "Shared Business Core",
@@ -115,6 +165,19 @@ const registry: Registry = {
     release: "MVP",
     requires: ["platform", "notifications"],
     optional: [],
+    permissions: permissionsOf("core", {
+      customer: "VCUDEM",
+      service: "VCUDM", // services catalogue
+      staff: "VCUDM", // staff profiles & schedules
+      staff_leave: "VCUDA",
+      invoice: "VCUEA",
+      payment: "VCUE",
+      refund: "VCA", // refunds / credit notes
+      discount: "A", // discounts above the approval limit
+      product: "VCUDEM", // products catalogue lives in Core (§12.2 note)
+      order: "VCUDE", // sales / online orders live in Core (§12.2 note)
+      import_export: "VCE", // import / export jobs
+    }),
   }),
   notifications: mod("notifications", {
     name: "Notifications",
@@ -122,6 +185,9 @@ const registry: Registry = {
     release: "MVP",
     requires: ["platform"],
     optional: [],
+    permissions: permissionsOf("notifications", {
+      template: "VUM", // notification templates & preferences
+    }),
   }),
   appointments: mod("appointments", {
     name: "Appointment Management",
@@ -129,6 +195,10 @@ const registry: Registry = {
     release: "MVP",
     requires: ["platform", "core", "notifications"],
     optional: ["crm", "reporting"],
+    permissions: permissionsOf("appointments", {
+      appointment: "VCUDE",
+      booking_policy: "VM",
+    }),
   }),
   crm: mod("crm", {
     name: "Customer Management / CRM",
@@ -136,6 +206,9 @@ const registry: Registry = {
     release: "MVP",
     requires: ["platform", "core", "notifications"],
     optional: ["appointments", "reporting", "inventory", "ecommerce"],
+    permissions: permissionsOf("crm", {
+      note: "VCUD", // CRM notes / tags / follow-ups
+    }),
   }),
   reporting: mod("reporting", {
     name: "Reports & Analytics",
@@ -143,6 +216,9 @@ const registry: Registry = {
     release: "MVP",
     requires: ["platform", "core"],
     optional: ["appointments", "crm", "inventory", "ecommerce"],
+    permissions: permissionsOf("reporting", {
+      report: "VE",
+    }),
   }),
   salon: mod("salon", {
     name: "Salon Management",
@@ -171,6 +247,11 @@ const registry: Registry = {
     release: "ADV",
     requires: ["platform", "core", "notifications"],
     optional: ["crm", "reporting", "ecommerce"],
+    permissions: permissionsOf("inventory", {
+      stock: "VCE", // stock / inventory transactions
+      stock_adjustment: "VCA",
+      purchase_order: "VCUDEA", // purchase orders / suppliers
+    }),
   }),
   ecommerce: mod("ecommerce", {
     name: "E-commerce + Online Store",
@@ -185,6 +266,9 @@ const registry: Registry = {
     release: "ADV",
     requires: ["platform", "core"],
     optional: ["appointments", "crm", "reporting", "inventory", "ecommerce"],
+    permissions: permissionsOf("integrations", {
+      api_key: "VCUDM", // integrations & API keys
+    }),
   }),
   support: mod("support", {
     name: "Support & Help Centre",
@@ -192,6 +276,9 @@ const registry: Registry = {
     release: "CR",
     requires: ["platform"],
     optional: [],
+    permissions: permissionsOf("support", {
+      ticket: "VCU",
+    }),
   }),
 };
 

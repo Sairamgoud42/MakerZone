@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+
+import { actionsFromLetters, moduleRegistry, type PermissionKey } from "./registry";
+import { findRoleTemplateProblems, ROLE_TEMPLATES, type RoleTemplate } from "./role-templates";
+
+const byKey = (key: string) => {
+  const t = ROLE_TEMPLATES.find((r) => r.key === key);
+  if (!t) throw new Error(`no template ${key}`);
+  return t;
+};
+const has = (t: RoleTemplate, permission: string, scope: "all" | "own" = "all") =>
+  t.grants.some((g) => g.permission === permission && g.scope === scope);
+
+describe("ROLE_TEMPLATES", () => {
+  it("are valid", () => {
+    expect(findRoleTemplateProblems(ROLE_TEMPLATES)).toEqual([]);
+  });
+
+  it("are the seven system roles of §15.2", () => {
+    expect(ROLE_TEMPLATES.map((t) => t.key)).toEqual([
+      "owner",
+      "business_admin",
+      "branch_manager",
+      "staff",
+      "accountant",
+      "inventory_manager",
+      "sales_executive",
+    ]);
+  });
+
+  it("lock only the Owner role", () => {
+    expect(ROLE_TEMPLATES.filter((t) => t.isLocked).map((t) => t.key)).toEqual(["owner"]);
+  });
+
+  it("give the Owner every permission except creating stock transactions (§15.2: VE)", () => {
+    const all = Object.values(moduleRegistry).flatMap((m) => m.permissions as readonly string[]);
+    const missing = all.filter((p) => !has(byKey("owner"), p));
+    expect(missing).toEqual(["inventory.stock.create"]);
+  });
+
+  it("follow key cells of the matrix", () => {
+    const admin = byKey("business_admin");
+    expect(has(admin, "business_admin.subscription.view")).toBe(true);
+    expect(has(admin, "business_admin.subscription.manage")).toBe(false); // no ownership/billing control
+    expect(has(admin, "business_admin.role.manage")).toBe(false);
+
+    const staff = byKey("staff");
+    expect(has(staff, "core.staff.view", "own")).toBe(true);
+    expect(has(staff, "core.staff_leave.create", "own")).toBe(true);
+    expect(has(staff, "appointments.appointment.delete")).toBe(false);
+    expect(has(staff, "business_admin.user.view")).toBe(false);
+
+    expect(has(byKey("accountant"), "core.invoice.approve")).toBe(true);
+    expect(has(byKey("accountant"), "core.import_export.view")).toBe(false); // "E" only
+    expect(has(byKey("branch_manager"), "core.discount.approve")).toBe(true);
+    expect(has(byKey("sales_executive"), "reporting.report.export")).toBe(false); // "V (sales)"
+  });
+
+  it("only Owner and Business Admin can see audit logs", () => {
+    const withAudit = ROLE_TEMPLATES.filter((t) => has(t, "business_admin.audit_log.view"));
+    expect(withAudit.map((t) => t.key)).toEqual(["owner", "business_admin"]);
+  });
+});
+
+describe("findRoleTemplateProblems", () => {
+  it("reports unknown permissions, duplicates and bad keys", () => {
+    const grant = (permission: string) => ({
+      permission: permission as PermissionKey,
+      scope: "all" as const,
+    });
+    const problems = findRoleTemplateProblems([
+      {
+        key: "a",
+        name: "A",
+        description: "",
+        isLocked: false,
+        grants: [grant("core.customer.view"), grant("core.customer.view")],
+      },
+      {
+        key: "a",
+        name: "A2",
+        description: "",
+        isLocked: false,
+        grants: [grant("core.unicorn.view")],
+      },
+      { key: "Bad-Key", name: "B", description: "", isLocked: false, grants: [] },
+    ]);
+    expect(problems.sort()).toEqual(
+      [
+        'a: "core.customer.view" granted twice',
+        'role template "a" is defined twice',
+        'a: "core.unicorn.view" is not in the registry',
+        'role template "Bad-Key": key must be snake_case',
+      ].sort(),
+    );
+  });
+});
+
+describe("actionsFromLetters", () => {
+  it("expands matrix letters in canonical order", () => {
+    expect(actionsFromLetters("MDVC")).toEqual(["view", "create", "delete", "manage"]);
+  });
+
+  it("rejects unknown letters", () => {
+    expect(() => actionsFromLetters("VX")).toThrow(/Unknown permission letter "X"/);
+  });
+});
+
+describe("registry permissions", () => {
+  it("cover every resource row of the §15.2 matrix (28 resources, 108 permissions)", () => {
+    const all = Object.values(moduleRegistry).flatMap((m) => m.permissions as readonly string[]);
+    const resources = new Set(all.map((p) => p.split(".").slice(0, 2).join(".")));
+    expect(resources.size).toBe(28);
+    expect(all).toHaveLength(108);
+  });
+});

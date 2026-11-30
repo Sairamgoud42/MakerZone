@@ -148,6 +148,96 @@ export type Database = {
         };
         Relationships: [];
       };
+      role_permissions: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          permission_key: string;
+          role_id: string;
+          scope: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          permission_key: string;
+          role_id: string;
+          scope?: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          permission_key?: string;
+          role_id?: string;
+          scope?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "role_permissions_role_fkey";
+            columns: ["tenant_id", "role_id"];
+            isOneToOne: false;
+            referencedRelation: "roles";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      roles: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          description: string | null;
+          id: string;
+          is_locked: boolean;
+          is_system: boolean;
+          key: string;
+          name: string;
+          template_key: string | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          is_locked?: boolean;
+          is_system?: boolean;
+          key: string;
+          name: string;
+          template_key?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          description?: string | null;
+          id?: string;
+          is_locked?: boolean;
+          is_system?: boolean;
+          key?: string;
+          name?: string;
+          template_key?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "roles_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tenant_branches: {
         Row: {
           address: NonNullable<Json>;
@@ -479,6 +569,46 @@ export type Database = {
           updated_by?: string | null;
         };
         Relationships: [];
+      };
+      user_roles: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          role_id: string;
+          tenant_id: string;
+          tenant_user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          role_id: string;
+          tenant_id: string;
+          tenant_user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          role_id?: string;
+          tenant_id?: string;
+          tenant_user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "user_roles_member_fkey";
+            columns: ["tenant_id", "tenant_user_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_users";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "user_roles_role_fkey";
+            columns: ["tenant_id", "role_id"];
+            isOneToOne: false;
+            referencedRelation: "roles";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
       };
     };
     Views: {

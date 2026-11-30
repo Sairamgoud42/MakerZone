@@ -51,6 +51,10 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # The platform catalogue migration must match src/modules/registry.ts and role-templates.ts.
+      - name: Platform catalogue is in sync
+        run: pnpm db:catalog --check
+
       - name: Unit and component tests
         run: pnpm test
 

@@ -10,6 +10,20 @@ Applies to every file in `supabase/migrations/`. Design rules (keys, money, time
    If the migration changes `public`, the types check fails and the run uploads a `database-types` artifact. Commit it: `gh run download <run-id> -n database-types -D src/types`. No Docker needed, and the dev project is not touched before review.
 4. After merge: `pnpm db:push:dry`, then `pnpm db:push` to the dev project.
 
+## Platform catalogue (modules, permissions, role templates)
+
+The `platform.modules`, `module_dependencies`, `permissions`, `role_templates` and `role_template_permissions` rows come from code: `src/modules/registry.ts` and `src/modules/role-templates.ts`. Never write them by hand.
+
+- After changing either file, run `pnpm db:catalog`. It writes a new `<timestamp>_sync_platform_catalog.sql` migration, but only if the catalogue changed.
+- CI runs `pnpm db:catalog --check` and fails if the code and the latest sync migration disagree.
+- What the sync does:
+  - modules, permissions and templates are upserted
+  - modules removed from code are deactivated
+  - template grants are made to match the code exactly
+  - dependencies are only inserted, never overwritten (Super Admin may change them)
+  - permissions removed from code are deleted, which fails while a tenant role still holds one
+- It ships like any migration, so every environment gets the same catalogue through `db push`. Seed files are not used for it: `--include-seed` would also send dev fixtures to staging and production.
+
 ## Rules
 
 - **Forward-only.** Never edit a migration that has been applied anywhere (dev included). Fix with a new migration.
