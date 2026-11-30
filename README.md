@@ -229,6 +229,24 @@ It does not authorise anything: routes and actions check access themselves. "Sig
 
    The default links only work in the browser that started the flow.
 
+## Creating a business (provisioning)
+
+`POST /api/v1/tenants` (signed in) creates a business with `public.provision_tenant()`. Everything happens in **one transaction**, so a failure leaves nothing behind:
+
+- the tenant, its settings, branding and onboarding progress
+- a default "Main" branch
+- the caller as the active Owner with every branch
+- all system roles with their permissions
+- a trial on a public plan (default Starter, 14 days)
+- the entitlements
+- a `tenant.provisioned` outbox event and an audit row
+
+Rules:
+
+- A user can own at most `tenants.max_owned_per_user` open businesses (platform setting, default 5).
+- `GET /api/v1/tenants/slug-availability?slug=` returns `available`, `taken`, `reserved`, `format` or `required`. The slug rules live in one database function, `app_private.slug_problem()`.
+- Database errors map to API errors with `toAppErrorFromDatabase()` (`src/lib/supabase/errors.ts`). A taken slug is a 409 on `slug`, and a failed check is a 422 on its field.
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:

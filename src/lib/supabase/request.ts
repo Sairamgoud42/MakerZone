@@ -9,6 +9,7 @@ import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { publicEnv } from "@/lib/env/public";
+import { AppError } from "@/lib/errors";
 import type { Database } from "@/types/database";
 
 import { createSupabaseServerClient } from "./server";
@@ -18,6 +19,24 @@ const BEARER = /^Bearer\s+(\S+)$/i;
 /** The JWT from an `Authorization: Bearer …` header, or null. */
 export function bearerToken(request: Request): string | null {
   return BEARER.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
+}
+
+/**
+ * The request's client plus the verified user id. Throws UNAUTHENTICATED when
+ * there is no valid session (cookie) or token (Bearer). getClaims() verifies
+ * the JWT signature, so the id can be trusted.
+ */
+export async function createAuthenticatedClient(
+  request: Request,
+): Promise<{ client: SupabaseClient<Database>; userId: string }> {
+  const client = await createSupabaseClientForRequest(request);
+  const token = bearerToken(request);
+  const { data, error } = token
+    ? await client.auth.getClaims(token)
+    : await client.auth.getClaims();
+  if (error || !data?.claims.sub)
+    throw new AppError("UNAUTHENTICATED", { cause: error ?? undefined });
+  return { client, userId: data.claims.sub };
 }
 
 export async function createSupabaseClientForRequest(

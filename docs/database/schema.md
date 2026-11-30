@@ -84,18 +84,19 @@ Related pages:
 
 ## app_private: functions
 
-| Function                                                                                                                                               | Purpose                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| `set_updated_at()`, `prevent_mutation()`                                                                                                               | triggers: timestamps; append-only tables                       |
-| `is_valid_timezone(text)`                                                                                                                              | CHECK helper (IANA names)                                      |
-| `handle_new_user()`                                                                                                                                    | creates `profiles` rows from `auth.users`                      |
-| `ensure_tenant_keeps_owner()`, `ensure_active_super_admin()`                                                                                           | deferred guards                                                |
-| `prevent_system_role_delete()`, `validate_subscription_item()`, `log_subscription_event()`                                                             | table triggers                                                 |
-| `recompute_entitlements(tenant)`                                                                                                                       | entitlements from subscription, items, overrides, dependencies |
-| `feature_flag_enabled(flag, tenant)`, `rollout_bucket(flag, tenant)`                                                                                   | flag evaluation (§8.Q)                                         |
-| `record_audit(…)`, `redact_sensitive(jsonb)`                                                                                                           | audit trail with redaction                                     |
-| `next_document_number(…)`                                                                                                                              | gap-free document numbers                                      |
-| `current_user_tenant_ids()`, `current_user_membership_ids()`, `current_user_role_ids()`, `tenant_ids_with_permission(key)`, `is_platform_admin(roles)` | RLS helpers                                                    |
+| Function                                                                                                                                               | Purpose                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `set_updated_at()`, `prevent_mutation()`                                                                                                               | triggers: timestamps; append-only tables                            |
+| `is_valid_timezone(text)`                                                                                                                              | CHECK helper (IANA names)                                           |
+| `handle_new_user()`                                                                                                                                    | creates `profiles` rows from `auth.users`                           |
+| `ensure_tenant_keeps_owner()`, `ensure_active_super_admin()`                                                                                           | deferred guards                                                     |
+| `prevent_system_role_delete()`, `validate_subscription_item()`, `log_subscription_event()`                                                             | table triggers                                                      |
+| `recompute_entitlements(tenant)`                                                                                                                       | entitlements from subscription, items, overrides, dependencies      |
+| `feature_flag_enabled(flag, tenant)`, `rollout_bucket(flag, tenant)`                                                                                   | flag evaluation (§8.Q)                                              |
+| `record_audit(…)`, `redact_sensitive(jsonb)`                                                                                                           | audit trail with redaction                                          |
+| `next_document_number(…)`                                                                                                                              | gap-free document numbers                                           |
+| `public.provision_tenant(…)`, `public.slug_availability(slug)`, `slug_problem(slug)`                                                                   | provisioning in one transaction (§8.A); slug rules and availability |
+| `current_user_tenant_ids()`, `current_user_membership_ids()`, `current_user_role_ids()`, `tenant_ids_with_permission(key)`, `is_platform_admin(roles)` | RLS helpers                                                         |
 
 ## Not built yet (later phases)
 
