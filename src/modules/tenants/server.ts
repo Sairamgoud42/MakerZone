@@ -18,3 +18,11 @@ export {
   type InvitationSent,
   type InvitationSummary,
 } from "./services/invitations";
+export {
+  listWorkspaces,
+  loadWorkspaceContext,
+  readActiveContextCookies,
+  switchActiveContext,
+  writeActiveContextCookies,
+  type WorkspaceContext,
+} from "./services/workspaces";

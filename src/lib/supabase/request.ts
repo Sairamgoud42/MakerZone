@@ -22,13 +22,13 @@ export function bearerToken(request: Request): string | null {
 }
 
 /**
- * The request's client plus the verified user id. Throws UNAUTHENTICATED when
+ * The request's client plus the verified user id and email. Throws UNAUTHENTICATED when
  * there is no valid session (cookie) or token (Bearer). getClaims() verifies
  * the JWT signature, so the id can be trusted.
  */
 export async function createAuthenticatedClient(
   request: Request,
-): Promise<{ client: SupabaseClient<Database>; userId: string }> {
+): Promise<{ client: SupabaseClient<Database>; userId: string; email: string | null }> {
   const client = await createSupabaseClientForRequest(request);
   const token = bearerToken(request);
   const { data, error } = token
@@ -36,7 +36,8 @@ export async function createAuthenticatedClient(
     : await client.auth.getClaims();
   if (error || !data?.claims.sub)
     throw new AppError("UNAUTHENTICATED", { cause: error ?? undefined });
-  return { client, userId: data.claims.sub };
+  const email = typeof data.claims.email === "string" ? data.claims.email : null;
+  return { client, userId: data.claims.sub, email };
 }
 
 export async function createSupabaseClientForRequest(
