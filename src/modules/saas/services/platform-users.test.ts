@@ -77,7 +77,7 @@ describe("addPlatformUser / updatePlatformUser", () => {
     await updatePlatformUser(c.client, "u-2", { isActive: false, reason: "Left" });
     expect(c.rpc).toHaveBeenCalledWith("admin_update_platform_user", {
       p_user_id: "u-2",
-      p_role: undefined,
+      p_role: null,
       p_is_active: false,
       p_reason: "Left",
     });

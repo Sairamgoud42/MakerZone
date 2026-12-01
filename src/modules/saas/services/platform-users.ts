@@ -98,8 +98,9 @@ export async function updatePlatformUser(
 ): Promise<void> {
   const { error } = await client.rpc("admin_update_platform_user", {
     p_user_id: userId,
-    p_role: input.role as string,
-    p_is_active: input.isActive as boolean,
+    // null, not undefined: supabase-js drops undefined keys and PostgREST then finds no function.
+    p_role: (input.role ?? null) as string,
+    p_is_active: (input.isActive ?? null) as boolean,
     p_reason: input.reason,
   });
   if (error) throw dbError(error);
