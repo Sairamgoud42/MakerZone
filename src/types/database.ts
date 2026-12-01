@@ -1691,11 +1691,19 @@ export type Database = {
         };
         Returns: string;
       };
+      remove_branding_file: {
+        Args: { p_kind: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       resend_invitation: {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
+      set_branding_file: {
+        Args: { p_kind: string; p_path: string; p_tenant_id: string };
+        Returns: string;
+      };
       set_enabled_modules: {
         Args: { p_module_keys: string[]; p_tenant_id: string };
         Returns: string[];

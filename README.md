@@ -386,6 +386,27 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 
 Data comes from `subscription_overview()`, because plans and prices live in the `platform` schema, which the API doesn't expose. It is also available as `GET /api/v1/subscription`. Plan changes go through support until self-service billing (CR).
 
+## Branding
+
+`/settings/branding` (FR-BA-03) needs `business_admin.settings.view` to see and `business_admin.settings.update` to change. It covers the app name, main and accent colours, customer theme, email sender name, invoice footer, logo and favicon.
+
+| Endpoint                                  | Does                                                         |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| `GET /api/v1/branding`                    | every field, plus the logo / favicon with 1-hour signed URLs |
+| `PATCH /api/v1/branding`                  | text and colour fields (`update_tenant_branding`)            |
+| `PUT /api/v1/branding/{logo\|favicon}`    | `{ path }`: attach an uploaded image (`set_branding_file`)   |
+| `DELETE /api/v1/branding/{logo\|favicon}` | remove it (`remove_branding_file`)                           |
+
+**How an image gets there:**
+
+1. The browser uploads the image straight to the private `tenant-files` bucket at `{tenant_id}/branding/{kind}/{uuid}.{ext}`. The storage policy only lets members write to their own business's folder.
+2. `set_branding_file()` checks the permission and the path. It also checks the type and size that Storage recorded, not what the client claims:
+   - logo: PNG, JPEG or WebP, up to 1 MB
+   - favicon: PNG or ICO, up to 256 KB
+3. It records the file in `public.files`, points `tenant_branding` at it and soft-deletes the image it replaces. Every change is audited (`branding.file_changed`).
+
+SVG is refused because it can carry script; branding never takes custom HTML, CSS or JS (§18.3). Storage objects for soft-deleted files are removed by the cleanup job (§24).
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).

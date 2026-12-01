@@ -1,0 +1,169 @@
+/**
+ * Branding (FR-BA-03): app name, colours, theme, email sender name, invoice
+ * footer, logo and favicon. Reads go through RLS (members of the business);
+ * writes through update_tenant_branding / set_branding_file /
+ * remove_branding_file, which check business_admin.settings.update and audit.
+ *
+ * The images live in the private tenant-files bucket, so they are shown
+ * through short-lived signed URLs made here.
+ */
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { AppError } from "@/lib/errors";
+import { toAppErrorFromDatabase, type DatabaseErrorOptions } from "@/lib/supabase/errors";
+import type { Database } from "@/types/database";
+
+import { BRANDING_BUCKET, type BrandingFileKind, type BrandingSettingsInput } from "../branding";
+
+type Client = SupabaseClient<Database>;
+
+/** Long enough for a settings session; pages re-sign on every render. */
+const SIGNED_URL_SECONDS = 60 * 60;
+
+const issue = (path: string, message: string) => ({ path, message });
+
+const ERRORS: DatabaseErrorOptions = {
+  fields: {
+    tenant_branding_app_name_length: issue("appName", "Use 1–60 characters."),
+    tenant_branding_primary_colour_format: issue("primaryColour", "Use a colour like #7c3aed."),
+    tenant_branding_secondary_colour_format: issue("secondaryColour", "Use a colour like #7c3aed."),
+    tenant_branding_theme_check: issue("theme", "Choose a theme."),
+    tenant_branding_email_from_name_length: issue("emailFromName", "Use up to 100 characters."),
+    tenant_branding_invoice_footer_length: issue("invoiceFooter", "Use up to 1000 characters."),
+  },
+  codes: {
+    "22023": (e) => new AppError("VALIDATION_FAILED", { message: sentence(e.message), cause: e }),
+    P0002: (e) => new AppError("NOT_FOUND", { message: sentence(e.message), cause: e }),
+    MZ005: () => new AppError("FORBIDDEN", { message: "This business is not active." }),
+  },
+};
+
+/** "the image must be …" → "The image must be …." */
+function sentence(message: string): string {
+  const text = message.charAt(0).toUpperCase() + message.slice(1);
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+const brandingError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
+  toAppErrorFromDatabase(error, ERRORS);
+
+export interface BrandingImage {
+  fileId: string;
+  path: string;
+  mime: string;
+  sizeBytes: number;
+  /** Signed URL, valid for an hour; null when signing failed. */
+  url: string | null;
+}
+
+export interface Branding {
+  appName: string | null;
+  primaryColour: string | null;
+  secondaryColour: string | null;
+  theme: "system" | "light" | "dark";
+  emailFromName: string | null;
+  invoiceFooter: string | null;
+  logo: BrandingImage | null;
+  favicon: BrandingImage | null;
+}
+
+export async function getBranding(client: Client, tenantId: string): Promise<Branding> {
+  const { data: row, error } = await client
+    .from("tenant_branding")
+    .select(
+      "app_name, primary_colour, secondary_colour, theme, email_from_name, invoice_footer, logo_file_id, favicon_file_id",
+    )
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (error) throw brandingError(error);
+  if (!row) throw new AppError("NOT_FOUND", { message: "Business not found." });
+
+  const ids = [row.logo_file_id, row.favicon_file_id].filter((id): id is string => id !== null);
+  const images = new Map<string, BrandingImage>();
+  if (ids.length > 0) {
+    const files = await client
+      .from("files")
+      .select("id, path, mime, size_bytes")
+      .eq("tenant_id", tenantId)
+      .in("id", ids);
+    if (files.error) throw brandingError(files.error);
+    const rows = files.data ?? [];
+    const signed = await client.storage.from(BRANDING_BUCKET).createSignedUrls(
+      rows.map((f) => f.path),
+      SIGNED_URL_SECONDS,
+    );
+    const urls = new Map(
+      (signed.data ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl]] : [])),
+    );
+    for (const f of rows) {
+      images.set(f.id, {
+        fileId: f.id,
+        path: f.path,
+        mime: f.mime,
+        sizeBytes: f.size_bytes,
+        url: urls.get(f.path) ?? null,
+      });
+    }
+  }
+
+  const theme = row.theme;
+  return {
+    appName: row.app_name,
+    primaryColour: row.primary_colour,
+    secondaryColour: row.secondary_colour,
+    theme: theme === "light" || theme === "dark" ? theme : "system",
+    emailFromName: row.email_from_name,
+    invoiceFooter: row.invoice_footer,
+    logo: (row.logo_file_id && images.get(row.logo_file_id)) || null,
+    favicon: (row.favicon_file_id && images.get(row.favicon_file_id)) || null,
+  };
+}
+
+export async function updateBrandingSettings(
+  client: Client,
+  tenantId: string,
+  input: BrandingSettingsInput,
+): Promise<void> {
+  const { error } = await client.rpc("update_tenant_branding", {
+    p_tenant_id: tenantId,
+    p_changes: {
+      app_name: input.appName,
+      primary_colour: input.primaryColour,
+      secondary_colour: input.secondaryColour,
+      theme: input.theme,
+      email_from_name: input.emailFromName,
+      invoice_footer: input.invoiceFooter,
+    },
+  });
+  if (error) throw brandingError(error);
+}
+
+/** Attaches an image already uploaded to {tenant}/branding/{kind}/…; returns the file id. */
+export async function setBrandingFile(
+  client: Client,
+  tenantId: string,
+  kind: BrandingFileKind,
+  path: string,
+): Promise<string> {
+  const { data, error } = await client.rpc("set_branding_file", {
+    p_tenant_id: tenantId,
+    p_kind: kind,
+    p_path: path,
+  });
+  if (error) throw brandingError(error);
+  return data;
+}
+
+export async function removeBrandingFile(
+  client: Client,
+  tenantId: string,
+  kind: BrandingFileKind,
+): Promise<void> {
+  const { error } = await client.rpc("remove_branding_file", {
+    p_tenant_id: tenantId,
+    p_kind: kind,
+  });
+  if (error) throw brandingError(error);
+}
