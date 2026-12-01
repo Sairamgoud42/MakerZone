@@ -101,14 +101,16 @@ insert into _catalog_role_template_permissions values
 ${values(templatePermissions)};
 
 -- Modules: upsert; modules no longer in the registry are deactivated, never deleted.
+-- is_active is set only for new modules: switching a module on or off is a
+-- Super Admin decision (Task 4.4) that later syncs must not undo.
 insert into platform.modules (key, name, kind, release, sort, is_active)
 select key, name, kind, release, sort, true from _catalog_modules
 on conflict (key) do update
   set name = excluded.name, kind = excluded.kind, release = excluded.release,
-      sort = excluded.sort, is_active = true
+      sort = excluded.sort
   where (platform.modules.name, platform.modules.kind, platform.modules.release,
-         platform.modules.sort, platform.modules.is_active)
-        is distinct from (excluded.name, excluded.kind, excluded.release, excluded.sort, true);
+         platform.modules.sort)
+        is distinct from (excluded.name, excluded.kind, excluded.release, excluded.sort);
 
 update platform.modules set is_active = false
 where is_active and key not in (select key from _catalog_modules);

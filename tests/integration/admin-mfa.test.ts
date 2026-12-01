@@ -12,6 +12,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { GET as adminDashboard } from "@/app/api/v1/admin/dashboard/route";
 import { GET as adminMe } from "@/app/api/v1/admin/me/route";
+import { PUT as putDependency } from "@/app/api/v1/admin/modules/[key]/dependencies/[requires]/route";
+import { PATCH as patchModule } from "@/app/api/v1/admin/modules/[key]/route";
+import { GET as adminModules } from "@/app/api/v1/admin/modules/route";
 import { POST as tenantAction } from "@/app/api/v1/admin/tenants/[id]/[action]/route";
 import { GET as adminTenant } from "@/app/api/v1/admin/tenants/[id]/route";
 import { GET as adminTenants } from "@/app/api/v1/admin/tenants/route";
@@ -194,6 +197,44 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     });
     expect(reactivated.status).toBe(204);
     expect((await call(listBranches, "/api", { token: owner.token, tenantId })).status).toBe(200);
+  });
+
+  // Task 4.4
+  it("manages the module catalogue", async () => {
+    const as = { token: aal2Token };
+    const list = await call(adminModules, "/api/v1/admin/modules", as);
+    expect(list.status).toBe(200);
+    const appointments = (list.json.data as { key: string; requiredBy: { key: string }[] }[]).find(
+      (m) => m.key === "appointments",
+    );
+    expect(appointments?.requiredBy.map((r) => r.key)).toContain("salon");
+
+    const described = await call(patchModule, "/api", {
+      ...as,
+      method: "PATCH",
+      params: { key: "reporting" },
+      body: { description: "Reports and dashboards" },
+    });
+    expect(described.status).toBe(200);
+
+    const needed = await call(patchModule, "/api", {
+      ...as,
+      method: "PATCH",
+      params: { key: "appointments" },
+      body: { isActive: false },
+    });
+    expect(needed.status).toBe(409);
+
+    const loop = await call(putDependency, "/api", {
+      ...as,
+      method: "PUT",
+      params: { key: "core", requires: "appointments" },
+      body: { type: "hard" },
+    });
+    expect(loop.status).toBe(422);
+
+    expect((await call(adminModules, "/api", { token: admin.token })).status).toBe(403);
+    expect((await call(adminModules, "/api", { token: user.token })).status).toBe(404);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {

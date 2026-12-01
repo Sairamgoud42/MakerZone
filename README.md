@@ -427,6 +427,16 @@ The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { ro
 - **Support Admins** can view but not change status.
 - **API:** `GET /api/v1/admin/tenants`, `GET /api/v1/admin/tenants/{id}`, `POST /api/v1/admin/tenants/{id}/suspend|activate|close` `{ reason }`.
 
+**Modules** (`/modules`, FR-SA-03): the catalogue with each module's dependencies ("needs" / "needed by"), the plans that include it, and how many businesses have it.
+
+- **Where data comes from:** names, kinds and releases come from the code registry (`pnpm db:catalog`).
+- **What Super Admins change here:**
+  - the **description**
+  - switching a module **on or off** for every business. Core and platform modules are always on, and a module cannot be switched off while an active module needs it.
+  - **dependencies**: hard (required) or soft (optional). Hard dependencies cannot form a loop.
+- **On every change:** the affected businesses' entitlements are recomputed in the same transaction, and the change is audited. The catalogue sync never switches a module back on.
+- **API:** `GET /api/v1/admin/modules`, `PATCH /api/v1/admin/modules/{key}` `{ description?, isActive? }`, and `PUT|DELETE /api/v1/admin/modules/{key}/dependencies/{requires}` `{ type }`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash
