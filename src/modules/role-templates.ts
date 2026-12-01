@@ -86,7 +86,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "core.discount": "A",
       "crm.note": "VCUD",
       "core.product": "VCUDEM",
-      "inventory.stock": "VE",
+      "inventory.stock": "VCE", // §15.2 says VE; C added so the owner holds everything other roles get
       "inventory.stock_adjustment": "VCA",
       "inventory.purchase_order": "VCUDEA",
       "core.order": "VCUDE",
@@ -122,7 +122,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "core.discount": "A",
       "crm.note": "VCUD",
       "core.product": "VCUDE",
-      "inventory.stock": "VE",
+      "inventory.stock": "VCE", // §15.2 says VE; C added (Branch / Inventory Mgr have it)
       "inventory.stock_adjustment": "VCA",
       "inventory.purchase_order": "VCUDEA",
       "core.order": "VCUDE",

@@ -32,10 +32,22 @@ describe("ROLE_TEMPLATES", () => {
     expect(ROLE_TEMPLATES.filter((t) => t.isLocked).map((t) => t.key)).toEqual(["owner"]);
   });
 
-  it("give the Owner every permission except creating stock transactions (§15.2: VE)", () => {
+  it("give the Owner every permission", () => {
     const all = Object.values(moduleRegistry).flatMap((m) => m.permissions as readonly string[]);
-    const missing = all.filter((p) => !has(byKey("owner"), p));
-    expect(missing).toEqual(["inventory.stock.create"]);
+    expect(all.filter((p) => !has(byKey("owner"), p))).toEqual([]);
+  });
+
+  // Nobody can grant permissions they do not hold (§15.1), so an Owner who
+  // lacked one could not invite a role that has it (found by the 3.10 suite:
+  // §15.2 gives Branch / Inventory Manager stock "C" but Owner only "VE").
+  it("let the Owner and Business Admin grant every other role", () => {
+    const permissions = (t: RoleTemplate) => new Set(t.grants.map((g) => g.permission));
+    for (const granter of ["owner", "business_admin"]) {
+      const held = permissions(byKey(granter));
+      const others = ROLE_TEMPLATES.filter((t) => !["owner", "business_admin"].includes(t.key));
+      const missing = others.flatMap((t) => [...permissions(t)].filter((p) => !held.has(p)));
+      expect({ granter, missing }).toEqual({ granter, missing: [] });
+    }
   });
 
   it("follow key cells of the matrix", () => {
