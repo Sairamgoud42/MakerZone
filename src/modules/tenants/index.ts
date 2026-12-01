@@ -50,3 +50,4 @@ export {
   type QuotaWarning,
   type SubscriptionStatus,
 } from "./access";
+export { buildNavigation, type NavLink, type NavSection } from "./navigation";

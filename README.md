@@ -277,6 +277,19 @@ Rules:
 
 **Email:** `src/services/email` (Resend REST API). Set `RESEND_API_KEY` and `EMAIL_FROM` (a domain verified in Resend). Without a key, `next dev` writes the email, including the link, to the log, and other environments fail to send. If sending fails, the invitation still exists (`emailSent: false`), so it can be resent.
 
+## Workspace
+
+- **`/`:** signed in → `/dashboard`; signed out → a short welcome with Sign in and Create your business. The old UI-kit preview is at `/ui-kit`.
+- **Workspace pages** live in `src/app/(workspace)/`:
+  - **Layout:** a top bar (business/branch switcher, email, sign out) and a sidebar.
+  - **Page guard:** each page starts with `requireWorkspacePage(path)`. Signed out goes to `/login?next=…` and back; a user with no business goes to `/onboarding`.
+- **Navigation** comes from the module registry:
+  - each module lists its pages as `nav: [{ label, href, permission }]`
+  - `buildNavigation()` (`@/modules/tenants`) shows a page when its module is available (core modules always; others when paid for and turned on) and the user holds the permission
+  - add a module's pages to its `nav` as they are built
+  - pages check access again; hiding a link is not security
+- **`/onboarding`:** creates the first business (`provision_tenant`) and makes it active. Task 5.2 turns it into the full setup wizard.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
