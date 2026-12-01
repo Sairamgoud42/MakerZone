@@ -1491,6 +1491,7 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;

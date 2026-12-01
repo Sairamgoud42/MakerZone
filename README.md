@@ -417,6 +417,8 @@ The portal lives on `admin.<platform>` (`http://admin.localhost:3000` locally). 
 
 The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { roles })` (`@/modules/saas/server`). It returns 404 for non-admins, `403 MFA_REQUIRED` before MFA, and 403 for a role that isn't allowed. The database functions check again with `app_private.is_platform_admin()`, which also requires `aal2`. Platform admins do not bypass RLS.
 
+**Dashboard** (`/`, `GET /api/v1/admin/dashboard`, FR-SA-01): businesses by status, trials ending within 7 days, paying subscriptions, MRR/ARR (current plan prices, yearly ÷ 12, GST-exclusive), sign-ups over 7 and 30 days with a daily chart, 30-day churn, notification and outbox health, and the latest sign-ups. All of it comes from one `admin_dashboard()` call, which refuses anyone who is not a platform admin with MFA. Failed payments and open tickets show a dash until billing (Phase 10) and support (CR) exist.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash

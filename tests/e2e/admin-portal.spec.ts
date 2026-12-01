@@ -7,6 +7,7 @@ const admin = { host: "admin.localhost:3100" };
 test.describe("admin portal", () => {
   test("the admin API needs a session", async ({ request }) => {
     expect((await request.get("/api/v1/admin/me")).status()).toBe(401);
+    expect((await request.get("/api/v1/admin/dashboard")).status()).toBe(401);
   });
 
   test("the portal is not reachable on the workspace host", async ({ request }) => {
