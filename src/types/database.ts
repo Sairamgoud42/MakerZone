@@ -1655,6 +1655,10 @@ export type Database = {
         Returns: string;
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
+      list_members: {
+        Args: { p_include_removed?: boolean; p_tenant_id: string };
+        Returns: Json;
+      };
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1694,6 +1698,10 @@ export type Database = {
       set_enabled_modules: {
         Args: { p_module_keys: string[]; p_tenant_id: string };
         Returns: string[];
+      };
+      set_member_status: {
+        Args: { p_member_id: string; p_status: string };
+        Returns: undefined;
       };
       slug_availability: { Args: { p_slug: string }; Returns: string };
       update_branch: {

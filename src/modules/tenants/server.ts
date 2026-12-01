@@ -33,6 +33,7 @@ export {
   updateBranch,
   type Branch,
 } from "./services/branches";
+export { listMembers, setMemberStatus, type Member } from "./services/members";
 export {
   getBusinessSettings,
   updateBusinessProfile,
