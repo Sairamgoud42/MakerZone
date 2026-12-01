@@ -11,7 +11,7 @@ import { FormField } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
-import { BUSINESS_TYPES, provisionTenantSchema } from "@/modules/tenants";
+import { BUSINESS_TYPES, BUSINESS_TYPE_LABELS, provisionTenantSchema } from "@/modules/tenants";
 import type { TrialPlan } from "@/modules/tenants/server";
 
 import { createBusinessAction } from "./actions";
@@ -26,16 +26,6 @@ function planModules(plan: TrialPlan): string {
   const names = plan.modules.filter(isModuleKey).map((key) => moduleRegistry[key].name);
   return names.length > 0 ? names.join(", ") : "Core features";
 }
-
-const TYPE_LABEL: Record<(typeof BUSINESS_TYPES)[number], string> = {
-  salon: "Salon",
-  spa: "Spa",
-  clinic: "Clinic",
-  consultant: "Consultant",
-  fitness: "Fitness studio",
-  retail: "Retail shop",
-  other: "Something else",
-};
 
 /** "Glow Salon & Spa" → "glow-salon-spa" (the user can still edit it). */
 function suggestSlug(name: string): string {
@@ -110,7 +100,7 @@ export function CreateBusinessForm({
         >
           {BUSINESS_TYPES.map((type) => (
             <option key={type} value={type}>
-              {TYPE_LABEL[type]}
+              {BUSINESS_TYPE_LABELS[type]}
             </option>
           ))}
         </select>

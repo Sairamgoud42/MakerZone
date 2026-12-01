@@ -34,6 +34,12 @@ export {
   type Branch,
 } from "./services/branches";
 export {
+  getBusinessSettings,
+  updateBusinessProfile,
+  updateBusinessSettings,
+  type BusinessSettings,
+} from "./services/business-settings";
+export {
   completeOnboardingStep,
   getOnboardingProgress,
   getTenantSetup,

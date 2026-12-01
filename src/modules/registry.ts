@@ -187,6 +187,13 @@ const registry: Registry = {
       gauge("branches", "Branches"),
       gauge("active_modules", "Active modules"),
     ],
+    nav: [
+      {
+        label: "Business settings",
+        href: "/settings/business",
+        permission: "business_admin.settings.view",
+      },
+    ],
   }),
   core: mod("core", {
     name: "Shared Business Core",
