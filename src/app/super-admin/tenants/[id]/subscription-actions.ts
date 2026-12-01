@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { runAction, type ActionResult } from "@/lib/http";
 import {
-  addonChangeSchema,
+  reasonSchema,
   assignPlanSchema,
   compSchema,
   extendTrialSchema,
@@ -57,7 +57,7 @@ export async function setAddonAction(
 ): Promise<ActionResult> {
   return runAction("admin.subscription.addon", async () => {
     const ctx = await superAdmin();
-    const { reason } = addonChangeSchema.parse(values);
+    const { reason } = reasonSchema.parse(values);
     await setAddon(
       ctx.client,
       tenantId.parse(id),

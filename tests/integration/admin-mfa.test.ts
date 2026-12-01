@@ -17,10 +17,16 @@ import { PUT as putPlanLimit } from "@/app/api/v1/admin/plans/[key]/limits/[metr
 import { PUT as putPlanPrice } from "@/app/api/v1/admin/plans/[key]/prices/[cycle]/route";
 import { PUT as putPlan } from "@/app/api/v1/admin/plans/[key]/route";
 import { GET as adminPlans } from "@/app/api/v1/admin/plans/route";
+import { GET as usageAlertsRoute } from "@/app/api/v1/admin/usage-alerts/route";
 import { PUT as putDependency } from "@/app/api/v1/admin/modules/[key]/dependencies/[requires]/route";
 import { PATCH as patchModule } from "@/app/api/v1/admin/modules/[key]/route";
 import { GET as adminModules } from "@/app/api/v1/admin/modules/route";
 import { POST as tenantAction } from "@/app/api/v1/admin/tenants/[id]/[action]/route";
+import { GET as entitlementsRoute } from "@/app/api/v1/admin/tenants/[id]/entitlements/route";
+import {
+  DELETE as overrideRouteDelete,
+  PUT as overrideRoutePut,
+} from "@/app/api/v1/admin/tenants/[id]/limit-overrides/[metric]/route";
 import { GET as adminTenant } from "@/app/api/v1/admin/tenants/[id]/route";
 import { PUT as addonRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/addons/[module]/route";
 import { POST as assignRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/assign/route";
@@ -28,7 +34,7 @@ import { POST as compRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/
 import { POST as extendTrialRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/extend-trial/route";
 import { GET as subscriptionRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/route";
 import { GET as adminTenants } from "@/app/api/v1/admin/tenants/route";
-import { GET as listBranches } from "@/app/api/v1/branches/route";
+import { GET as listBranches, POST as createBranch } from "@/app/api/v1/branches/route";
 import { GET as meContext } from "@/app/api/v1/me/context/route";
 import type { Database } from "@/types/database";
 
@@ -379,6 +385,64 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     expect(noReason.status).toBe(422);
     expect(
       (await call(subscriptionRoute, "/api", { token: admin.token, params: { id } })).status,
+    ).toBe(403);
+  });
+
+  // Task 4.7
+  it("shows usage and lets a Super Admin raise a business's limit", async () => {
+    const owner = await createUser("limited");
+    const provisioned = await userClient(owner.token).rpc("provision_tenant", {
+      p_slug: slug("limited"),
+      p_legal_name: "Limited Pvt Ltd",
+      p_display_name: "Limited",
+      p_business_type: "salon",
+    });
+    expect(provisioned.error).toBeNull();
+    const id = provisioned.data!;
+    const newBranch = () =>
+      call(createBranch, "/api", {
+        method: "POST",
+        token: owner.token,
+        tenantId: id,
+        body: { name: "Second", code: "TWO" },
+      });
+
+    // Starter allows one branch, and the business already has it.
+    const entitlements = await call(entitlementsRoute, "/api", {
+      token: aal2Token,
+      params: { id },
+    });
+    expect(entitlements.status).toBe(200);
+    const branches = (
+      entitlements.json.limits as { metric: string; used: number; effective: { hard: number } }[]
+    ).find((l) => l.metric === "branches");
+    expect(branches).toMatchObject({ used: 1, effective: { hard: 1 } });
+    const alerts = await call(usageAlertsRoute, "/api", { token: aal2Token });
+    expect(
+      (alerts.json.data as { tenantId: string; metric: string }[]).some(
+        (a) => a.tenantId === id && a.metric === "branches",
+      ),
+    ).toBe(true);
+    expect((await newBranch()).status).toBe(402);
+
+    const override = await call(overrideRoutePut, "/api", {
+      token: aal2Token,
+      method: "PUT",
+      params: { id, metric: "branches" },
+      body: { soft: 2, hard: 3, reason: "Second location pilot" },
+    });
+    expect(override.status).toBe(204);
+    expect((await newBranch()).status).toBe(201);
+
+    const removed = await call(overrideRouteDelete, "/api", {
+      token: aal2Token,
+      method: "DELETE",
+      params: { id, metric: "branches" },
+      body: { reason: "Pilot over" },
+    });
+    expect(removed.status).toBe(204);
+    expect(
+      (await call(entitlementsRoute, "/api", { token: admin.token, params: { id } })).status,
     ).toBe(403);
   });
 

@@ -5,8 +5,10 @@ import { Suspense, type ReactNode } from "react";
 
 import { isAppError } from "@/lib/errors";
 import {
+  getEntitlements,
   getSubscription,
   getTenant,
+  type AdminEntitlements,
   type AdminSubscription,
   type TenantDetail,
 } from "@/modules/saas/server";
@@ -15,6 +17,7 @@ import { StatusBadge } from "../../_components/status-badge";
 import { dateTime, humanise } from "../../_lib/format";
 import { requireAdminPage } from "../../_lib/require-admin";
 import { StatusActions } from "./status-actions";
+import { EntitlementsPanel } from "./entitlements-panel";
 import { SubscriptionPanel } from "./subscription-panel";
 
 export const metadata: Metadata = { title: "Business" };
@@ -46,10 +49,12 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
 function Detail({
   t,
   sub,
+  entitlements,
   canChange,
 }: {
   t: TenantDetail;
   sub: AdminSubscription;
+  entitlements: AdminEntitlements;
   canChange: boolean;
 }) {
   const address = Object.values(t.tenant.address).filter(Boolean).join(", ");
@@ -100,7 +105,9 @@ function Detail({
 
         <SubscriptionPanel tenantId={t.tenant.id} data={sub} canChange={canChange} />
 
-        <Section title="Team and usage">
+        <EntitlementsPanel tenantId={t.tenant.id} data={entitlements} canChange={canChange} />
+
+        <Section title="Team">
           <Facts
             items={[
               [
@@ -108,29 +115,8 @@ function Detail({
                 `${t.members.active} active · ${t.members.suspended} suspended · ${t.members.pending_invitations} invited`,
               ],
               ["Branches", `${t.branches.active} active of ${t.branches.total}`],
-              ...Object.entries(t.usage).map(
-                ([metric, used]) =>
-                  [humanise(metric), used.toLocaleString("en-IN")] as [string, ReactNode],
-              ),
             ]}
           />
-        </Section>
-
-        <Section title="Modules">
-          {t.modules.length === 0 ? (
-            <p className="text-sm text-muted-foreground">None.</p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-sm">
-              {t.modules.map((m) => (
-                <li key={m.module_key} className="flex justify-between gap-2">
-                  <span>{humanise(m.module_key)}</span>
-                  <span className="text-muted-foreground">
-                    {humanise(m.source)} · {m.enabled ? "on" : "off"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
         </Section>
 
         <Section title="Domains">
@@ -184,13 +170,25 @@ async function Business({ params }: { params: Promise<{ id: string }> }) {
 
   let tenant: TenantDetail;
   let sub: AdminSubscription;
+  let entitlements: AdminEntitlements;
   try {
-    [tenant, sub] = await Promise.all([getTenant(ctx.client, id), getSubscription(ctx.client, id)]);
+    [tenant, sub, entitlements] = await Promise.all([
+      getTenant(ctx.client, id),
+      getSubscription(ctx.client, id),
+      getEntitlements(ctx.client, id),
+    ]);
   } catch (error) {
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-  return <Detail t={tenant} sub={sub} canChange={ctx.role === "super_admin"} />;
+  return (
+    <Detail
+      t={tenant}
+      sub={sub}
+      entitlements={entitlements}
+      canChange={ctx.role === "super_admin"}
+    />
+  );
 }
 
 export default function BusinessPage({ params }: PageProps<"/super-admin/tenants/[id]">) {

@@ -1504,6 +1504,7 @@ export type Database = {
         Args: { p_days: number; p_reason: string; p_tenant_id: string };
         Returns: string;
       };
+      admin_get_entitlements: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_subscription: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_tenant: { Args: { p_tenant_id: string }; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1513,9 +1514,24 @@ export type Database = {
         Args: { p_cursor?: string; p_limit?: number; p_search?: string; p_status?: string };
         Returns: Json;
       };
+      admin_remove_limit_override: {
+        Args: { p_metric: string; p_reason: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       admin_save_plan: { Args: { p_key: string; p_plan: Json }; Returns: undefined };
       admin_set_addon: {
         Args: { p_enabled: boolean; p_module_key: string; p_reason: string; p_tenant_id: string };
+        Returns: undefined;
+      };
+      admin_set_limit_override: {
+        Args: {
+          p_expires_at?: string;
+          p_hard: number;
+          p_metric: string;
+          p_reason: string;
+          p_soft: number;
+          p_tenant_id: string;
+        };
         Returns: undefined;
       };
       admin_set_module_dependency: {
@@ -1544,6 +1560,7 @@ export type Database = {
         Returns: undefined;
       };
       admin_update_module: { Args: { p_changes: Json; p_key: string }; Returns: Json };
+      admin_usage_alerts: { Args: { p_limit?: number }; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;
