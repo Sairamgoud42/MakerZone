@@ -78,3 +78,4 @@ export {
   type PlatformNotice,
   type PlatformSetting,
 } from "./services/settings";
+export { listAuditLogs, type AuditEntry, type AuditPage } from "./services/audit";

@@ -15,6 +15,7 @@ test.describe("admin portal", () => {
     expect((await request.get("/api/v1/admin/flags")).status()).toBe(401);
     expect((await request.get("/api/v1/admin/platform-users")).status()).toBe(401);
     expect((await request.get("/api/v1/admin/settings")).status()).toBe(401);
+    expect((await request.get("/api/v1/admin/audit-logs")).status()).toBe(401);
     const subscription = "/api/v1/admin/tenants/6f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b11/subscription";
     expect((await request.get(subscription)).status()).toBe(401);
     expect(

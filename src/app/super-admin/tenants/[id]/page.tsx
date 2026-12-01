@@ -157,6 +157,12 @@ function Detail({
               ))}
             </ul>
           )}
+          <Link
+            href={`/audit?business=${encodeURIComponent(t.tenant.slug)}`}
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            See the full audit log
+          </Link>
         </Section>
       </div>
     </>

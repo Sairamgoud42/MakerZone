@@ -217,3 +217,32 @@ export const updatePlatformUserSchema = z
     error: "Change the role or whether they are active.",
   });
 export type UpdatePlatformUserInput = z.infer<typeof updatePlatformUserSchema>;
+
+// ── Audit viewer (FR-SA-13) ─────────────────────────────────────────────────
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+const day = z.preprocess(
+  blankToUndefined,
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Use a date like 2026-12-01." })
+    .optional(),
+);
+
+/** GET /api/v1/admin/audit-logs and the /audit page (filters in the URL). */
+export const listAuditQuerySchema = z.object({
+  business: z.preprocess(blankToUndefined, z.string().trim().max(63).optional()),
+  actor: z.preprocess(blankToUndefined, z.string().trim().max(200).optional()),
+  action: z.preprocess(blankToUndefined, z.string().trim().max(100).optional()),
+  /** Inclusive day (India time). */
+  from: day,
+  /** Inclusive day (India time). */
+  to: day,
+  scope: z.preprocess(blankToUndefined, z.enum(["platform", "business"]).optional()),
+  views: z
+    .enum(["true", "false"])
+    .optional()
+    .transform((v) => v === "true"),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(200).optional(),
+});
+export type ListAuditQuery = z.infer<typeof listAuditQuerySchema>;

@@ -499,6 +499,15 @@ API: `GET /api/v1/admin/tenants/{id}/subscription`, `POST …/subscription/assig
 
 Changes are Super Admin only, need a reason and are audited. The banner shows at the top of every page, including the business workspace, booking pages and this portal. It's cached for a minute, and the cache is cleared when the setting changes. Apps read it from `GET /api/v1/platform/notice`. Admin API: `GET /api/v1/admin/settings`, `PUT /api/v1/admin/settings/{key}` `{ value, reason }`.
 
+**Audit log** (`/audit`, FR-SA-13): every recorded action across MakerZone, newest first, read-only.
+
+- **Filters** (kept in the URL): business address, who (email), action (exact, or a prefix ending in `.` such as `tenant.`), a date range (whole days, India time), and platform or business actions.
+- **Views hidden:** `*.viewed` rows are hidden unless included.
+- **Details:** each entry opens to show the entity, IP / user agent, request id and the before/after changes. Sensitive values were already redacted when the entry was written.
+- **Searches are audited too:** each search is recorded (`audit_log.viewed`, with its filters).
+- **From a business page:** "See the full audit log" opens the viewer filtered to that business.
+- **API:** `GET /api/v1/admin/audit-logs?business&actor&action&from&to&scope&views&limit&cursor` returns `{ data, nextCursor }`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash

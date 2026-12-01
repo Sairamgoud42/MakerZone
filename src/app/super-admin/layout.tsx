@@ -22,6 +22,7 @@ const NAV = [
   { href: "/flags", label: "Flags" },
   { href: "/users", label: "Admins" },
   { href: "/settings", label: "Settings" },
+  { href: "/audit", label: "Audit log" },
 ];
 
 /**
