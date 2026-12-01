@@ -63,6 +63,17 @@ export {
 } from "./members";
 export { groupPermissions, resourceLabel, type PermissionGroup } from "./roles";
 export {
+  MODULE_BLURBS,
+  listNames,
+  moduleStatuses,
+  moduleToggleSchema,
+  toggleModules,
+  type ModuleState,
+  type ModuleStatus,
+  type ModuleToggleInput,
+  type ToggleResult,
+} from "./modules";
+export {
   ADDRESS_FIELDS,
   DATE_FORMATS,
   LOCALES,

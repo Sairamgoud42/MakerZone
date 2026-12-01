@@ -360,6 +360,20 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 
 - The invite and edit dialogs offer only roles the editor may give.
 
+## Modules page
+
+`/settings/modules` (FR-BA-09, §17) lists every sellable and add-on module as **On**, **Available in your plan** or **Not in your plan**.
+
+- **Turn on:** also turns on what the module needs (registry `requires`); the card says which.
+- **Turn off:** refused while an active module needs it ("Needed by …"; `409`). It is confirmed in a dialog, and data is kept.
+- **Navigation** follows straight away (`refresh()`).
+- Writes go through `set_enabled_modules()`. It checks `module.manage` with all branches and the plan, adds the hard dependencies the database knows (Super Admin may have changed them), and audits.
+
+| Endpoint                      | Does                                                                  |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `GET /api/v1/modules`         | each product module: `state`, `requires`, `neededBy` (`module.view`)  |
+| `PATCH /api/v1/modules/{key}` | `{ enabled }`, returns `alsoOn` and the enabled set (`module.manage`) |
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).

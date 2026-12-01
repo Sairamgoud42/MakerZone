@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { moduleRegistry } from "@/modules/registry";
-import { selectableModules, suggestedModules } from "@/modules/tenants";
+import { MODULE_BLURBS, selectableModules, suggestedModules } from "@/modules/tenants";
 import { getTenantSetup } from "@/modules/tenants/server";
 
 import { StepLoading, StepShell } from "../_components/step-shell";
@@ -10,18 +10,6 @@ import { requireSetupPage } from "../_lib/require-setup";
 import { ModulesForm, type ModuleOption } from "./modules-form";
 
 export const metadata: Metadata = { title: "Choose modules" };
-
-const BLURBS: Partial<Record<string, string>> = {
-  appointments: "Calendar, online booking, reminders and staff schedules.",
-  crm: "Customer profiles, history, tags and follow-ups.",
-  reporting: "Sales, bookings and staff reports.",
-  salon: "Services, packages and memberships for salons and spas.",
-  clinic: "Patients, doctors and consultations.",
-  clinic_records: "Clinical notes and prescriptions.",
-  inventory: "Products, stock and purchase orders.",
-  ecommerce: "An online shop with orders and payments.",
-  integrations: "API keys and connections to other apps.",
-};
 
 async function Modules() {
   const { ctx, progress } = await requireSetupPage();
@@ -37,7 +25,7 @@ async function Modules() {
   const options: ModuleOption[] = selectable.map((key) => ({
     key,
     name: moduleRegistry[key].name,
-    blurb: BLURBS[key] ?? null,
+    blurb: MODULE_BLURBS[key] ?? null,
   }));
 
   return (
