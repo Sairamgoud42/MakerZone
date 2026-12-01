@@ -10,10 +10,11 @@ import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { GET as adminDashboard } from "@/app/api/v1/admin/dashboard/route";
 import { GET as adminMe } from "@/app/api/v1/admin/me/route";
 import type { Database } from "@/types/database";
 
-import { INTEGRATION, adminClient, call, createUser, type TestUser } from "./support";
+import { INTEGRATION, adminClient, call, createUser, userClient, type TestUser } from "./support";
 
 /** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) from a base32 secret, as authenticator apps compute it. */
 function totp(secret: string, at = Date.now()): string {
@@ -40,6 +41,7 @@ describe("totp helper", () => {
 
 let admin: TestUser;
 let user: TestUser;
+let aal2Token = "";
 
 describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
   beforeAll(async () => {
@@ -88,5 +90,26 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     const res = await call(adminMe, "/api/v1/admin/me", { token: verified.data!.access_token });
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ email: admin.email, role: "super_admin" });
+    aal2Token = verified.data!.access_token;
+  });
+
+  // Task 4.2
+  it("serves the dashboard to the verified admin only", async () => {
+    const dashboard = await call(adminDashboard, "/api/v1/admin/dashboard", { token: aal2Token });
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.json).toMatchObject({
+      businesses: { total: expect.any(Number) },
+      revenue: { currency: "INR" },
+      billing: { failedPayments30d: null },
+    });
+    expect((dashboard.json.growth as { signupsDaily: unknown[] }).signupsDaily).toHaveLength(30);
+
+    const beforeMfa = await call(adminDashboard, "/api/v1/admin/dashboard", { token: admin.token });
+    expect(beforeMfa.status).toBe(403);
+    const ordinary = await call(adminDashboard, "/api/v1/admin/dashboard", { token: user.token });
+    expect(ordinary.status).toBe(404);
+    // Straight to the database function, skipping the app's check: still refused.
+    const direct = await userClient(admin.token).rpc("admin_dashboard");
+    expect(direct.error?.code).toBe("42501");
   });
 });

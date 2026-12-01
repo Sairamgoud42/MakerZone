@@ -10,3 +10,4 @@ export {
   type AdminPageState,
   type PlatformRole,
 } from "./services/admin-context";
+export { getAdminDashboard, type AdminDashboard } from "./services/dashboard";
