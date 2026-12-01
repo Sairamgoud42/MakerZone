@@ -124,17 +124,19 @@ describe.skipIf(!INTEGRATION)("onboarding wizard", () => {
 
   it("keeps strangers out", async () => {
     const client = userClient(olga.token);
+    // Started one at a time, so no rejection is left unhandled while another is awaited.
     for (const attempt of [
-      setEnabledModules(client, tenantId, ["crm"]),
-      updateBranding(client, tenantId, {
-        appName: "Hacked",
-        primaryColour: null,
-        secondaryColour: null,
-        theme: "dark",
-      }),
-      completeOnboardingStep(client, tenantId, "domain"),
+      () => setEnabledModules(client, tenantId, ["crm"]),
+      () =>
+        updateBranding(client, tenantId, {
+          appName: "Hacked",
+          primaryColour: null,
+          secondaryColour: null,
+          theme: "dark",
+        }),
+      () => completeOnboardingStep(client, tenantId, "domain"),
     ]) {
-      const error = await caught(attempt);
+      const error = await caught(attempt());
       expect(isAppError(error) && error.code).toBe("FORBIDDEN");
     }
   });
