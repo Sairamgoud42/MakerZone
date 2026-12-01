@@ -1704,6 +1704,10 @@ export type Database = {
         Args: { p_changes: Json; p_tenant_id: string };
         Returns: undefined;
       };
+      update_tenant_profile: {
+        Args: { p_changes: Json; p_tenant_id: string };
+        Returns: undefined;
+      };
       update_tenant_settings: {
         Args: { p_changes: Json; p_tenant_id: string };
         Returns: undefined;

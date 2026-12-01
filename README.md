@@ -308,6 +308,19 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 - **Writes:** settings, branding and module choices are no longer written to the tables directly. They go through these functions, which check permissions and audit every change.
 - **Code:** step definitions, suggestions and form schemas are in `src/modules/tenants/onboarding.ts`; the services are in `src/modules/tenants/services/onboarding.ts`.
 
+## Business profile and settings
+
+`/settings/business` (in the nav under Business Administration) edits the business profile (FR-BA-02) and settings (FR-BA-11). Members with `business_admin.settings.view` can see it; `business_admin.settings.update` is needed to save.
+
+| Endpoint                          | Does                                                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/business`            | `{ profile, settings }` of the active business                                                                                   |
+| `PATCH /api/v1/business`          | profile: legal / display name, business type, PAN, contact email and phone, address. The booking-page address is fixed           |
+| `PATCH /api/v1/business/settings` | time zone, currency, language, date format, week start, financial year, tax mode, invoice prefix and yearly reset, booking rules |
+
+- **Writes:** both go through `update_tenant_profile()` / `update_tenant_settings()`. These check permissions, need an active business, and record before/after in the audit log.
+- **GSTIN:** set per branch (each state registration is separate), not on the profile.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
