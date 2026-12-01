@@ -10,6 +10,7 @@ import { createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { GET as auditRoute } from "@/app/api/v1/admin/audit-logs/route";
 import { GET as adminDashboard } from "@/app/api/v1/admin/dashboard/route";
 import { GET as explainFlagRoute } from "@/app/api/v1/admin/flags/[key]/explain/route";
 import { PUT as putFlag } from "@/app/api/v1/admin/flags/[key]/route";
@@ -602,6 +603,33 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     });
     expect((await anonClient().rpc("platform_notice")).data).toBeNull();
     expect((await call(adminSettings, "/api", { token: admin.token })).status).toBe(403);
+  });
+
+  // Task 4.11
+  it("shows the audit trail across businesses, and records the search", async () => {
+    // The suspension in the business-management test above, with its reason.
+    const suspended = await call(auditRoute, "/api?action=tenant.suspended", { token: aal2Token });
+    expect(suspended.status).toBe(200);
+    const entry = (
+      suspended.json.data as { action: string; changes: { reason?: string }; actorEmail: string }[]
+    )[0];
+    expect(entry).toMatchObject({
+      action: "tenant.suspended",
+      actorEmail: admin.email,
+      changes: { reason: "Chargeback investigation" },
+    });
+
+    const views = await call(auditRoute, "/api?action=audit_log.&views=true&limit=5", {
+      token: aal2Token,
+    });
+    expect((views.json.data as { action: string }[]).map((e) => e.action)).toContain(
+      "audit_log.viewed",
+    );
+
+    const bad = await call(auditRoute, "/api?business=nobody-here", { token: aal2Token });
+    expect(bad.status).toBe(404);
+    expect((await call(auditRoute, "/api", { token: admin.token })).status).toBe(403);
+    expect((await call(auditRoute, "/api", { token: user.token })).status).toBe(404);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {

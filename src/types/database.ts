@@ -1513,6 +1513,20 @@ export type Database = {
       admin_get_entitlements: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_subscription: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_tenant: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_list_audit_logs: {
+        Args: {
+          p_action?: string;
+          p_actor_email?: string;
+          p_business?: string;
+          p_cursor?: string;
+          p_from?: string;
+          p_include_views?: boolean;
+          p_limit?: number;
+          p_scope?: string;
+          p_to?: string;
+        };
+        Returns: Json;
+      };
       admin_list_flags: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
