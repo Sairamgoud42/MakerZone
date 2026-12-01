@@ -321,6 +321,16 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 - **Writes:** both go through `update_tenant_profile()` / `update_tenant_settings()`. These check permissions, need an active business, and record before/after in the audit log.
 - **GSTIN:** set per branch (each state registration is separate), not on the profile.
 
+## Branches page
+
+`/settings/branches` (FR-BA-04) uses the same services as `/api/v1/branches`:
+
+- **List:** shows the plan's branch usage; "Show inactive" includes deactivated branches.
+- **Add:** `/settings/branches/new`. Needs `branch.create` and access to all branches. It is blocked at the plan's branch limit.
+- **Edit:** `/settings/branches/<id>` covers name, code, contact, GSTIN (the state code is taken from it), time zone and opening hours. Branch managers can edit only their own branches.
+- **Status:** make default, deactivate (with confirmation) and reactivate. These are business-wide actions. The default branch can't be deactivated; make another branch the default first.
+- **Opening hours:** the editor (`src/app/_components/working-hours-fields.tsx`) is shared with the setup wizard and keeps extra shifts that were saved through the API.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).

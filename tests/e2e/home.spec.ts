@@ -37,6 +37,11 @@ test.describe("workspace (signed out)", () => {
     await expect(page).toHaveURL(/\/login\?next=\/onboarding$/);
   });
 
+  test("branches need a session", async ({ page }) => {
+    await page.goto("/settings/branches/new");
+    await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fbranches%2Fnew$/);
+  });
+
   test("business settings need a session", async ({ page }) => {
     await page.goto("/settings/business");
     await expect(page).toHaveURL(/\/login\?next=%2Fsettings%2Fbusiness$/);

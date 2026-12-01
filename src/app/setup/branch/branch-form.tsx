@@ -1,33 +1,21 @@
 "use client";
 
 import { useTransition } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
+import {
+  WorkingHoursFields,
+  toWeekHours,
+  toWorkingHours,
+  type WeekHours,
+} from "@/app/_components/working-hours-fields";
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { WEEKDAYS, type Weekday, type WorkingHours } from "@/modules/tenants";
 import type { Branch } from "@/modules/tenants/server";
 
 import { saveBranchAction } from "../actions";
-
-const DAY_LABEL: Record<Weekday, string> = {
-  mon: "Monday",
-  tue: "Tuesday",
-  wed: "Wednesday",
-  thu: "Thursday",
-  fri: "Friday",
-  sat: "Saturday",
-  sun: "Sunday",
-};
-
-interface DayHours {
-  open: boolean;
-  from: string;
-  to: string;
-}
 
 interface BranchFormValues {
   name: string;
@@ -36,35 +24,10 @@ interface BranchFormValues {
   line1: string;
   city: string;
   pincode: string;
-  days: Record<Weekday, DayHours>;
+  days: WeekHours;
 }
 
-/** New businesses: Monday–Saturday, 10:00–19:00. The wizard edits one shift a day. */
-function initialDays(hours: WorkingHours): Record<Weekday, DayHours> {
-  const configured = Object.keys(hours).length > 0;
-  return Object.fromEntries(
-    WEEKDAYS.map((day) => {
-      const first = hours[day]?.[0];
-      if (configured) {
-        return [
-          day,
-          { open: Boolean(first), from: first?.open ?? "10:00", to: first?.close ?? "19:00" },
-        ];
-      }
-      return [day, { open: day !== "sun", from: "10:00", to: "19:00" }];
-    }),
-  ) as Record<Weekday, DayHours>;
-}
-
-function toWorkingHours(days: Record<Weekday, DayHours>): WorkingHours {
-  return Object.fromEntries(
-    WEEKDAYS.map((day) => [
-      day,
-      days[day].open ? [{ open: days[day].from, close: days[day].to }] : [],
-    ]),
-  );
-}
-
+/** Wizard step 6: the essentials of the first branch. The full form is at /settings/branches. */
 export function BranchForm({ branch }: { branch: Branch }) {
   const [pending, startTransition] = useTransition();
   const form = useForm<BranchFormValues>({
@@ -75,16 +38,20 @@ export function BranchForm({ branch }: { branch: Branch }) {
       line1: branch.address.line1 ?? "",
       city: branch.address.city ?? "",
       pincode: branch.address.pincode ?? "",
-      days: initialDays(branch.workingHours),
+      days: toWeekHours(branch.workingHours),
     },
   });
   const { errors } = form.formState;
-  const days = useWatch({ control: form.control, name: "days" });
 
   const onSubmit = form.handleSubmit((values) =>
     startTransition(async () => {
       const address = Object.fromEntries(
-        Object.entries({ line1: values.line1, city: values.city, pincode: values.pincode })
+        Object.entries({
+          ...branch.address,
+          line1: values.line1,
+          city: values.city,
+          pincode: values.pincode,
+        })
           .map(([key, value]) => [key, value.trim()])
           .filter(([, value]) => value !== ""),
       );
@@ -93,7 +60,7 @@ export function BranchForm({ branch }: { branch: Branch }) {
         phone: values.phone,
         gstin: values.gstin,
         address,
-        workingHours: toWorkingHours(values.days),
+        workingHours: toWorkingHours(values.days, branch.workingHours),
       });
       if (!result.ok) applyActionError(form, result.error);
     }),
@@ -140,40 +107,11 @@ export function BranchForm({ branch }: { branch: Branch }) {
         />
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">Opening hours</legend>
-        {WEEKDAYS.map((day) => (
-          <div key={day} className="flex flex-wrap items-center gap-3">
-            <label className="flex w-32 items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                {...form.register(`days.${day}.open`)}
-              />
-              {DAY_LABEL[day]}
-            </label>
-            {days[day].open ? (
-              <>
-                <Input
-                  type="time"
-                  aria-label={`${DAY_LABEL[day]} opens`}
-                  className="w-32"
-                  {...form.register(`days.${day}.from`)}
-                />
-                <span className="text-sm text-muted-foreground">to</span>
-                <Input
-                  type="time"
-                  aria-label={`${DAY_LABEL[day]} closes`}
-                  className="w-32"
-                  {...form.register(`days.${day}.to`)}
-                />
-              </>
-            ) : (
-              <span className="text-sm text-muted-foreground">Closed</span>
-            )}
-          </div>
-        ))}
-      </fieldset>
+      <Controller
+        control={form.control}
+        name="days"
+        render={({ field }) => <WorkingHoursFields value={field.value} onChange={field.onChange} />}
+      />
 
       <div>
         <Button type="submit" disabled={pending}>
