@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -33,11 +33,14 @@ export function MemberRow({
   member,
   canChangeStatus,
   canReactivate,
+  editAccess,
 }: {
   member: MemberRowData;
   canChangeStatus: boolean;
   /** False at the plan's user limit. */
   canReactivate: boolean;
+  /** The edit-access dialog, when the viewer may change this member's access. */
+  editAccess?: ReactNode;
 }) {
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -72,6 +75,7 @@ export function MemberRow({
       <td className="px-4 py-2">{member.lastSignIn}</td>
       <td className="px-4 py-2 text-right">
         <div className="flex items-center justify-end gap-3">
+          {editAccess}
           {suspended && (
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Deactivated</span>
           )}

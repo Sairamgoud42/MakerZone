@@ -340,10 +340,25 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 - **Pending invitations:** Resend (`user.create`, at most once a minute) and Cancel (`user.delete`).
 - **Deactivate / reactivate:** through `set_member_status()`. It needs `business_admin.user.delete` with all branches, and never applies to the owner or yourself. Access ends at once; roles and branches are kept. Reactivating checks the user limit (MZ016 → `402 QUOTA_EXCEEDED`).
 
-| Endpoint                     | Does                                                    |
-| ---------------------------- | ------------------------------------------------------- |
-| `GET /api/v1/members`        | members of the active business (`?includeRemoved=true`) |
-| `PATCH /api/v1/members/{id}` | `{ status: "suspended" \| "active" }`                   |
+| Endpoint                          | Does                                                                    |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| `GET /api/v1/members`             | members of the active business (`?includeRemoved=true`)                 |
+| `PATCH /api/v1/members/{id}`      | `{ status: "suspended" \| "active" }`                                   |
+| `PUT /api/v1/members/{id}/access` | `{ roleIds, allBranches, branchIds? }`: replaces roles and branch scope |
+| `GET /api/v1/roles`               | roles with permissions and member counts (`role.view`)                  |
+
+## Roles and access
+
+- **`/settings/roles`** (FR-BA-07): the system roles, each with what it allows, grouped by module. Custom roles and editing permissions are FR-BA-07/08 (CR).
+- **Edit access** on the users page changes a member's roles and branches through `update_member_access()`. It uses the invitation rules:
+  - at least one role
+  - never the Owner role (MZ007)
+  - nobody grants permissions they don't hold (42501)
+  - all branches, or at least one active branch (MZ011)
+
+  The owner's and your own access can't be changed (MZ015). Changes are audited as `member.access_changed`.
+
+- The invite and edit dialogs offer only roles the editor may give.
 
 ## Active business and branch
 
