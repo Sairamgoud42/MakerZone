@@ -201,12 +201,13 @@ describe.skipIf(!INTEGRATION)("tenant isolation (API + RLS, local Supabase)", ()
     });
 
     it("shows each user only their own in-app notifications", async () => {
-      await adminClient()
+      const seeded = await adminClient()
         .from("in_app_notifications")
         .insert([
           { tenant_id: A.id, user_id: asha.id, title: "For Asha", body: "A" },
           { tenant_id: B.id, user_id: bala.id, title: "For Bala", body: "B" },
         ]);
+      expect(seeded.error).toBeNull();
       const ashaList = await call(listNotifications, "/api/v1/notifications", {
         token: asha.token,
       });
