@@ -331,6 +331,20 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 - **Status:** make default, deactivate (with confirmation) and reactivate. These are business-wide actions. The default branch can't be deactivated; make another branch the default first.
 - **Opening hours:** the editor (`src/app/_components/working-hours-fields.tsx`) is shared with the setup wizard and keeps extra shifts that were saved through the API.
 
+## Users page
+
+`/settings/users` (FR-BA-06):
+
+- **Members:** name, email, roles, branch scope and last sign-in, from `list_members()`. That function is the only way members see each other's emails. Needs `business_admin.user.view`.
+- **Invite:** email, one or more roles, and all branches or chosen ones. A branch-scoped inviter can only give their own branches. Blocked at the plan's user limit.
+- **Pending invitations:** Resend (`user.create`, at most once a minute) and Cancel (`user.delete`).
+- **Deactivate / reactivate:** through `set_member_status()`. It needs `business_admin.user.delete` with all branches, and never applies to the owner or yourself. Access ends at once; roles and branches are kept. Reactivating checks the user limit (MZ016 → `402 QUOTA_EXCEEDED`).
+
+| Endpoint                     | Does                                                    |
+| ---------------------------- | ------------------------------------------------------- |
+| `GET /api/v1/members`        | members of the active business (`?includeRemoved=true`) |
+| `PATCH /api/v1/members/{id}` | `{ status: "suspended" \| "active" }`                   |
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
