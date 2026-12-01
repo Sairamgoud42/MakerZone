@@ -60,6 +60,11 @@ begin
   insert into public.outbox_events (tenant_id, event_type) values (p_tenant, 'tenant.seeded');
   insert into public.idempotency_keys (tenant_id, key, resource, request_hash)
   values (p_tenant, 'seed-' || p_slug, 'POST /seed', md5(p_slug) || md5(p_slug));
+  -- Notifications (3.9): the owner row above queued tenant.welcome (notifications + logs).
+  insert into public.notification_templates (tenant_id, event_key, channel, subject, body)
+  values (p_tenant, 'tenant.welcome', 'email', 'Hi', 'Hello');
+  insert into public.in_app_notifications (tenant_id, user_id, title, body)
+  values (p_tenant, p_owner, 'Hi', 'Hello');
 end;
 $$;
 

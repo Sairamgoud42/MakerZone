@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { renderEmail, renderInApp, renderText } from "./templates";
+
+describe("renderText", () => {
+  it("fills placeholders and blanks unknown ones", () => {
+    expect(
+      renderText("Hi {{ name }}, {{missing}}welcome to {{business_name}}.", {
+        name: "Asha",
+        business_name: "Glow",
+      }),
+    ).toBe("Hi Asha, welcome to Glow.");
+  });
+
+  it("ignores inherited properties", () => {
+    expect(renderText("[{{constructor}}][{{__proto__}}][{{toString}}]", {})).toBe("[][][]");
+  });
+});
+
+describe("renderEmail", () => {
+  const template = {
+    subject: "Welcome, {{business_name}}",
+    body: "Hi {{name}},\n\nOpen {{app_url}}.\nThanks",
+  };
+
+  it("renders subject, text and escaped HTML with links", () => {
+    const email = renderEmail(
+      template,
+      { business_name: "Glow", name: "<b>Asha</b>", app_url: "https://app.makerzone.in/x?a=1&b=2" },
+      { businessName: "Glow & Co", primaryColour: "#e11d48" },
+    );
+    expect(email.subject).toBe("Welcome, Glow");
+    expect(email.text).toBe("Hi <b>Asha</b>,\n\nOpen https://app.makerzone.in/x?a=1&b=2.\nThanks");
+    expect(email.html).toContain("Hi &lt;b&gt;Asha&lt;/b&gt;,</p>");
+    expect(email.html).toContain('<a href="https://app.makerzone.in/x?a=1&amp;b=2"');
+    expect(email.html).toContain("</a>.<br>Thanks");
+    expect(email.html).toContain("Glow &amp; Co");
+    expect(email.html).toContain("#e11d48");
+  });
+
+  it("keeps the subject on one line and ignores invalid colours", () => {
+    const email = renderEmail(
+      { subject: "A {{x}}", body: "b" },
+      { x: "line\r\nBcc: evil@example.com" },
+      { primaryColour: "red;background:url(x)" },
+    );
+    expect(email.subject).toBe("A line Bcc: evil@example.com");
+    expect(email.html).not.toContain("url(x)");
+  });
+});
+
+describe("renderInApp", () => {
+  it("allows only app-relative links", () => {
+    const template = { subject: "T", body: "B" };
+    expect(renderInApp(template, { link: "/settings/users" }).link).toBe("/settings/users");
+    expect(renderInApp(template, { link: "https://evil.example" }).link).toBe("/");
+    expect(renderInApp(template, { link: "//evil.example" }).link).toBe("/");
+    expect(renderInApp(template, {}).link).toBe("/");
+  });
+});

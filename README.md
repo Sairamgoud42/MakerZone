@@ -372,6 +372,34 @@ export const POST = route(async (request) => {
 - **`GET /api/v1/me/context`** returns the same snapshot, so clients can show or hide features.
 - **Audit:** `auditService.record(ctx, { action: "customer.exported", entityType: "customer", changes })` (`@/modules/audit/server`) writes through `write_audit_log()`. The actor is always the signed-in user, and sensitive keys are redacted. Database functions also write their own audit rows.
 
+## Notifications
+
+Email (Resend) and in-app, through one queue (§8.F, §20):
+
+1. **Queue.** Database functions and triggers call `app_private.enqueue_notification` in the same transaction as the change. Server code uses `notificationService.enqueue()` (`@/modules/notifications/server`). Use `dedupeKey` to queue something at most once.
+2. **Send.** The dispatcher claims due rows (row locks, so concurrent runs are safe) and renders the template. It then sends the email or delivers the in-app notification, and records the outcome.
+3. **Retry.** A failure waits 2, 4, 8, … minutes (at most an hour) and tries again. After 5 attempts, or a permanent error such as a missing template, the notification is `dead` and an error is logged.
+4. **Log.** Every status change goes into `notification_logs`.
+
+**Templates:** `notification_templates`, per event + channel + locale.
+
+- Platform defaults have `tenant_id = null`; a business can override them.
+- Text uses `{{variable}}` placeholders, filled from the payload, `business_name` and `app_url`.
+- HTML emails escape every value and carry the business name and colour. In-app links can only be app paths (`/…`).
+
+**Events so far:**
+
+- `tenant.welcome`: email + in-app to the owner of a new business.
+- `invitation.accepted`: in-app to the person who sent the invitation.
+
+**Running the dispatcher:**
+
+- **Right after a request** that queued something (creating a business, accepting an invitation), using `after()`.
+- **On a schedule:** `GET /api/internal/notifications/dispatch` with `Authorization: Bearer $CRON_SECRET`. Without `CRON_SECRET` this route returns 404, except under `next dev`, where you can open it to send manually.
+- **Setting up the schedule:** add a Vercel Cron job (every minute needs the Pro plan) or Supabase `pg_cron` + `pg_net`. Without one, retries wait until the next request that triggers a dispatch.
+
+**API:** `GET /api/v1/notifications` (`?unreadOnly=true`) returns your in-app notifications and the unread count. `PATCH /api/v1/notifications` with `{ ids }` or `{ all: true }` marks them read.
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:

@@ -9,7 +9,7 @@ const env = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/env/server", () => ({ serverEnv: env }));
 
-import { escapeHtml, sendEmail } from ".";
+import { escapeHtml, sendEmail, withFromName } from ".";
 
 const message = { to: "n@example.com", subject: "Hi", html: "<p>Hi</p>", text: "Hi" };
 
@@ -60,6 +60,24 @@ describe("escapeHtml", () => {
   it("escapes markup", () => {
     expect(escapeHtml(`<b>"Tom & Jerry's"</b>`)).toBe(
       "&lt;b&gt;&quot;Tom &amp; Jerry&#39;s&quot;&lt;/b&gt;",
+    );
+  });
+});
+
+describe("withFromName", () => {
+  it("swaps the display name and keeps the address", () => {
+    expect(withFromName("MakerZone <hi@makerzone.in>", "Glow Salon")).toBe(
+      "Glow Salon <hi@makerzone.in>",
+    );
+    expect(withFromName("hi@makerzone.in", "Glow")).toBe("Glow <hi@makerzone.in>");
+    expect(withFromName("MakerZone <hi@makerzone.in>", undefined)).toBe(
+      "MakerZone <hi@makerzone.in>",
+    );
+  });
+
+  it("strips characters that could change the header", () => {
+    expect(withFromName("hi@makerzone.in", 'Evil" <x@y.com>,\r\nBcc: z')).toBe(
+      "Evil x@y.comBcc: z <hi@makerzone.in>",
     );
   });
 });
