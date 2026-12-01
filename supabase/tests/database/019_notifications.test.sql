@@ -49,7 +49,7 @@ select is(
   (select id from public.notifications where dedupe_key = 'tenant.welcome:email:' || (select id from ids where name = 't1')),
   'the same dedupe key is queued only once');
 select throws_ok(
-  $$ select app_private.enqueue_notification(null, 'x.y', 'in_app', null) $$,
+  $$ select app_private.enqueue_notification((select id from ids where name = 't1'), 'x.y', 'in_app', null) $$,
   '23514', null, 'in-app notifications need a user');
 
 -- A business override for the email subject.

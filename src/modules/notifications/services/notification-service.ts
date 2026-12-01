@@ -16,7 +16,7 @@ import type { Json } from "@/types/database";
 import { dispatchNotifications } from "./dispatcher";
 
 export interface EnqueueInput {
-  tenantId: string | null;
+  tenantId: string;
   /** `entity.verb`, e.g. "invoice.issued". A template must exist for it. */
   eventKey: string;
   channel: "email" | "in_app";
@@ -34,7 +34,7 @@ export interface EnqueueInput {
 export const notificationService = {
   async enqueue(input: EnqueueInput): Promise<string> {
     const { data, error } = await getSupabaseAdminClient().rpc("enqueue_notification", {
-      p_tenant_id: input.tenantId as string,
+      p_tenant_id: input.tenantId,
       p_event_key: input.eventKey,
       p_channel: input.channel,
       p_recipient_user_id: input.userId as string,

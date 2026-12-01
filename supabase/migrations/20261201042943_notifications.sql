@@ -26,6 +26,8 @@ create table public.notification_templates (
   updated_at timestamptz not null default now(),
   updated_by uuid references auth.users (id) on delete set null,
 
+  -- Target for composite FKs (tenant overrides).
+  constraint notification_templates_tenant_id_id_key unique (tenant_id, id),
   constraint notification_templates_event_key_format check (event_key ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'),
   constraint notification_templates_channel_check check (channel in ('email', 'in_app')),
   constraint notification_templates_locale_format check (locale ~ '^[a-z]{2,3}(-[A-Z]{2})?$'),
@@ -44,7 +46,8 @@ comment on table public.notification_templates is
 -- ── notifications (the queue) ──────────────────────────────────────────────
 create table public.notifications (
   id                  uuid primary key default gen_random_uuid(),
-  tenant_id           uuid references public.tenants (id) on delete restrict,
+  -- Every notification belongs to a business (platform-level ones can come later).
+  tenant_id           uuid not null references public.tenants (id) on delete restrict,
   event_key           text not null,
   channel             text not null,
   -- A user (email looked up when sending) or a plain address (e.g. a customer).
@@ -67,6 +70,7 @@ create table public.notifications (
   created_at          timestamptz not null default now(),
   updated_at          timestamptz not null default now(),
 
+  constraint notifications_tenant_id_id_key unique (tenant_id, id),
   constraint notifications_event_key_format check (event_key ~ '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$'),
   constraint notifications_channel_check check (channel in ('email', 'in_app')),
   constraint notifications_status_check check (
@@ -94,11 +98,16 @@ comment on table public.notifications is
 -- ── notification_logs ──────────────────────────────────────────────────────
 create table public.notification_logs (
   id              uuid primary key default gen_random_uuid(),
-  tenant_id       uuid references public.tenants (id) on delete restrict,
-  notification_id uuid not null references public.notifications (id) on delete cascade,
+  tenant_id       uuid not null references public.tenants (id) on delete restrict,
+  notification_id uuid not null,
   status          text not null,
   detail          text,
-  occurred_at     timestamptz not null default now()
+  occurred_at     timestamptz not null default now(),
+
+  constraint notification_logs_tenant_id_id_key unique (tenant_id, id),
+  -- Composite FK: the log row and its notification belong to the same business (§13.1).
+  constraint notification_logs_notification_fkey foreign key (tenant_id, notification_id)
+    references public.notifications (tenant_id, id) on delete cascade
 );
 
 create index notification_logs_notification_idx on public.notification_logs (notification_id, occurred_at);
@@ -107,9 +116,9 @@ create index notification_logs_tenant_idx on public.notification_logs (tenant_id
 -- ── in_app_notifications ───────────────────────────────────────────────────
 create table public.in_app_notifications (
   id              uuid primary key default gen_random_uuid(),
-  tenant_id       uuid references public.tenants (id) on delete cascade,
+  tenant_id       uuid not null references public.tenants (id) on delete cascade,
   user_id         uuid not null references auth.users (id) on delete cascade,
-  notification_id uuid references public.notifications (id) on delete set null,
+  notification_id uuid,
   title           text not null,
   body            text not null,
   -- App-relative path only ("/settings/users"), never an external URL.
@@ -117,11 +126,15 @@ create table public.in_app_notifications (
   read_at         timestamptz,
   created_at      timestamptz not null default now(),
 
+  constraint in_app_notifications_tenant_id_id_key unique (tenant_id, id),
+  constraint in_app_notifications_notification_fkey foreign key (tenant_id, notification_id)
+    references public.notifications (tenant_id, id) on delete set null (notification_id),
   constraint in_app_notifications_link_relative check (link is null or link ~ '^/([^/\\].*)?$'),
   constraint in_app_notifications_title_length check (char_length(title) between 1 and 200)
 );
 
 create index in_app_notifications_user_idx on public.in_app_notifications (user_id, created_at desc);
+create index in_app_notifications_tenant_idx on public.in_app_notifications (tenant_id, notification_id);
 create index in_app_notifications_unread_idx on public.in_app_notifications (user_id) where read_at is null;
 
 create trigger set_updated_at before update on public.notification_templates

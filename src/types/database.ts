@@ -164,7 +164,7 @@ export type Database = {
           link: string | null;
           notification_id: string | null;
           read_at: string | null;
-          tenant_id: string | null;
+          tenant_id: string;
           title: string;
           user_id: string;
         };
@@ -176,7 +176,7 @@ export type Database = {
           link?: string | null;
           notification_id?: string | null;
           read_at?: string | null;
-          tenant_id?: string | null;
+          tenant_id: string;
           title: string;
           user_id: string;
         };
@@ -187,17 +187,17 @@ export type Database = {
           link?: string | null;
           notification_id?: string | null;
           read_at?: string | null;
-          tenant_id?: string | null;
+          tenant_id?: string;
           title?: string;
           user_id?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "in_app_notifications_notification_id_fkey";
-            columns: ["notification_id"];
+            foreignKeyName: "in_app_notifications_notification_fkey";
+            columns: ["tenant_id", "notification_id"];
             isOneToOne: false;
             referencedRelation: "notifications";
-            referencedColumns: ["id"];
+            referencedColumns: ["tenant_id", "id"];
           },
           {
             foreignKeyName: "in_app_notifications_tenant_id_fkey";
@@ -287,7 +287,7 @@ export type Database = {
           notification_id: string;
           occurred_at: string;
           status: string;
-          tenant_id: string | null;
+          tenant_id: string;
         };
         ComputedFields: never;
         Insert: {
@@ -296,7 +296,7 @@ export type Database = {
           notification_id: string;
           occurred_at?: string;
           status: string;
-          tenant_id?: string | null;
+          tenant_id: string;
         };
         Update: {
           detail?: string | null;
@@ -304,15 +304,15 @@ export type Database = {
           notification_id?: string;
           occurred_at?: string;
           status?: string;
-          tenant_id?: string | null;
+          tenant_id?: string;
         };
         Relationships: [
           {
-            foreignKeyName: "notification_logs_notification_id_fkey";
-            columns: ["notification_id"];
+            foreignKeyName: "notification_logs_notification_fkey";
+            columns: ["tenant_id", "notification_id"];
             isOneToOne: false;
             referencedRelation: "notifications";
-            referencedColumns: ["id"];
+            referencedColumns: ["tenant_id", "id"];
           },
           {
             foreignKeyName: "notification_logs_tenant_id_fkey";
@@ -393,7 +393,7 @@ export type Database = {
           send_at: string;
           sent_at: string | null;
           status: string;
-          tenant_id: string | null;
+          tenant_id: string;
           updated_at: string;
         };
         ComputedFields: never;
@@ -415,7 +415,7 @@ export type Database = {
           send_at?: string;
           sent_at?: string | null;
           status?: string;
-          tenant_id?: string | null;
+          tenant_id: string;
           updated_at?: string;
         };
         Update: {
@@ -436,7 +436,7 @@ export type Database = {
           send_at?: string;
           sent_at?: string | null;
           status?: string;
-          tenant_id?: string | null;
+          tenant_id?: string;
           updated_at?: string;
         };
         Relationships: [
