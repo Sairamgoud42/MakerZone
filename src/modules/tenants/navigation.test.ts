@@ -37,20 +37,31 @@ const access = (over: Partial<Parameters<typeof buildNavigation>[0]> = {}) => ({
 });
 
 describe("buildNavigation", () => {
-  it("starts with the dashboard and lists pages the user may see", () => {
+  it("starts with the dashboard, lists pages the user may see, settings last", () => {
     expect(buildNavigation(access())).toEqual([
       { module: null, title: null, links: [{ label: "Dashboard", href: "/dashboard" }] },
-      {
-        module: "business_admin",
-        title: "Business",
-        links: [{ label: "Branches", href: "/settings/branches" }],
-      },
       {
         module: "appointments",
         title: "Appointments",
         links: [{ label: "Calendar", href: "/appointments" }],
       },
+      {
+        module: "business_admin",
+        title: "Business",
+        links: [{ label: "Branches", href: "/settings/branches" }],
+      },
     ]);
+  });
+
+  it("uses the short sidebar title when a module has one", async () => {
+    const { moduleRegistry } = await import("@/modules/registry");
+    const admin = moduleRegistry.business_admin as { navTitle?: string };
+    admin.navTitle = "Settings";
+    try {
+      expect(buildNavigation(access()).at(-1)?.title).toBe("Settings");
+    } finally {
+      delete admin.navTitle;
+    }
   });
 
   it("hides a module the business has not paid for or turned off", () => {

@@ -407,6 +407,24 @@ Data comes from `subscription_overview()`, because plans and prices live in the 
 
 SVG is refused because it can carry script; branding never takes custom HTML, CSS or JS (§18.3). Storage objects for soft-deleted files are removed by the cleanup job (§24).
 
+## Customers
+
+One `customers` table per business (FR-CORE-01), shared by appointments, billing, CRM and the store. Code: `src/modules/customers` (part of the `core` registry module). Pages: `/customers` (search and list), `/customers/new` and `/customers/{id}`.
+
+| Endpoint                                   | Does                                                                | Permission             |
+| ------------------------------------------ | ------------------------------------------------------------------- | ---------------------- |
+| `GET /api/v1/customers?q=&page=&pageSize=` | search name, phone, email or code; best matches first, newest first | `core.customer.view`   |
+| `POST /api/v1/customers`                   | create (201); plan's customer limit                                 | `core.customer.create` |
+| `GET` / `PATCH /api/v1/customers/{id}`     | read; edit any field (null or blank clears)                         | `view` / `update`      |
+| `DELETE /api/v1/customers/{id}`            | soft delete (204)                                                   | `core.customer.delete` |
+
+- **Business-wide:** customers belong to the business, not a branch. The customer permissions are checked without a branch (`app_private.require_permission`), so staff assigned to one branch can still add the person in front of them.
+- **Phone numbers:** stored as E.164. Typed numbers are normalised by `normalisePhone`: a 10-digit number (or one with a leading `0` or `91`) is Indian (+91).
+- **Duplicates:** a live customer's phone, email and code are unique within the business. A duplicate gets `409 CONFLICT` with `details.duplicate { id, name, field }`, and the form offers to open that customer.
+- **Deleting:** soft (`deleted_at`). The customer disappears from lists and search, their phone and email become free, and history that points at them keeps working.
+- **Usage:** the `customers` gauge is counted live, and `create_customer` enforces the plan's hard limit (MZ016).
+- **Writes:** only through `create_customer` / `update_customer` / `delete_customer`, which are audited (`customer.created` / `updated` / `deleted`).
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).

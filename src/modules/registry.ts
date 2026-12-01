@@ -91,6 +91,8 @@ export interface ModuleDefinition<K extends ModuleKey = ModuleKey> {
   /** Metrics this module counts; synced to platform.usage_metrics. Limits are DB-only (plan_limits). */
   usageMetrics: readonly UsageMetric[];
   nav: readonly NavItem<K>[];
+  /** Sidebar section title when it differs from `name` (e.g. "Settings"). */
+  navTitle?: string;
 }
 
 type Registry = { [K in ModuleKey]: ModuleDefinition<K> };
@@ -169,6 +171,7 @@ const registry: Registry = {
   }),
   business_admin: mod("business_admin", {
     name: "Business Administration",
+    navTitle: "Settings",
     kind: "core",
     release: "MVP",
     requires: ["platform"],
@@ -232,6 +235,8 @@ const registry: Registry = {
       perMonth("transactions_per_month", "Transactions per month"),
       perMonth("transaction_value_per_month", "Transaction value per month", "inr"),
     ],
+    navTitle: "Business",
+    nav: [{ label: "Customers", href: "/customers", permission: "core.customer.view" }],
   }),
   notifications: mod("notifications", {
     name: "Notifications",

@@ -30,17 +30,29 @@ function moduleAvailable(access: NavAccess, key: ModuleKey): boolean {
   return Boolean(access.entitlements[key]) && access.enabledModules.has(key);
 }
 
+/** Everyday work first; the business's settings at the bottom. */
+const LAST: ModuleKey = "business_admin";
+
 export function buildNavigation(access: NavAccess): NavSection[] {
   const sections: NavSection[] = [
     { module: null, title: null, links: [{ label: "Dashboard", href: "/dashboard" }] },
   ];
-  for (const definition of Object.values(moduleRegistry)) {
+  const definitions = Object.values(moduleRegistry);
+  const ordered = [
+    ...definitions.filter((d) => d.key !== LAST),
+    ...definitions.filter((d) => d.key === LAST),
+  ];
+  for (const definition of ordered) {
     if (!moduleAvailable(access, definition.key)) continue;
     const links = definition.nav
       .filter((item) => access.permissions.has(item.permission))
       .map(({ label, href }) => ({ label, href }));
     if (links.length > 0) {
-      sections.push({ module: definition.key, title: definition.name, links });
+      sections.push({
+        module: definition.key,
+        title: definition.navTitle ?? definition.name,
+        links,
+      });
     }
   }
   return sections;

@@ -1,0 +1,39 @@
+// /api/v1/customers (FR-CORE-01), customers of the active business
+//   GET   ?q=&page=&pageSize= search by name, phone, email or code; best
+//         matches first, newest first without q (core.customer.view)
+//   POST  create (core.customer.create; plan's customer limit). A live
+//         customer with the same phone or email → 409 CONFLICT with
+//         details.duplicate { id, name, field }.
+// Customers belong to the whole business: any branch scope may add them.
+// The guard runs first; create_customer checks permission, limit and
+// duplicates again in the database and audits.
+import { parseJson, parseQuery, route } from "@/lib/http";
+import { createCustomerSchema, listCustomersQuerySchema } from "@/modules/customers";
+import { createCustomer, getCustomer, searchCustomers } from "@/modules/customers/server";
+import { getRequestContext, requireAccess } from "@/modules/tenants/server";
+
+export const GET = route(
+  async (request) => {
+    const ctx = await getRequestContext(request);
+    requireAccess(ctx, { module: "core", permission: "core.customer.view" });
+    const query = parseQuery(request, listCustomersQuerySchema);
+    return searchCustomers(ctx.client, ctx.tenant.id, query);
+  },
+  { name: "/api/v1/customers" },
+);
+
+export const POST = route(
+  async (request) => {
+    const ctx = await getRequestContext(request);
+    const input = await parseJson(request, createCustomerSchema);
+    const { warnings } = requireAccess(ctx, {
+      module: "core",
+      permission: "core.customer.create",
+      quota: { metric: "customers" },
+    });
+    const id = await createCustomer(ctx.client, ctx.tenant.id, input);
+    const customer = await getCustomer(ctx.client, ctx.tenant.id, id);
+    return Response.json({ ...customer, warnings }, { status: 201 });
+  },
+  { name: "/api/v1/customers" },
+);
