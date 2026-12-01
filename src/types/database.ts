@@ -1500,6 +1500,8 @@ export type Database = {
         Returns: string;
       };
       admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_delete_flag: { Args: { p_key: string; p_reason: string }; Returns: undefined };
+      admin_explain_flag: { Args: { p_key: string; p_slug: string }; Returns: Json };
       admin_extend_trial: {
         Args: { p_days: number; p_reason: string; p_tenant_id: string };
         Returns: string;
@@ -1507,6 +1509,7 @@ export type Database = {
       admin_get_entitlements: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_subscription: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_tenant: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_list_flags: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_plans: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1518,9 +1521,21 @@ export type Database = {
         Args: { p_metric: string; p_reason: string; p_tenant_id: string };
         Returns: undefined;
       };
+      admin_save_flag: { Args: { p_flag: Json; p_key: string }; Returns: undefined };
       admin_save_plan: { Args: { p_key: string; p_plan: Json }; Returns: undefined };
       admin_set_addon: {
         Args: { p_enabled: boolean; p_module_key: string; p_reason: string; p_tenant_id: string };
+        Returns: undefined;
+      };
+      admin_set_flag_rule: {
+        Args: {
+          p_enabled: boolean;
+          p_key: string;
+          p_reason?: string;
+          p_rollout_percent?: number;
+          p_scope: string;
+          p_target: string;
+        };
         Returns: undefined;
       };
       admin_set_limit_override: {

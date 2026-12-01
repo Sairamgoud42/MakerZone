@@ -19,6 +19,7 @@ const NAV = [
   { href: "/modules", label: "Modules" },
   { href: "/plans", label: "Plans" },
   { href: "/usage", label: "Usage" },
+  { href: "/flags", label: "Flags" },
 ];
 
 /**

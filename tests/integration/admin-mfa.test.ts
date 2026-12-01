@@ -11,6 +11,10 @@ import { createClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { GET as adminDashboard } from "@/app/api/v1/admin/dashboard/route";
+import { GET as explainFlagRoute } from "@/app/api/v1/admin/flags/[key]/explain/route";
+import { PUT as putFlag } from "@/app/api/v1/admin/flags/[key]/route";
+import { PUT as putFlagRule } from "@/app/api/v1/admin/flags/[key]/rules/route";
+import { GET as adminFlags } from "@/app/api/v1/admin/flags/route";
 import { GET as adminMe } from "@/app/api/v1/admin/me/route";
 import { PUT as putModulePrice } from "@/app/api/v1/admin/module-prices/[module]/[cycle]/route";
 import { PUT as putPlanLimit } from "@/app/api/v1/admin/plans/[key]/limits/[metric]/route";
@@ -444,6 +448,57 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     expect(
       (await call(entitlementsRoute, "/api", { token: admin.token, params: { id } })).status,
     ).toBe(403);
+  });
+
+  // Task 4.8
+  it("manages a feature flag and the business sees it at once", async () => {
+    const owner = await createUser("flagged");
+    const provisioned = await userClient(owner.token).rpc("provision_tenant", {
+      p_slug: slug("flagged"),
+      p_legal_name: "Flagged Pvt Ltd",
+      p_display_name: "Flagged",
+      p_business_type: "salon",
+    });
+    expect(provisioned.error).toBeNull();
+    const id = provisioned.data!;
+    const key = `it.flag_${Date.now().toString(36)}`;
+    const flagFor = async () => {
+      const ctx = await call(meContext, "/api", { token: owner.token, tenantId: id });
+      return (ctx.json.flags as Record<string, boolean>)[key];
+    };
+
+    const created = await call(putFlag, "/api", {
+      token: aal2Token,
+      method: "PUT",
+      params: { key },
+      body: { description: "Integration flag", type: "beta" },
+    });
+    expect(created.status).toBe(204);
+    expect(await flagFor()).toBe(false);
+
+    const rule = await call(putFlagRule, "/api", {
+      token: aal2Token,
+      method: "PUT",
+      params: { key },
+      body: { scope: "tenant", target: slug("flagged"), enabled: true, reason: "Beta tester" },
+    });
+    expect(rule.status).toBe(204);
+    expect(await flagFor()).toBe(true);
+
+    const explained = await call(explainFlagRoute, `/api?business=${slug("flagged")}`, {
+      token: aal2Token,
+      params: { key },
+    });
+    expect(explained.json).toMatchObject({ enabled: true, decidedBy: "tenant" });
+
+    const badRule = await call(putFlagRule, "/api", {
+      token: aal2Token,
+      method: "PUT",
+      params: { key },
+      body: { scope: "plan", target: "starter", enabled: true, rolloutPercent: 50 },
+    });
+    expect(badRule.status).toBe(422);
+    expect((await call(adminFlags, "/api", { token: admin.token })).status).toBe(403);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {

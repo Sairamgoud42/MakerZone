@@ -54,3 +54,12 @@ export {
   type AdminLimit,
   type UsageAlert,
 } from "./services/usage";
+export {
+  deleteFlag,
+  explainFlag,
+  listFlags,
+  saveFlag,
+  setFlagRule,
+  type AdminFlag,
+  type FlagExplanation,
+} from "./services/flags";

@@ -147,3 +147,47 @@ export const limitOverrideSchema = z
     error: "The warning level cannot be above the hard limit.",
   });
 export type LimitOverrideInput = z.infer<typeof limitOverrideSchema>;
+
+// ── Feature flags (FR-SA-12) ────────────────────────────────────────────────
+export const FLAG_KEY = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+export const FLAG_TYPES = ["release", "beta", "ops", "kill_switch"] as const;
+export type FlagType = (typeof FLAG_TYPES)[number];
+
+/** PUT /api/v1/admin/flags/{key}: create (description required) or edit. */
+export const saveFlagSchema = z.object({
+  description: z
+    .string()
+    .trim()
+    .min(1, { error: "Describe what the flag controls." })
+    .max(500)
+    .optional(),
+  type: z.enum(FLAG_TYPES).optional(),
+  defaultEnabled: z.boolean().optional(),
+  moduleKey: z.string().regex(MODULE_KEY).nullable().optional(),
+});
+export type SaveFlagInput = z.infer<typeof saveFlagSchema>;
+
+export const FLAG_SCOPES = ["global", "plan", "tenant"] as const;
+export type FlagScope = (typeof FLAG_SCOPES)[number];
+
+/**
+ * PUT /api/v1/admin/flags/{key}/rules: one rule. target = plan key (plan) or
+ * business address (tenant); enabled null removes the rule.
+ */
+export const flagRuleSchema = z
+  .object({
+    scope: z.enum(FLAG_SCOPES),
+    target: z.string().trim().max(100).nullish(),
+    enabled: z.boolean().nullable(),
+    rolloutPercent: z.coerce.number().int().min(0).max(100).nullish(),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .refine((v) => v.scope === "global" || !!v.target, {
+    path: ["target"],
+    error: "Choose the plan or business.",
+  })
+  .refine((v) => v.scope === "global" || v.rolloutPercent == null, {
+    path: ["rolloutPercent"],
+    error: "A percentage rollout is only for the global rule.",
+  });
+export type FlagRuleInput = z.infer<typeof flagRuleSchema>;
