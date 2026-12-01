@@ -9,6 +9,11 @@ export const ERROR_CODES = {
   UNAUTHENTICATED: { status: 401, message: "Sign in to continue." },
   /** Authenticated, but the role does not grant this action (or branch scope). */
   FORBIDDEN: { status: 403, message: "You don't have permission to do this." },
+  /**
+   * Signed in, but this needs a second factor first (platform admins: TOTP,
+   * session level aal2). Added in Task 4.1.
+   */
+  MFA_REQUIRED: { status: 403, message: "Verify with your authenticator app to continue." },
   /** Not an active member of the tenant, or the tenant is suspended. */
   NOT_A_MEMBER: { status: 403, message: "You are not a member of this business." },
   /** The tenant has not paid for the module. UI shows an upgrade card (§17). */

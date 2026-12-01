@@ -7,9 +7,9 @@ const resolveHost = vi.hoisted(() => vi.fn());
 const forwarded = vi.hoisted(() => ({ headers: null as Headers | null }));
 vi.mock("@/modules/tenants/server", () => ({ resolveHost }));
 vi.mock("@/lib/supabase/session", () => ({
-  refreshSession: vi.fn(async (_request: unknown, headers: Headers) => {
+  refreshSession: vi.fn(async (_request: unknown, headers: Headers, rewriteTo?: URL) => {
     forwarded.headers = headers;
-    return NextResponse.next();
+    return rewriteTo ? NextResponse.rewrite(rewriteTo) : NextResponse.next();
   }),
 }));
 
@@ -50,5 +50,33 @@ describe("proxy (header tampering)", () => {
   it("keeps /sites unreachable on platform hosts", async () => {
     resolveHost.mockResolvedValue({ kind: "workspace", hostname: "app.makerzone.in" });
     expect((await proxy(request("/sites/glow"))).status).toBe(404);
+  });
+});
+
+describe("proxy (admin host)", () => {
+  const adminHost = { kind: "admin", hostname: "admin.makerzone.in" };
+  const adminRequest = (path: string) => new NextRequest(`http://admin.makerzone.in${path}`);
+
+  it("serves the portal from /super-admin", async () => {
+    resolveHost.mockResolvedValue(adminHost);
+    const response = await proxy(adminRequest("/mfa"));
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "http://admin.makerzone.in/super-admin/mfa",
+    );
+    expect(forwarded.headers?.get("x-mz-host-kind")).toBe("admin");
+  });
+
+  it.each(["/login", "/api/v1/admin/me", "/auth/confirm", "/forgot-password"])(
+    "serves %s as it is",
+    async (path) => {
+      resolveHost.mockResolvedValue(adminHost);
+      const response = await proxy(adminRequest(path));
+      expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    },
+  );
+
+  it("keeps /super-admin unreachable from other hosts", async () => {
+    resolveHost.mockResolvedValue({ kind: "workspace", hostname: "app.makerzone.in" });
+    expect((await proxy(request("/super-admin"))).status).toBe(404);
   });
 });

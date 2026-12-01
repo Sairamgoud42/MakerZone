@@ -1529,7 +1529,12 @@ export type Database = {
         Args: { p_error: string; p_id: string; p_permanent?: boolean };
         Returns: string;
       };
+      grant_platform_admin: {
+        Args: { p_email: string; p_role?: string };
+        Returns: string;
+      };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
+      my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       provision_tenant: {
         Args: {

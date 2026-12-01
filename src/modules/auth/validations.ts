@@ -67,3 +67,13 @@ export type SignUpInput = z.infer<typeof signUpSchema>;
 export type SignInInput = z.infer<typeof signInSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
+/** A 6-digit code from an authenticator app (TOTP). */
+export const totpCodeSchema = z.object({
+  factorId: z.uuid(),
+  code: z
+    .string({ error: "Enter the 6-digit code." })
+    .trim()
+    .regex(/^[0-9]{6}$/, { error: "Enter the 6-digit code from your authenticator app." }),
+});
+export type TotpCodeInput = z.infer<typeof totpCodeSchema>;

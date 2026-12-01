@@ -15,8 +15,14 @@ import type { Database } from "@/types/database";
 export async function refreshSession(
   request: NextRequest,
   requestHeaders: Headers,
+  /** Serve this URL instead (the proxy's host rewrites, e.g. admin. → /super-admin). */
+  rewriteTo?: URL,
 ): Promise<NextResponse> {
-  let response = NextResponse.next({ request: { headers: requestHeaders } });
+  const pass = () =>
+    rewriteTo
+      ? NextResponse.rewrite(rewriteTo, { request: { headers: requestHeaders } })
+      : NextResponse.next({ request: { headers: requestHeaders } });
+  let response = pass();
 
   const supabase = createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
@@ -29,7 +35,7 @@ export async function refreshSession(
         setAll(cookiesToSet, headers) {
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
           requestHeaders.set("cookie", request.cookies.toString());
-          response = NextResponse.next({ request: { headers: requestHeaders } });
+          response = pass();
           for (const { name, value, options } of cookiesToSet) {
             response.cookies.set(name, value, options);
           }

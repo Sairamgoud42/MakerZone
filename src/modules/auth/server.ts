@@ -20,3 +20,10 @@ export {
 } from "./services/auth-service";
 export { recordAuthEvent, type AuthEvent, type AuthEventSubject } from "./services/auth-events";
 export { getProfile, type Profile } from "./services/profile";
+export {
+  getMfaStatus,
+  startTotpEnrollment,
+  verifyTotp,
+  type MfaStatus,
+  type TotpEnrollment,
+} from "./services/mfa";

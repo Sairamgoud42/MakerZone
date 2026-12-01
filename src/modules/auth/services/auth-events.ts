@@ -17,7 +17,9 @@ export type AuthEvent =
   | "logout_all"
   | "password_reset_requested"
   | "password_changed"
-  | "email_verified";
+  | "email_verified"
+  | "mfa_verified"
+  | "mfa_failed";
 
 export interface AuthEventSubject {
   userId?: string;

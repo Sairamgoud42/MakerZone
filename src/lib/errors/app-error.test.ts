@@ -4,11 +4,12 @@ import { z } from "zod";
 import { AppError, ERROR_CODES, isErrorCode, toAppError, validationError } from ".";
 
 describe("ERROR_CODES", () => {
-  it("has the 15 standard codes from §19.1 plus SUBSCRIPTION_INACTIVE", () => {
+  it("has the 15 standard codes from §19.1 plus SUBSCRIPTION_INACTIVE and MFA_REQUIRED", () => {
     expect(Object.keys(ERROR_CODES).sort()).toEqual(
       [
         "UNAUTHENTICATED",
         "FORBIDDEN",
+        "MFA_REQUIRED",
         "NOT_A_MEMBER",
         "MODULE_NOT_ENTITLED",
         "MODULE_DISABLED",

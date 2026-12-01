@@ -16,9 +16,11 @@ export {
   resetPasswordSchema,
   signInSchema,
   signUpSchema,
+  totpCodeSchema,
   type EmailOtpType,
   type ForgotPasswordInput,
   type ResetPasswordInput,
   type SignInInput,
   type SignUpInput,
+  type TotpCodeInput,
 } from "./validations";

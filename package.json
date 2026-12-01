@@ -21,6 +21,7 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "db:test": "supabase test db",
+    "admin:grant": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/grant-platform-admin.mts",
     "db:catalog": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-platform-catalog.mts"
   },
   "engines": {
