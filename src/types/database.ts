@@ -1705,6 +1705,7 @@ export type Database = {
         Returns: undefined;
       };
       slug_availability: { Args: { p_slug: string }; Returns: string };
+      subscription_overview: { Args: { p_tenant_id: string }; Returns: Json };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };
         Returns: undefined;

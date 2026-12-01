@@ -197,6 +197,11 @@ const registry: Registry = {
       { label: "Users", href: "/settings/users", permission: "business_admin.user.view" },
       { label: "Roles", href: "/settings/roles", permission: "business_admin.role.view" },
       { label: "Modules", href: "/settings/modules", permission: "business_admin.module.view" },
+      {
+        label: "Subscription",
+        href: "/settings/subscription",
+        permission: "business_admin.subscription.view",
+      },
     ],
   }),
   core: mod("core", {

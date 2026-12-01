@@ -4,7 +4,7 @@ import { Suspense } from "react";
 
 import { listUsageAlerts } from "@/modules/saas/server";
 
-import { UsageMeter } from "../_components/usage-meter";
+import { UsageMeter } from "@/components/shared/usage-meter";
 import { requireAdminPage } from "../_lib/require-admin";
 
 export const metadata: Metadata = { title: "Usage" };
