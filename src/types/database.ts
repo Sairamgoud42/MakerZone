@@ -1492,6 +1492,15 @@ export type Database = {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
       admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_get_tenant: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_list_tenants: {
+        Args: { p_cursor?: string; p_limit?: number; p_search?: string; p_status?: string };
+        Returns: Json;
+      };
+      admin_set_tenant_status: {
+        Args: { p_reason: string; p_status: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;
