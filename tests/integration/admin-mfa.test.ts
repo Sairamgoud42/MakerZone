@@ -15,6 +15,7 @@ import { GET as adminMe } from "@/app/api/v1/admin/me/route";
 import { POST as tenantAction } from "@/app/api/v1/admin/tenants/[id]/[action]/route";
 import { GET as adminTenant } from "@/app/api/v1/admin/tenants/[id]/route";
 import { GET as adminTenants } from "@/app/api/v1/admin/tenants/route";
+import { GET as listBranches } from "@/app/api/v1/branches/route";
 import { GET as meContext } from "@/app/api/v1/me/context/route";
 import type { Database } from "@/types/database";
 
@@ -171,8 +172,11 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
       body: { reason: "Chargeback investigation" },
     });
     expect(suspended.status).toBe(204);
-    const locked = await call(meContext, "/api", { token: owner.token, tenantId });
+    // The guard refuses a suspended business; /me/context reports the status.
+    const locked = await call(listBranches, "/api", { token: owner.token, tenantId });
     expect(locked.status).toBe(403);
+    const context = await call(meContext, "/api", { token: owner.token, tenantId });
+    expect(context.json).toMatchObject({ tenant: { status: "suspended" } });
 
     const again = await call(tenantAction, "/api", {
       ...as,
@@ -189,7 +193,7 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
       body: { reason: "Resolved" },
     });
     expect(reactivated.status).toBe(204);
-    expect((await call(meContext, "/api", { token: owner.token, tenantId })).status).toBe(200);
+    expect((await call(listBranches, "/api", { token: owner.token, tenantId })).status).toBe(200);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {
