@@ -33,7 +33,7 @@ create temp table snap (n int, j jsonb);
 grant select, insert on snap to authenticated;
 create function pg_temp.branches(p_n int) returns jsonb language sql as $$
   select l from snap, jsonb_array_elements(j -> 'limits') l where n = p_n and l ->> 'metric' = 'branches'
-$;
+$$;
 grant execute on function pg_temp.branches(int) to authenticated;
 
 -- ── Viewing (Support Admin) ────────────────────────────────────────────────
