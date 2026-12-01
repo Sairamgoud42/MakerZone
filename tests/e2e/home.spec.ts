@@ -1,11 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("home page (UI kit preview)", () => {
-  test("renders with the app title", async ({ page }) => {
+test.describe("home page", () => {
+  test("welcomes signed-out visitors with sign-in and sign-up", async ({ page }) => {
     await page.goto("/");
 
     await expect(page).toHaveTitle(/MakerZone/);
     await expect(page.getByRole("heading", { level: 1, name: "MakerZone" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Create your business" })).toHaveAttribute(
+      "href",
+      "/signup",
+    );
   });
 
   test("switches to dark mode and keeps it after a reload", async ({ page }) => {
@@ -18,5 +23,24 @@ test.describe("home page (UI kit preview)", () => {
 
     await page.reload();
     await expect(html).toHaveClass(/\bdark\b/);
+  });
+});
+
+test.describe("workspace (signed out)", () => {
+  test("the dashboard sends you to sign in and back", async ({ page }) => {
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/login\?next=%2Fdashboard$/);
+  });
+
+  test("onboarding needs a session", async ({ page }) => {
+    await page.goto("/onboarding");
+    await expect(page).toHaveURL(/\/login\?next=\/onboarding$/);
+  });
+});
+
+test.describe("UI kit preview", () => {
+  test("is still available for development", async ({ page }) => {
+    await page.goto("/ui-kit");
+    await expect(page.getByText("UI kit preview")).toBeVisible();
   });
 });
