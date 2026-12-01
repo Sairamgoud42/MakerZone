@@ -39,10 +39,11 @@ begin
                    where pm.plan_id = s.plan_id and pm.module_key = p_module)
         or exists (select 1 from public.subscription_items si
                    where si.subscription_id = s.id and si.item_type = 'module' and si.ref_key = p_module)
-        -- Modules that depend on it may pull it in.
+        -- Modules that hard-depend on it pull it in (soft dependencies do not).
         or exists (select 1 from platform.module_dependencies d
                    join public.tenant_entitlements e on e.module_key = d.module_key
-                   where d.requires_module_key = p_module and e.tenant_id = s.tenant_id)
+                   where d.requires_module_key = p_module and d.type = 'hard'
+                     and e.tenant_id = s.tenant_id)
       )
   loop
     perform app_private.recompute_entitlements(v_tenant);
