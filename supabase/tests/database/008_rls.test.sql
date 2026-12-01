@@ -107,7 +107,11 @@ select throws_ok($$ select token_hash from public.invitations $$,
 select is((select count(id)::int from public.invitations), 1,
   'A (user.view) lists T1 invitations without the token column');
 select is((select count(*)::int from public.subscription_items), 1, 'A (subscription.view) sees T1 subscription items');
-select is((select count(*)::int from audit.logs), 1, 'A (audit_log.view) sees T1 audit logs only');
+-- T1 has two rows: the fixture and A's settings change (update_tenant_settings audits).
+select results_eq(
+  $$ select distinct tenant_id from audit.logs $$,
+  $$ values ('00000000-0000-0000-0000-00000000f801'::uuid) $$,
+  'A (audit_log.view) sees T1 audit logs only');
 select throws_ok(
   $$ insert into public.files (tenant_id, bucket, path, mime, size_bytes, uploaded_by)
      values ('00000000-0000-0000-0000-00000000f802', 'tenant-files',
