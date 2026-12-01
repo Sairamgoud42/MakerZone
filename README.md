@@ -466,6 +466,18 @@ API: `GET /api/v1/admin/tenants/{id}/subscription`, `POST …/subscription/assig
 - **`/usage` page:** active businesses at or past a warning level or hard limit, the fullest first.
 - **API:** `GET /api/v1/admin/tenants/{id}/entitlements`, `PUT|DELETE /api/v1/admin/tenants/{id}/limit-overrides/{metric}`, `GET /api/v1/admin/usage-alerts`.
 
+**Feature flags** (`/flags`, FR-SA-12):
+
+- **Flags:** key `area.name`, a description, a type and an optional module. Release and beta flags start off; kill switches start on.
+- **Rules, highest priority first:**
+  1. a rule for one **business** (by its address), for beta lists and opt-outs
+  2. a rule for a **plan**
+  3. a **global** rule, optionally a percentage rollout (a stable 0–99 bucket per flag and business)
+  4. otherwise the flag's default
+- **Check a business:** shows whether the flag is on for it, and which rule decided.
+- **Who and how:** changes are Super Admin only and audited, and apply at once (the access guard reads flags on every request). Use `requireAccess(ctx, { …, flag: "area.name" })` in code. A deleted or unknown flag is off.
+- **API:** `GET /api/v1/admin/flags`, `PUT|DELETE /api/v1/admin/flags/{key}`, `PUT /api/v1/admin/flags/{key}/rules`, `GET /api/v1/admin/flags/{key}/explain?business=`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash
