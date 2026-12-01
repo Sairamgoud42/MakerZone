@@ -478,13 +478,24 @@ API: `GET /api/v1/admin/tenants/{id}/subscription`, `POST …/subscription/assig
 - **Who and how:** changes are Super Admin only and audited, and apply at once (the access guard reads flags on every request). Use `requireAccess(ctx, { …, flag: "area.name" })` in code. A deleted or unknown flag is off.
 - **API:** `GET /api/v1/admin/flags`, `PUT|DELETE /api/v1/admin/flags/{key}`, `PUT /api/v1/admin/flags/{key}/rules`, `GET /api/v1/admin/flags/{key}/explain?business=`.
 
+**Platform users** (`/users`, FR-SA-10):
+
+- **Roles:** Super Admins have full control; Support Admins can view everything but change nothing.
+- **What Super Admins can do:**
+  - **add** someone who has signed up, by email
+  - **change** another admin's role
+  - **deactivate or reactivate** an admin (they lose the portal at once)
+  - **reset MFA** for someone who lost their phone: the authenticators are removed through the Supabase Auth admin API, and they set up a new one at their next sign-in
+- **Rules:** every change needs a reason and is audited. Nobody can change their own access, and the last active Super Admin always stays.
+- **API:** `GET|POST /api/v1/admin/platform-users`, `PATCH /api/v1/admin/platform-users/{userId}`, `POST …/{userId}/reset-mfa`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash
 pnpm admin:grant you@example.com              # or: … support@example.com support_admin
 ```
 
-The script uses `.env.local`, so it acts on the dev project, and it is audited. Platform users are managed in the portal from Task 4.9.
+The script uses `.env.local`, so it acts on the dev project, and it is audited. Use it only for the first Super Admin; after that, add admins on the Platform users page.
 
 **Supabase setup:** TOTP MFA must be enabled (Authentication → Multi-Factor → Authenticator app). It is on by default in cloud projects; for local and CI it is in `supabase/config.jsonc`. MFA attempts are recorded in `audit.auth_events` (`mfa_verified`, `mfa_failed`).
 

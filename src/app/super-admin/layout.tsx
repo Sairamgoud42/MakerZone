@@ -20,6 +20,7 @@ const NAV = [
   { href: "/plans", label: "Plans" },
   { href: "/usage", label: "Usage" },
   { href: "/flags", label: "Flags" },
+  { href: "/users", label: "Admins" },
 ];
 
 /**
