@@ -193,6 +193,7 @@ const registry: Registry = {
         href: "/settings/business",
         permission: "business_admin.settings.view",
       },
+      { label: "Branding", href: "/settings/branding", permission: "business_admin.settings.view" },
       { label: "Branches", href: "/settings/branches", permission: "business_admin.branch.view" },
       { label: "Users", href: "/settings/users", permission: "business_admin.user.view" },
       { label: "Roles", href: "/settings/roles", permission: "business_admin.role.view" },

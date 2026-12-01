@@ -1,0 +1,161 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describe, expect, it, vi } from "vitest";
+
+import { isAppError } from "@/lib/errors";
+import type { Database } from "@/types/database";
+
+import {
+  getBranding,
+  removeBrandingFile,
+  setBrandingFile,
+  updateBrandingSettings,
+} from "./branding";
+
+const brandingRow = {
+  app_name: "Glow",
+  primary_colour: "#e11d48",
+  secondary_colour: null,
+  theme: "dark",
+  email_from_name: "Glow Studio",
+  invoice_footer: null,
+  logo_file_id: "f-logo",
+  favicon_file_id: null,
+};
+const logoFile = {
+  id: "f-logo",
+  path: "t-1/branding/logo/a.png",
+  mime: "image/png",
+  size_bytes: 2048,
+};
+
+function client({
+  row = brandingRow as unknown,
+  files = [logoFile] as unknown[],
+  rpc = { data: null as unknown, error: null as unknown },
+} = {}) {
+  const createSignedUrls = vi.fn(async (paths: string[]) => ({
+    data: paths.map((path) => ({ path, signedUrl: `https://storage.test/${path}?token=x` })),
+    error: null,
+  }));
+  const from = vi.fn((table: string) => {
+    if (table === "tenant_branding") {
+      return {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: row, error: null }),
+      };
+    }
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: files, error: null }),
+    };
+    return query;
+  });
+  const rpcFn = vi.fn().mockResolvedValue(rpc);
+  return {
+    from,
+    rpc: rpcFn,
+    createSignedUrls,
+    client: {
+      from,
+      rpc: rpcFn,
+      storage: { from: vi.fn(() => ({ createSignedUrls })) },
+    } as unknown as SupabaseClient<Database>,
+  };
+}
+
+describe("getBranding", () => {
+  it("returns the fields and signs the image URLs", async () => {
+    const c = client();
+    const branding = await getBranding(c.client, "t-1");
+    expect(c.createSignedUrls).toHaveBeenCalledWith(["t-1/branding/logo/a.png"], 3600);
+    expect(branding).toEqual({
+      appName: "Glow",
+      primaryColour: "#e11d48",
+      secondaryColour: null,
+      theme: "dark",
+      emailFromName: "Glow Studio",
+      invoiceFooter: null,
+      logo: {
+        fileId: "f-logo",
+        path: "t-1/branding/logo/a.png",
+        mime: "image/png",
+        sizeBytes: 2048,
+        url: "https://storage.test/t-1/branding/logo/a.png?token=x",
+      },
+      favicon: null,
+    });
+  });
+
+  it("skips files and signing when there are no images", async () => {
+    const c = client({ row: { ...brandingRow, logo_file_id: null } });
+    const branding = await getBranding(c.client, "t-1");
+    expect(c.from).toHaveBeenCalledTimes(1);
+    expect(branding.logo).toBeNull();
+  });
+
+  it("is NOT_FOUND without a branding row", async () => {
+    await expect(getBranding(client({ row: null }).client, "t-1")).rejects.toSatisfy(
+      (error: unknown) => isAppError(error) && error.code === "NOT_FOUND",
+    );
+  });
+});
+
+describe("writes", () => {
+  it("sends every settings field to update_tenant_branding", async () => {
+    const c = client();
+    await updateBrandingSettings(c.client, "t-1", {
+      appName: null,
+      primaryColour: "#aabbcc",
+      secondaryColour: null,
+      theme: "system",
+      emailFromName: "Glow",
+      invoiceFooter: "Thanks!",
+    });
+    expect(c.rpc).toHaveBeenCalledWith("update_tenant_branding", {
+      p_tenant_id: "t-1",
+      p_changes: {
+        app_name: null,
+        primary_colour: "#aabbcc",
+        secondary_colour: null,
+        theme: "system",
+        email_from_name: "Glow",
+        invoice_footer: "Thanks!",
+      },
+    });
+  });
+
+  it("attaches a file and returns its id", async () => {
+    const c = client({ rpc: { data: "f-new", error: null } });
+    expect(await setBrandingFile(c.client, "t-1", "logo", "t-1/branding/logo/b.png")).toBe("f-new");
+    expect(c.rpc).toHaveBeenCalledWith("set_branding_file", {
+      p_tenant_id: "t-1",
+      p_kind: "logo",
+      p_path: "t-1/branding/logo/b.png",
+    });
+  });
+
+  it("turns the database's reason into a sentence", async () => {
+    const c = client({
+      rpc: { data: null, error: { code: "22023", message: "the image must be at most 1 MB" } },
+    });
+    await expect(setBrandingFile(c.client, "t-1", "logo", "x")).rejects.toSatisfy(
+      (error: unknown) =>
+        isAppError(error) &&
+        error.code === "VALIDATION_FAILED" &&
+        error.message === "The image must be at most 1 MB.",
+    );
+  });
+
+  it.each([
+    ["P0002", "NOT_FOUND"],
+    ["42501", "FORBIDDEN"],
+    ["MZ005", "FORBIDDEN"],
+  ])("maps %s to %s", async (code, expected) => {
+    const c = client({ rpc: { data: null, error: { code, message: "no" } } });
+    await expect(removeBrandingFile(c.client, "t-1", "favicon")).rejects.toSatisfy(
+      (error: unknown) => isAppError(error) && error.code === expected,
+    );
+  });
+});

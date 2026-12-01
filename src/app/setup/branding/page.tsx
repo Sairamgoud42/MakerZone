@@ -16,7 +16,7 @@ async function BrandingStep() {
   return (
     <StepShell
       slug="branding"
-      description="Your colours appear on your booking page, emails and invoices. Logo upload comes with the branding settings page; you can add it there later."
+      description="Your colours appear on your booking page, emails and invoices. You can add your logo later in Settings → Branding."
     >
       <BrandingForm initial={setup.branding} businessName={setup.displayName} />
     </StepShell>

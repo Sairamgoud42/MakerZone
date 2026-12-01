@@ -9,6 +9,7 @@ import { FormField } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { brandStyle, isHexColour } from "@/lib/theme/brand";
+import { ColourField } from "@/app/_components/colour-field";
 import { THEMES } from "@/modules/tenants";
 import type { TenantSetup } from "@/modules/tenants/server";
 
@@ -27,7 +28,7 @@ const THEME_LABEL = { system: "Match the device", light: "Light", dark: "Dark" }
 const SELECT =
   "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
-function ColourField({
+function BrandColour({
   form,
   name,
   label,
@@ -38,25 +39,13 @@ function ColourField({
 }) {
   const value = useWatch({ control: form.control, name });
   return (
-    <div className="flex items-end gap-2">
-      <div className="flex-1">
-        <FormField
-          label={label}
-          placeholder="#7c3aed"
-          error={form.formState.errors[name]?.message}
-          {...form.register(name)}
-        />
-      </div>
-      <input
-        type="color"
-        aria-label={`Pick the ${label.toLowerCase()}`}
-        className="mb-0.5 h-9 w-12 cursor-pointer rounded-md border bg-transparent"
-        value={isHexColour(value) && value.length === 7 ? value : "#7c3aed"}
-        onChange={(event) =>
-          form.setValue(name, event.target.value, { shouldDirty: true, shouldValidate: false })
-        }
-      />
-    </div>
+    <ColourField
+      label={label}
+      value={value}
+      error={form.formState.errors[name]?.message}
+      onPick={(hex) => form.setValue(name, hex, { shouldDirty: true, shouldValidate: false })}
+      {...form.register(name)}
+    />
   );
 }
 
@@ -97,8 +86,8 @@ export function BrandingForm({
         {...form.register("appName")}
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <ColourField form={form} name="primaryColour" label="Main colour" />
-        <ColourField form={form} name="secondaryColour" label="Accent colour" />
+        <BrandColour form={form} name="primaryColour" label="Main colour" />
+        <BrandColour form={form} name="secondaryColour" label="Accent colour" />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="theme">Theme for your customers</Label>
