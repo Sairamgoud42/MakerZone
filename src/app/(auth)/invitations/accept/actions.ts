@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { runAction, type ActionResult } from "@/lib/http";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { dispatchSoon } from "@/modules/notifications/server";
 import { invitationTokenSchema } from "@/modules/tenants";
 import {
   acceptInvitation,
@@ -36,6 +37,7 @@ export async function acceptInvitationAction(token: string): Promise<ActionResul
   const result = await runAction("invitations.accept", async () => {
     const input = invitationTokenSchema.parse({ token });
     await acceptInvitation(await createSupabaseServerClient(), input.token);
+    dispatchSoon(); // tells the inviter
     return undefined;
   });
   if (result.ok) redirect("/?joined=1");

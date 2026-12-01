@@ -103,6 +103,10 @@ export const serverEnvSchema = z.object({
     z.string().startsWith("re_", { error: "RESEND_API_KEY must start with re_" }),
   ),
   EMAIL_FROM: optionalString(z.string().min(3)),
+  // Shared secret for scheduled jobs (Vercel Cron sends it as a Bearer token).
+  CRON_SECRET: optionalString(
+    z.string().min(16, { error: "CRON_SECRET must be at least 16 characters" }),
+  ),
   // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
   VERCEL_URL: optionalString(z.string()),
   VERCEL_BRANCH_URL: optionalString(z.string()),

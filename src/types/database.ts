@@ -156,6 +156,58 @@ export type Database = {
           },
         ];
       };
+      in_app_notifications: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          link: string | null;
+          notification_id: string | null;
+          read_at: string | null;
+          tenant_id: string | null;
+          title: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          notification_id?: string | null;
+          read_at?: string | null;
+          tenant_id?: string | null;
+          title: string;
+          user_id: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          link?: string | null;
+          notification_id?: string | null;
+          read_at?: string | null;
+          tenant_id?: string | null;
+          title?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "in_app_notifications_notification_id_fkey";
+            columns: ["notification_id"];
+            isOneToOne: false;
+            referencedRelation: "notifications";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "in_app_notifications_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       invitations: {
         Row: {
           accepted_at: string | null;
@@ -221,6 +273,175 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "invitations_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notification_logs: {
+        Row: {
+          detail: string | null;
+          id: string;
+          notification_id: string;
+          occurred_at: string;
+          status: string;
+          tenant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          detail?: string | null;
+          id?: string;
+          notification_id: string;
+          occurred_at?: string;
+          status: string;
+          tenant_id?: string | null;
+        };
+        Update: {
+          detail?: string | null;
+          id?: string;
+          notification_id?: string;
+          occurred_at?: string;
+          status?: string;
+          tenant_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notification_logs_notification_id_fkey";
+            columns: ["notification_id"];
+            isOneToOne: false;
+            referencedRelation: "notifications";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notification_logs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notification_templates: {
+        Row: {
+          body: string;
+          channel: string;
+          created_at: string;
+          event_key: string;
+          id: string;
+          is_active: boolean;
+          locale: string;
+          subject: string;
+          tenant_id: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          channel: string;
+          created_at?: string;
+          event_key: string;
+          id?: string;
+          is_active?: boolean;
+          locale?: string;
+          subject: string;
+          tenant_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          body?: string;
+          channel?: string;
+          created_at?: string;
+          event_key?: string;
+          id?: string;
+          is_active?: boolean;
+          locale?: string;
+          subject?: string;
+          tenant_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notification_templates_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      notifications: {
+        Row: {
+          attempts: number;
+          channel: string;
+          created_at: string;
+          dedupe_key: string | null;
+          event_key: string;
+          id: string;
+          last_error: string | null;
+          locale: string;
+          locked_until: string | null;
+          max_attempts: number;
+          payload: NonNullable<Json>;
+          provider_message_id: string | null;
+          recipient_email: string | null;
+          recipient_user_id: string | null;
+          send_at: string;
+          sent_at: string | null;
+          status: string;
+          tenant_id: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          channel: string;
+          created_at?: string;
+          dedupe_key?: string | null;
+          event_key: string;
+          id?: string;
+          last_error?: string | null;
+          locale?: string;
+          locked_until?: string | null;
+          max_attempts?: number;
+          payload?: NonNullable<Json>;
+          provider_message_id?: string | null;
+          recipient_email?: string | null;
+          recipient_user_id?: string | null;
+          send_at?: string;
+          sent_at?: string | null;
+          status?: string;
+          tenant_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          channel?: string;
+          created_at?: string;
+          dedupe_key?: string | null;
+          event_key?: string;
+          id?: string;
+          last_error?: string | null;
+          locale?: string;
+          locked_until?: string | null;
+          max_attempts?: number;
+          payload?: NonNullable<Json>;
+          provider_message_id?: string | null;
+          recipient_email?: string | null;
+          recipient_user_id?: string | null;
+          send_at?: string;
+          sent_at?: string | null;
+          status?: string;
+          tenant_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -1270,6 +1491,14 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
+      claim_notifications: {
+        Args: { p_limit?: number; p_lock_seconds?: number };
+        Returns: Json;
+      };
+      complete_notification: {
+        Args: { p_id: string; p_in_app?: Json; p_provider_message_id?: string };
+        Returns: undefined;
+      };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
         Args: {
@@ -1281,6 +1510,24 @@ export type Database = {
           p_token_hash: string;
         };
         Returns: Json;
+      };
+      enqueue_notification: {
+        Args: {
+          p_channel: string;
+          p_dedupe_key?: string;
+          p_event_key: string;
+          p_locale?: string;
+          p_payload?: Json;
+          p_recipient_email?: string;
+          p_recipient_user_id: string;
+          p_send_at?: string;
+          p_tenant_id: string;
+        };
+        Returns: string;
+      };
+      fail_notification: {
+        Args: { p_error: string; p_id: string; p_permanent?: boolean };
+        Returns: string;
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };

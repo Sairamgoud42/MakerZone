@@ -18,6 +18,16 @@ export interface EmailMessage {
   text: string;
   /** Groups emails in the provider dashboard, e.g. "invitation". */
   tag?: string;
+  /** Sender display name (e.g. the business); the address stays EMAIL_FROM's. */
+  fromName?: string;
+}
+
+/** EMAIL_FROM with another display name: "Glow Salon <hello@makerzone.in>". */
+export function withFromName(emailFrom: string, name: string | undefined): string {
+  const clean = name?.replace(/[<>"\r\n,;]/g, "").trim();
+  if (!clean) return emailFrom;
+  const address = /<([^>]+)>/.exec(emailFrom)?.[1] ?? emailFrom.trim();
+  return `${clean} <${address}>`;
 }
 
 const RESEND_URL = "https://api.resend.com/emails";
@@ -44,7 +54,7 @@ export async function sendEmail(message: EmailMessage): Promise<{ id: string | n
     method: "POST",
     headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
     body: JSON.stringify({
-      from: serverEnv.EMAIL_FROM,
+      from: withFromName(serverEnv.EMAIL_FROM, message.fromName),
       to: [message.to],
       subject: message.subject,
       html: message.html,
