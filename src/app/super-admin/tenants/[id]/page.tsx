@@ -4,12 +4,18 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
 import { isAppError } from "@/lib/errors";
-import { getTenant, type TenantDetail } from "@/modules/saas/server";
+import {
+  getSubscription,
+  getTenant,
+  type AdminSubscription,
+  type TenantDetail,
+} from "@/modules/saas/server";
 
 import { StatusBadge } from "../../_components/status-badge";
-import { date, dateTime, humanise } from "../../_lib/format";
+import { dateTime, humanise } from "../../_lib/format";
 import { requireAdminPage } from "../../_lib/require-admin";
 import { StatusActions } from "./status-actions";
+import { SubscriptionPanel } from "./subscription-panel";
 
 export const metadata: Metadata = { title: "Business" };
 
@@ -37,8 +43,15 @@ function Facts({ items }: { items: [string, ReactNode][] }) {
   );
 }
 
-function Detail({ t, canChange }: { t: TenantDetail; canChange: boolean }) {
-  const current = t.subscriptions.find((s) => !["expired", "closed"].includes(s.status));
+function Detail({
+  t,
+  sub,
+  canChange,
+}: {
+  t: TenantDetail;
+  sub: AdminSubscription;
+  canChange: boolean;
+}) {
   const address = Object.values(t.tenant.address).filter(Boolean).join(", ");
 
   return (
@@ -85,30 +98,7 @@ function Detail({ t, canChange }: { t: TenantDetail; canChange: boolean }) {
           />
         </Section>
 
-        <Section title="Subscription">
-          {current ? (
-            <Facts
-              items={[
-                ["Plan", `${current.plan_name} (${current.billing_cycle})`],
-                ["Status", humanise(current.status)],
-                [
-                  "Trial ends",
-                  current.trial_ends_at ? date.format(new Date(current.trial_ends_at)) : null,
-                ],
-                ["Period ends", date.format(new Date(current.current_period_end))],
-                ["Cancels at period end", current.cancel_at_period_end ? "Yes" : "No"],
-              ]}
-            />
-          ) : (
-            <p className="text-sm text-muted-foreground">No live subscription.</p>
-          )}
-          {t.subscriptions.length > 1 && (
-            <p className="text-xs text-muted-foreground">
-              {t.subscriptions.length - 1} earlier subscription
-              {t.subscriptions.length > 2 ? "s" : ""}.
-            </p>
-          )}
-        </Section>
+        <SubscriptionPanel tenantId={t.tenant.id} data={sub} canChange={canChange} />
 
         <Section title="Team and usage">
           <Facts
@@ -193,13 +183,14 @@ async function Business({ params }: { params: Promise<{ id: string }> }) {
   if (!UUID.test(id)) notFound();
 
   let tenant: TenantDetail;
+  let sub: AdminSubscription;
   try {
-    tenant = await getTenant(ctx.client, id);
+    [tenant, sub] = await Promise.all([getTenant(ctx.client, id), getSubscription(ctx.client, id)]);
   } catch (error) {
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-  return <Detail t={tenant} canChange={ctx.role === "super_admin"} />;
+  return <Detail t={tenant} sub={sub} canChange={ctx.role === "super_admin"} />;
 }
 
 export default function BusinessPage({ params }: PageProps<"/super-admin/tenants/[id]">) {

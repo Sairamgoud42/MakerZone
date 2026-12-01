@@ -22,6 +22,11 @@ import { PATCH as patchModule } from "@/app/api/v1/admin/modules/[key]/route";
 import { GET as adminModules } from "@/app/api/v1/admin/modules/route";
 import { POST as tenantAction } from "@/app/api/v1/admin/tenants/[id]/[action]/route";
 import { GET as adminTenant } from "@/app/api/v1/admin/tenants/[id]/route";
+import { PUT as addonRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/addons/[module]/route";
+import { POST as assignRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/assign/route";
+import { POST as compRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/comp/route";
+import { POST as extendTrialRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/extend-trial/route";
+import { GET as subscriptionRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/route";
 import { GET as adminTenants } from "@/app/api/v1/admin/tenants/route";
 import { GET as listBranches } from "@/app/api/v1/branches/route";
 import { GET as meContext } from "@/app/api/v1/me/context/route";
@@ -304,6 +309,77 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
 
     expect((await call(adminPlans, "/api", { token: admin.token })).status).toBe(403);
     expect((await call(adminPlans, "/api", { token: user.token })).status).toBe(404);
+  });
+
+  // Task 4.6
+  it("manages a subscription: extend the trial, assign a plan, add-ons, comp", async () => {
+    const owner = await createUser("subscriber");
+    const provisioned = await userClient(owner.token).rpc("provision_tenant", {
+      p_slug: slug("subscriber"),
+      p_legal_name: "Subscriber Pvt Ltd",
+      p_display_name: "Subscriber",
+      p_business_type: "salon",
+    });
+    expect(provisioned.error).toBeNull();
+    const id = provisioned.data!;
+    const as = { token: aal2Token, method: "POST", params: { id } };
+
+    const extended = await call(extendTrialRoute, "/api", {
+      ...as,
+      body: { days: 7, reason: "Setup call" },
+    });
+    expect(extended.status).toBe(200);
+    const compTrial = await call(compRoute, "/api", {
+      ...as,
+      body: { days: 7, reason: "Goodwill" },
+    });
+    expect(compTrial.status).toBe(409);
+
+    const assigned = await call(assignRoute, "/api", {
+      ...as,
+      body: { planKey: "growth", billingCycle: "monthly", reason: "Paid by bank transfer" },
+    });
+    expect(assigned.status).toBe(200);
+    // Growth includes CRM: the owner can use it straight away.
+    const ctx = await call(meContext, "/api", { token: owner.token, tenantId: id });
+    expect(Object.keys(ctx.json.entitlements as object)).toContain("crm");
+
+    const addon = await call(addonRoute, "/api", {
+      ...as,
+      method: "PUT",
+      params: { id, module: "inventory" },
+      body: { reason: "Stock pilot" },
+    });
+    expect(addon.status).toBe(204);
+    const comp = await call(compRoute, "/api", {
+      ...as,
+      body: { days: 30, reason: "Outage credit" },
+    });
+    expect(comp.status).toBe(200);
+
+    const detail = await call(subscriptionRoute, "/api", { token: aal2Token, params: { id } });
+    expect(detail.status).toBe(200);
+    expect(detail.json).toMatchObject({
+      subscription: { planKey: "growth", status: "active" },
+      items: expect.arrayContaining([
+        expect.objectContaining({ type: "module", key: "inventory" }),
+      ]),
+    });
+    const reasons = (detail.json.events as { reason: string | null }[]).map((e) => e.reason);
+    expect(reasons).toEqual(
+      expect.arrayContaining([
+        "Setup call",
+        "Paid by bank transfer",
+        "Stock pilot",
+        "Outage credit",
+      ]),
+    );
+
+    const noReason = await call(compRoute, "/api", { ...as, body: { days: 3, reason: "" } });
+    expect(noReason.status).toBe(422);
+    expect(
+      (await call(subscriptionRoute, "/api", { token: admin.token, params: { id } })).status,
+    ).toBe(403);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {

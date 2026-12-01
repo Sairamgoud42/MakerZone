@@ -37,3 +37,11 @@ export {
   type AdminPlan,
   type ModulePriceList,
 } from "./services/plans";
+export {
+  assignPlan,
+  compSubscription,
+  extendTrial,
+  getSubscription,
+  setAddon,
+  type AdminSubscription,
+} from "./services/subscriptions";

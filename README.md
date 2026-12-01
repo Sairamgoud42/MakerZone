@@ -448,6 +448,17 @@ The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { ro
 - **Who and how:** viewing is open to any platform admin; changes are Super Admin only and audited. Changes to modules, features and limits recompute the entitlements of every business on the plan straight away.
 - **API:** `GET /api/v1/admin/plans` and `PUT /api/v1/admin/plans/{key}`; per plan `…/prices/{cycle}`, `…/modules`, `…/features/{feature}` and `…/limits/{metric}` (PUT, and DELETE where it applies); and `GET|PUT /api/v1/admin/module-prices[/{module}/{cycle}]`.
 
+**Manual subscriptions** (on a business's page, FR-SA-06 / FR-SA-07). Super Admins can:
+
+- **assign a plan** and billing cycle, which starts a paid period from today. A trial becomes paid, and the agreed price is recorded.
+- **extend a trial** by 1–90 days.
+- **comp** 1–366 free days. This also makes an overdue or read-only subscription active again.
+- **add or remove add-on modules**, priced from the add-on list.
+
+Every change needs a reason, goes into the subscription history and the audit log, and recomputes what the business can use straight away. Payments are taken offline for now (`provider = manual`); online billing comes later.
+
+API: `GET /api/v1/admin/tenants/{id}/subscription`, `POST …/subscription/assign | extend-trial | comp`, and `PUT | DELETE …/subscription/addons/{module}`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash
