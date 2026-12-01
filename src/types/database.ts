@@ -1493,14 +1493,34 @@ export type Database = {
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
       admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_get_tenant: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_tenants: {
         Args: { p_cursor?: string; p_limit?: number; p_search?: string; p_status?: string };
         Returns: Json;
       };
+      admin_save_plan: { Args: { p_key: string; p_plan: Json }; Returns: undefined };
       admin_set_module_dependency: {
         Args: { p_key: string; p_requires: string; p_type: string };
         Returns: Json;
+      };
+      admin_set_module_price: {
+        Args: { p_amount: number; p_billing_cycle: string; p_module_key: string };
+        Returns: undefined;
+      };
+      admin_set_plan_feature: {
+        Args: { p_enabled: boolean; p_feature_key: string; p_key: string; p_value?: Json };
+        Returns: Json;
+      };
+      admin_set_plan_limit: {
+        Args: { p_hard: number; p_key: string; p_metric: string; p_soft: number };
+        Returns: Json;
+      };
+      admin_set_plan_modules: { Args: { p_key: string; p_modules: string[] }; Returns: Json };
+      admin_set_plan_price: {
+        Args: { p_amount: number; p_billing_cycle: string; p_key: string };
+        Returns: undefined;
       };
       admin_set_tenant_status: {
         Args: { p_reason: string; p_status: string; p_tenant_id: string };

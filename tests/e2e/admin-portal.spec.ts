@@ -10,6 +10,12 @@ test.describe("admin portal", () => {
     expect((await request.get("/api/v1/admin/dashboard")).status()).toBe(401);
     expect((await request.get("/api/v1/admin/tenants")).status()).toBe(401);
     expect((await request.get("/api/v1/admin/modules")).status()).toBe(401);
+    expect((await request.get("/api/v1/admin/plans")).status()).toBe(401);
+    expect(
+      (
+        await request.put("/api/v1/admin/plans/growth/prices/monthly", { data: { amount: 1 } })
+      ).status(),
+    ).toBe(401);
     expect(
       (await request.patch("/api/v1/admin/modules/crm", { data: { isActive: false } })).status(),
     ).toBe(401);

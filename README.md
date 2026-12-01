@@ -437,6 +437,17 @@ The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { ro
 - **On every change:** the affected businesses' entitlements are recomputed in the same transaction, and the change is audited. The catalogue sync never switches a module back on.
 - **API:** `GET /api/v1/admin/modules`, `PATCH /api/v1/admin/modules/{key}` `{ description?, isActive? }`, and `PUT|DELETE /api/v1/admin/modules/{key}/dependencies/{requires}` `{ type }`.
 
+**Plans** (`/plans`, FR-SA-05) and **add-on module prices** (FR-SA-04):
+
+- **Details:** name, description, active/public/custom, trial / grace / read-only days, sort order. New plans start hidden.
+- **Prices** per billing cycle, GST-exclusive. Prices are _versioned_: a change closes the current price and starts a new one, so the history and what subscribers agreed to are kept. Leave a price empty to stop offering that cycle.
+- **Modules** the plan includes (sellable modules only; core modules are always included).
+- **Limits:** a warning level and a hard limit per usage metric (empty = none).
+- **Features:** `module.feature` keys with an optional value.
+- **Add-on module prices:** what a business pays to add a module its plan doesn't include.
+- **Who and how:** viewing is open to any platform admin; changes are Super Admin only and audited. Changes to modules, features and limits recompute the entitlements of every business on the plan straight away.
+- **API:** `GET /api/v1/admin/plans` and `PUT /api/v1/admin/plans/{key}`; per plan `…/prices/{cycle}`, `…/modules`, `…/features/{feature}` and `…/limits/{metric}` (PUT, and DELETE where it applies); and `GET|PUT /api/v1/admin/module-prices[/{module}/{cycle}]`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash

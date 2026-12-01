@@ -12,6 +12,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { GET as adminDashboard } from "@/app/api/v1/admin/dashboard/route";
 import { GET as adminMe } from "@/app/api/v1/admin/me/route";
+import { PUT as putModulePrice } from "@/app/api/v1/admin/module-prices/[module]/[cycle]/route";
+import { PUT as putPlanLimit } from "@/app/api/v1/admin/plans/[key]/limits/[metric]/route";
+import { PUT as putPlanPrice } from "@/app/api/v1/admin/plans/[key]/prices/[cycle]/route";
+import { PUT as putPlan } from "@/app/api/v1/admin/plans/[key]/route";
+import { GET as adminPlans } from "@/app/api/v1/admin/plans/route";
 import { PUT as putDependency } from "@/app/api/v1/admin/modules/[key]/dependencies/[requires]/route";
 import { PATCH as patchModule } from "@/app/api/v1/admin/modules/[key]/route";
 import { GET as adminModules } from "@/app/api/v1/admin/modules/route";
@@ -235,6 +240,70 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
 
     expect((await call(adminModules, "/api", { token: admin.token })).status).toBe(403);
     expect((await call(adminModules, "/api", { token: user.token })).status).toBe(404);
+  });
+
+  // Task 4.5
+  it("edits a plan: create, price, limit, module price", async () => {
+    const as = { token: aal2Token };
+    const key = `it_${Date.now().toString(36)}`;
+
+    const created = await call(putPlan, "/api", {
+      ...as,
+      method: "PUT",
+      params: { key },
+      body: { name: "Integration", trialDays: 10 },
+    });
+    expect(created.status).toBe(204);
+    const nameless = await call(putPlan, "/api", {
+      ...as,
+      method: "PUT",
+      params: { key: `${key}_x` },
+      body: { trialDays: 3 },
+    });
+    expect(nameless.status).toBe(422);
+
+    const priced = await call(putPlanPrice, "/api", {
+      ...as,
+      method: "PUT",
+      params: { key, cycle: "monthly" },
+      body: { amount: 1499 },
+    });
+    expect(priced.status).toBe(204);
+    const limited = await call(putPlanLimit, "/api", {
+      ...as,
+      method: "PUT",
+      params: { key, metric: "branches" },
+      body: { soft: 2, hard: 3 },
+    });
+    expect(limited.status).toBe(200);
+    const badLimit = await call(putPlanLimit, "/api", {
+      ...as,
+      method: "PUT",
+      params: { key, metric: "branches" },
+      body: { soft: 5, hard: 3 },
+    });
+    expect(badLimit.status).toBe(422);
+
+    const list = await call(adminPlans, "/api/v1/admin/plans", as);
+    expect(list.status).toBe(200);
+    expect((list.json.data as { key: string }[]).find((p) => p.key === key)).toMatchObject({
+      name: "Integration",
+      trialDays: 10,
+      isPublic: false,
+      prices: [{ billingCycle: "monthly", amount: 1499 }],
+      limits: [{ metric: "branches", soft: 2, hard: 3 }],
+    });
+
+    const modulePrice = await call(putModulePrice, "/api", {
+      ...as,
+      method: "PUT",
+      params: { module: "core", cycle: "monthly" },
+      body: { amount: 99 },
+    });
+    expect(modulePrice.status).toBe(422);
+
+    expect((await call(adminPlans, "/api", { token: admin.token })).status).toBe(403);
+    expect((await call(adminPlans, "/api", { token: user.token })).status).toBe(404);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {

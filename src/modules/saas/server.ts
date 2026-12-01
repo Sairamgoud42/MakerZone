@@ -25,3 +25,15 @@ export {
   updateModule,
   type AdminModule,
 } from "./services/modules";
+export {
+  listModulePrices,
+  listPlans,
+  savePlan,
+  setModulePrice,
+  setPlanFeature,
+  setPlanLimit,
+  setPlanModules,
+  setPlanPrice,
+  type AdminPlan,
+  type ModulePriceList,
+} from "./services/plans";

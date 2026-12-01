@@ -64,16 +64,16 @@ Related pages:
 
 ## platform: configuration
 
-| Table                                                                  | Holds                                | Source                                     |
-| ---------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------ |
-| `modules`, `module_dependencies`                                       | 14 modules, hard / soft dependencies | code (`registry.ts`) via `pnpm db:catalog` |
-| `permissions`                                                          | 108 permission keys                  | code (`registry.ts`)                       |
-| `role_templates`, `role_template_permissions`                          | 7 system roles, 372 grants           | code (`role-templates.ts`)                 |
-| `usage_metrics`                                                        | 13 metrics (gauge / period)          | code (`registry.ts`)                       |
-| `plans`, `plan_prices`, `plan_modules`, `plan_features`, `plan_limits` | plans and their configuration        | DB only (Super Admin); seeded once         |
-| `feature_flags`, `feature_flag_rules`                                  | flags and their targeting            | DB only (Super Admin)                      |
-| `platform_admins`                                                      | Super / Support Admins               | DB only; MFA required for Super Admins     |
-| `platform_settings`                                                    | platform-wide settings (GST rate)    | DB only                                    |
+| Table                                                                                   | Holds                                                                  | Source                                       |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------- |
+| `modules`, `module_dependencies`                                                        | 14 modules, hard / soft dependencies                                   | code (`registry.ts`) via `pnpm db:catalog`   |
+| `permissions`                                                                           | 108 permission keys                                                    | code (`registry.ts`)                         |
+| `role_templates`, `role_template_permissions`                                           | 7 system roles, 372 grants                                             | code (`role-templates.ts`)                   |
+| `usage_metrics`                                                                         | 13 metrics (gauge / period)                                            | code (`registry.ts`)                         |
+| `plans`, `plan_prices`, `plan_modules`, `plan_features`, `plan_limits`, `module_prices` | plans, their configuration and add-on module prices (prices versioned) | DB only (Super Admin, `/plans`); seeded once |
+| `feature_flags`, `feature_flag_rules`                                                   | flags and their targeting                                              | DB only (Super Admin)                        |
+| `platform_admins`                                                                       | Super / Support Admins                                                 | DB only; MFA required for Super Admins       |
+| `platform_settings`                                                                     | platform-wide settings (GST rate)                                      | DB only                                      |
 
 ## audit
 
@@ -108,4 +108,4 @@ Related pages:
 
 ## Not built yet (later phases)
 
-`module_prices`, `subscription_invoices`, `subscription_payments`, `usage_alerts` (Phase 9) · `platform_role_permissions`, `support_sessions` (Phase 4 / CR) · business tables (customers, staff, services, invoices, appointments …) from Phase 6.
+`subscription_invoices`, `subscription_payments`, `usage_alerts` (Phase 9) · `platform_role_permissions`, `support_sessions` (Phase 4 / CR) · business tables (customers, staff, services, invoices, appointments …) from Phase 6.
