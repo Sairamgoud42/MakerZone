@@ -63,3 +63,10 @@ export {
   type AdminFlag,
   type FlagExplanation,
 } from "./services/flags";
+export {
+  addPlatformUser,
+  listPlatformUsers,
+  resetPlatformUserMfa,
+  updatePlatformUser,
+  type PlatformUser,
+} from "./services/platform-users";

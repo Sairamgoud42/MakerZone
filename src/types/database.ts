@@ -1491,6 +1491,10 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_add_platform_user: {
+        Args: { p_email: string; p_reason: string; p_role: string };
+        Returns: string;
+      };
       admin_assign_plan: {
         Args: { p_billing_cycle: string; p_plan_key: string; p_reason: string; p_tenant_id: string };
         Returns: string;
@@ -1513,12 +1517,17 @@ export type Database = {
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_plans: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_platform_users: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_tenants: {
         Args: { p_cursor?: string; p_limit?: number; p_search?: string; p_status?: string };
         Returns: Json;
       };
       admin_remove_limit_override: {
         Args: { p_metric: string; p_reason: string; p_tenant_id: string };
+        Returns: undefined;
+      };
+      admin_reset_platform_user_mfa: {
+        Args: { p_reason: string; p_user_id: string };
         Returns: undefined;
       };
       admin_save_flag: { Args: { p_flag: Json; p_key: string }; Returns: undefined };
@@ -1575,6 +1584,10 @@ export type Database = {
         Returns: undefined;
       };
       admin_update_module: { Args: { p_changes: Json; p_key: string }; Returns: Json };
+      admin_update_platform_user: {
+        Args: { p_is_active: boolean; p_reason: string; p_role: string; p_user_id: string };
+        Returns: undefined;
+      };
       admin_usage_alerts: { Args: { p_limit?: number }; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };

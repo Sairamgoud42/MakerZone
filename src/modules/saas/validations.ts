@@ -191,3 +191,29 @@ export const flagRuleSchema = z
     error: "A percentage rollout is only for the global rule.",
   });
 export type FlagRuleInput = z.infer<typeof flagRuleSchema>;
+
+// ── Platform users (FR-SA-10) ───────────────────────────────────────────────
+export const PLATFORM_ROLE_KEYS = ["super_admin", "support_admin"] as const;
+
+export const addPlatformUserSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.email({ error: "Enter the email they signed up with." })),
+  role: z.enum(PLATFORM_ROLE_KEYS),
+  reason,
+});
+export type AddPlatformUserInput = z.infer<typeof addPlatformUserSchema>;
+
+/** PATCH /api/v1/admin/platform-users/{userId}: role and/or active. */
+export const updatePlatformUserSchema = z
+  .object({
+    role: z.enum(PLATFORM_ROLE_KEYS).optional(),
+    isActive: z.boolean().optional(),
+    reason,
+  })
+  .refine((v) => v.role !== undefined || v.isActive !== undefined, {
+    error: "Change the role or whether they are active.",
+  });
+export type UpdatePlatformUserInput = z.infer<typeof updatePlatformUserSchema>;

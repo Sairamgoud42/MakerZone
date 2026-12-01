@@ -21,6 +21,12 @@ import { PUT as putPlanLimit } from "@/app/api/v1/admin/plans/[key]/limits/[metr
 import { PUT as putPlanPrice } from "@/app/api/v1/admin/plans/[key]/prices/[cycle]/route";
 import { PUT as putPlan } from "@/app/api/v1/admin/plans/[key]/route";
 import { GET as adminPlans } from "@/app/api/v1/admin/plans/route";
+import { POST as resetMfaRoute } from "@/app/api/v1/admin/platform-users/[userId]/reset-mfa/route";
+import { PATCH as patchPlatformUser } from "@/app/api/v1/admin/platform-users/[userId]/route";
+import {
+  POST as addPlatformUserRoute,
+  GET as adminPlatformUsers,
+} from "@/app/api/v1/admin/platform-users/route";
 import { GET as usageAlertsRoute } from "@/app/api/v1/admin/usage-alerts/route";
 import { PUT as putDependency } from "@/app/api/v1/admin/modules/[key]/dependencies/[requires]/route";
 import { PATCH as patchModule } from "@/app/api/v1/admin/modules/[key]/route";
@@ -499,6 +505,55 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     });
     expect(badRule.status).toBe(422);
     expect((await call(adminFlags, "/api", { token: admin.token })).status).toBe(403);
+  });
+
+  // Task 4.9
+  it("manages platform users: add, MFA reset, deactivate", async () => {
+    const as = { token: aal2Token };
+    const added = await call(addPlatformUserRoute, "/api", {
+      ...as,
+      method: "POST",
+      body: { email: user.email, role: "support_admin", reason: "Joins support" },
+    });
+    expect(added.status).toBe(201);
+    const newAdminId = added.json.userId as string;
+    // Now a platform admin: the portal asks for MFA instead of pretending not to exist.
+    expect((await call(adminMe, "/api", { token: user.token })).json.error?.code).toBe(
+      "MFA_REQUIRED",
+    );
+
+    const list = await call(adminPlatformUsers, "/api", as);
+    expect(
+      (list.json.data as { email: string; role: string; isMe: boolean }[]).find(
+        (u) => u.email === user.email,
+      ),
+    ).toMatchObject({ role: "support_admin", isMe: false });
+
+    const reset = await call(resetMfaRoute, "/api", {
+      ...as,
+      method: "POST",
+      params: { userId: newAdminId },
+      body: { reason: "Lost phone" },
+    });
+    expect(reset.status).toBe(200);
+    expect(reset.json).toEqual({ factorsRemoved: 0 });
+
+    const self = await call(patchPlatformUser, "/api", {
+      ...as,
+      method: "PATCH",
+      params: { userId: admin.id },
+      body: { role: "support_admin", reason: "Step down" },
+    });
+    expect(self.status).toBe(422);
+
+    const deactivated = await call(patchPlatformUser, "/api", {
+      ...as,
+      method: "PATCH",
+      params: { userId: newAdminId },
+      body: { isActive: false, reason: "Trial over" },
+    });
+    expect(deactivated.status).toBe(204);
+    expect((await call(adminMe, "/api", { token: user.token })).status).toBe(404);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {
