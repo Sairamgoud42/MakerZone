@@ -1,0 +1,98 @@
+/**
+ * Platform settings (FR-SA-11): the known keys and the shape of each value.
+ * Client-safe. app_private.check_setting_value() enforces the same rules in
+ * the database; new settings arrive by migration (seeded), never via the API.
+ */
+import { z } from "zod";
+
+export const BANNER_LEVELS = ["info", "warning", "critical"] as const;
+export type BannerLevel = (typeof BANNER_LEVELS)[number];
+
+const banner = z
+  .object({
+    enabled: z.boolean(),
+    message: z.string().trim().max(300),
+    level: z.enum(BANNER_LEVELS),
+  })
+  .refine((v) => !v.enabled || v.message.length > 0, {
+    path: ["message"],
+    error: "Write the message to show.",
+  });
+export type MaintenanceBanner = z.infer<typeof banner>;
+
+export const SETTINGS = {
+  "billing.gst_rate_percent": {
+    label: "GST rate on platform invoices (%)",
+    kind: "number",
+    schema: z.coerce.number().min(0).max(100),
+  },
+  "tenants.max_owned_per_user": {
+    label: "Businesses one person may own",
+    kind: "number",
+    schema: z.coerce.number().int().min(1).max(100),
+  },
+  "email.sender_name": {
+    label: "Email sender name",
+    kind: "text",
+    schema: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .regex(/^[^<>"\r\n]*$/, { error: "Just a name, no address." }),
+  },
+  "support.email": {
+    label: "Support email",
+    kind: "text",
+    schema: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+      z
+        .string()
+        .trim()
+        .pipe(z.email({ error: "Enter an email address." }))
+        .nullable(),
+    ),
+  },
+  "support.phone": {
+    label: "Support phone",
+    kind: "text",
+    schema: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+      z
+        .string()
+        .trim()
+        .regex(/^\+?[0-9 ]{7,20}$/, { error: "Enter a phone number." })
+        .nullable(),
+    ),
+  },
+  "ops.maintenance_banner": {
+    label: "Maintenance banner",
+    kind: "banner",
+    schema: banner,
+  },
+} as const satisfies Record<
+  string,
+  { label: string; kind: "number" | "text" | "banner"; schema: z.ZodType }
+>;
+
+export type SettingKey = keyof typeof SETTINGS;
+export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
+
+export function isSettingKey(key: string): key is SettingKey {
+  return Object.hasOwn(SETTINGS, key);
+}
+
+/** PUT /api/v1/admin/settings/{key} { value, reason }: the value is checked against the key. */
+export const setSettingSchema = z.object({
+  value: z.unknown(),
+  reason: z
+    .string({ error: "Give a reason." })
+    .trim()
+    .min(3, { error: "Give a reason (at least 3 characters)." })
+    .max(500),
+});
+
+/** Parses a value for a key (throws a ZodError → VALIDATION_FAILED). */
+export function parseSettingValue(key: SettingKey, value: unknown): unknown {
+  return SETTINGS[key].schema.parse(value);
+}

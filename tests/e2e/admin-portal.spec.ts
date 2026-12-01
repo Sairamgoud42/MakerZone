@@ -14,6 +14,7 @@ test.describe("admin portal", () => {
     expect((await request.get("/api/v1/admin/usage-alerts")).status()).toBe(401);
     expect((await request.get("/api/v1/admin/flags")).status()).toBe(401);
     expect((await request.get("/api/v1/admin/platform-users")).status()).toBe(401);
+    expect((await request.get("/api/v1/admin/settings")).status()).toBe(401);
     const subscription = "/api/v1/admin/tenants/6f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b11/subscription";
     expect((await request.get(subscription)).status()).toBe(401);
     expect(
@@ -31,6 +32,12 @@ test.describe("admin portal", () => {
     ).toBe(401);
     const suspend = "/api/v1/admin/tenants/6f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b11/suspend";
     expect((await request.post(suspend, { data: { reason: "Spam" } })).status()).toBe(401);
+  });
+
+  test("anyone can read the maintenance banner", async ({ request }) => {
+    const response = await request.get("/api/v1/platform/notice");
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toHaveProperty("notice");
   });
 
   test("the portal is not reachable on the workspace host", async ({ request }) => {

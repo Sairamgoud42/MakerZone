@@ -70,3 +70,11 @@ export {
   updatePlatformUser,
   type PlatformUser,
 } from "./services/platform-users";
+export {
+  PLATFORM_NOTICE_TAG,
+  getPlatformNotice,
+  listSettings,
+  setSetting,
+  type PlatformNotice,
+  type PlatformSetting,
+} from "./services/settings";

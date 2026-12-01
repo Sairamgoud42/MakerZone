@@ -489,6 +489,16 @@ API: `GET /api/v1/admin/tenants/{id}/subscription`, `POST …/subscription/assig
 - **Rules:** every change needs a reason and is audited. Nobody can change their own access, and the last active Super Admin always stays.
 - **API:** `GET|POST /api/v1/admin/platform-users`, `PATCH /api/v1/admin/platform-users/{userId}`, `POST …/{userId}/reset-mfa`.
 
+**Settings** (`/settings`, FR-SA-11): platform-wide configuration. Each setting is a known key with a checked value, and new settings arrive by migration:
+
+- GST rate on platform invoices
+- businesses one person may own
+- email sender name
+- support email and phone
+- the **maintenance banner** (on/off, message, info / warning / critical)
+
+Changes are Super Admin only, need a reason and are audited. The banner shows at the top of every page, including the business workspace, booking pages and this portal. It's cached for a minute, and the cache is cleared when the setting changes. Apps read it from `GET /api/v1/platform/notice`. Admin API: `GET /api/v1/admin/settings`, `PUT /api/v1/admin/settings/{key}` `{ value, reason }`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash
