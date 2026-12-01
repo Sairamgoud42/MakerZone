@@ -21,6 +21,8 @@ import { PUT as putPlanLimit } from "@/app/api/v1/admin/plans/[key]/limits/[metr
 import { PUT as putPlanPrice } from "@/app/api/v1/admin/plans/[key]/prices/[cycle]/route";
 import { PUT as putPlan } from "@/app/api/v1/admin/plans/[key]/route";
 import { GET as adminPlans } from "@/app/api/v1/admin/plans/route";
+import { PUT as putSetting } from "@/app/api/v1/admin/settings/[key]/route";
+import { GET as adminSettings } from "@/app/api/v1/admin/settings/route";
 import { POST as resetMfaRoute } from "@/app/api/v1/admin/platform-users/[userId]/reset-mfa/route";
 import { PATCH as patchPlatformUser } from "@/app/api/v1/admin/platform-users/[userId]/route";
 import {
@@ -51,6 +53,7 @@ import type { Database } from "@/types/database";
 import {
   INTEGRATION,
   adminClient,
+  anonClient,
   call,
   createUser,
   slug,
@@ -59,6 +62,11 @@ import {
 } from "./support";
 
 // Outside a Next.js request there is no after(); the owner email is tested in pgTAP.
+// Outside a Next.js request there is no cache to expire.
+vi.mock("next/cache", async (original) => ({
+  ...(await original<typeof import("next/cache")>()),
+  revalidateTag: vi.fn(),
+}));
 vi.mock("next/server", async (original) => ({
   ...(await original<typeof import("next/server")>()),
   after: vi.fn(),
@@ -554,6 +562,46 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     });
     expect(deactivated.status).toBe(204);
     expect((await call(adminMe, "/api", { token: user.token })).status).toBe(404);
+  });
+
+  // Task 4.10
+  it("changes a platform setting and shows the banner to everyone", async () => {
+    const as = { token: aal2Token, method: "PUT" };
+    const list = await call(adminSettings, "/api/v1/admin/settings", { token: aal2Token });
+    expect((list.json.data as { key: string }[]).map((s) => s.key)).toEqual(
+      expect.arrayContaining(["billing.gst_rate_percent", "ops.maintenance_banner"]),
+    );
+
+    const bad = await call(putSetting, "/api", {
+      ...as,
+      params: { key: "billing.gst_rate_percent" },
+      body: { value: 150, reason: "Typo" },
+    });
+    expect(bad.status).toBe(422);
+    const unknown = await call(putSetting, "/api", {
+      ...as,
+      params: { key: "nope.nope" },
+      body: { value: 1, reason: "New" },
+    });
+    expect(unknown.status).toBe(404);
+
+    const banner = { enabled: true, message: "Maintenance tonight", level: "warning" };
+    const on = await call(putSetting, "/api", {
+      ...as,
+      params: { key: "ops.maintenance_banner" },
+      body: { value: banner, reason: "Planned upgrade" },
+    });
+    expect(on.status).toBe(204);
+    const anon = await anonClient().rpc("platform_notice");
+    expect(anon.data).toEqual({ message: "Maintenance tonight", level: "warning" });
+
+    await call(putSetting, "/api", {
+      ...as,
+      params: { key: "ops.maintenance_banner" },
+      body: { value: { ...banner, enabled: false }, reason: "Done" },
+    });
+    expect((await anonClient().rpc("platform_notice")).data).toBeNull();
+    expect((await call(adminSettings, "/api", { token: admin.token })).status).toBe(403);
   });
 
   it("keeps business management from anyone but a verified admin", async () => {

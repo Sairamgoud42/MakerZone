@@ -25,6 +25,11 @@ export function adminClient(): SupabaseClient<Database> {
   return createClient<Database>(url, secretKey, { auth: noSession });
 }
 
+/** PostgREST without a session: what anyone on the internet can call. */
+export function anonClient(): SupabaseClient<Database> {
+  return createClient<Database>(url, publishableKey, { auth: noSession });
+}
+
 /** PostgREST as the user: what a malicious client could do with its own token. */
 export function userClient(token: string): SupabaseClient<Database> {
   return createClient<Database>(url, publishableKey, {

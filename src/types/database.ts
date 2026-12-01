@@ -1518,6 +1518,7 @@ export type Database = {
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_platform_users: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_settings: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_tenants: {
         Args: { p_cursor?: string; p_limit?: number; p_search?: string; p_status?: string };
         Returns: Json;
@@ -1579,6 +1580,10 @@ export type Database = {
         Args: { p_amount: number; p_billing_cycle: string; p_key: string };
         Returns: undefined;
       };
+      admin_set_setting: {
+        Args: { p_key: string; p_reason: string; p_value: Json };
+        Returns: undefined;
+      };
       admin_set_tenant_status: {
         Args: { p_reason: string; p_status: string; p_tenant_id: string };
         Returns: undefined;
@@ -1634,6 +1639,7 @@ export type Database = {
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
+      platform_notice: { Args: Record<PropertyKey, never>; Returns: Json };
       provision_tenant: {
         Args: {
           p_branch_name?: string;
