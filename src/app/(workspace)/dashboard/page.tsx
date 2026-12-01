@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { AlertTriangle, CircleCheck, Clock } from "lucide-react";
+import { AlertTriangle, Circle, CircleCheck, Clock } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 
+import { Button } from "@/components/ui/button";
 import { moduleRegistry, isModuleKey } from "@/modules/registry";
-import { effectiveSubscriptionStatus, limitFor } from "@/modules/tenants";
-import type { RequestContext } from "@/modules/tenants/server";
+import { effectiveSubscriptionStatus, limitFor, onboardingChecklist } from "@/modules/tenants";
+import { getOnboardingProgress, type RequestContext } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../_lib/require-workspace";
 
@@ -69,6 +71,53 @@ function UsageTile({ ctx, metric, label }: { ctx: RequestContext; metric: string
   );
 }
 
+/** "Finish setting up" (§8.A progress tracking) until every step is done or skipped. */
+async function SetupChecklist({ ctx }: { ctx: RequestContext }) {
+  if (ctx.tenant.status !== "active" || !ctx.permissions.has("business_admin.settings.update")) {
+    return null;
+  }
+  const progress = await getOnboardingProgress(ctx.client, ctx.tenant.id);
+  if (progress.completedAt) return null;
+  const items = onboardingChecklist(progress);
+  const remaining = items.filter((item) => item.status === "todo");
+  if (remaining.length === 0) return null;
+
+  return (
+    <section
+      aria-labelledby="setup"
+      className="flex flex-col gap-3 rounded-lg border border-primary/40 bg-card p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="setup" className="font-heading text-lg font-semibold">
+          Finish setting up
+        </h2>
+        <span className="text-sm text-muted-foreground">
+          {items.length - remaining.length} of {items.length} done
+        </span>
+      </div>
+      <ul className="flex flex-col gap-1 text-sm">
+        {remaining.map((item) => (
+          <li key={item.key} className="flex items-center gap-2">
+            <Circle aria-hidden className="size-4 text-muted-foreground" />
+            {item.href ? (
+              <Link href={item.href} className="underline-offset-4 hover:underline">
+                {item.title}
+              </Link>
+            ) : (
+              item.title
+            )}
+          </li>
+        ))}
+      </ul>
+      <div>
+        <Button asChild size="sm">
+          <Link href="/setup">Continue setup</Link>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 async function Dashboard() {
   const ctx = await requireWorkspacePage("/dashboard");
   const modules = [...ctx.enabledModules]
@@ -93,6 +142,8 @@ async function Dashboard() {
           This business is {ctx.tenant.status}. Contact MakerZone support to reactivate it.
         </p>
       )}
+
+      <SetupChecklist ctx={ctx} />
 
       <section aria-labelledby="plan" className="flex flex-col gap-2">
         <h2 id="plan" className="font-heading text-lg font-semibold">

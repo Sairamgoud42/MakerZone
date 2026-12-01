@@ -36,6 +36,11 @@ test.describe("workspace (signed out)", () => {
     await page.goto("/onboarding");
     await expect(page).toHaveURL(/\/login\?next=\/onboarding$/);
   });
+
+  test("the setup wizard sends you to sign in and back", async ({ page }) => {
+    await page.goto("/setup/modules");
+    await expect(page).toHaveURL(/\/login\?next=%2Fsetup$/);
+  });
 });
 
 test.describe("UI kit preview", () => {

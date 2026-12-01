@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { publicEnv } from "@/lib/env/public";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { listTrialPlans } from "@/modules/tenants/server";
 
 import { CreateBusinessForm } from "./create-business-form";
 
@@ -15,6 +16,7 @@ async function Onboarding() {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims) redirect("/login?next=/onboarding");
+  const plans = await listTrialPlans(supabase);
 
   return (
     <Card>
@@ -27,13 +29,16 @@ async function Onboarding() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <CreateBusinessForm platformDomain={publicEnv.NEXT_PUBLIC_PLATFORM_DOMAIN} />
+        <CreateBusinessForm platformDomain={publicEnv.NEXT_PUBLIC_PLATFORM_DOMAIN} plans={plans} />
       </CardContent>
     </Card>
   );
 }
 
-/** Where signed-in users without a business land (Task 5.1; the full wizard is 5.2). */
+/**
+ * Steps 2, 3 and 5 of the wizard (§8.A): type, details, plan + free trial.
+ * Creating the business starts the rest of the setup at /setup.
+ */
 export default function OnboardingPage() {
   return (
     <div className="flex min-h-full flex-1 flex-col">
@@ -42,7 +47,7 @@ export default function OnboardingPage() {
         <ThemeToggle />
       </header>
       <main className="flex flex-1 items-start justify-center px-4 pt-8 pb-16">
-        <div className="w-full max-w-md">
+        <div className="w-full max-w-xl">
           <Suspense fallback={null}>
             <Onboarding />
           </Suspense>

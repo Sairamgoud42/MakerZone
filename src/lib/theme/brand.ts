@@ -21,8 +21,8 @@ export function isHexColour(value: unknown): value is string {
   return typeof value === "string" && HEX_COLOUR.test(value);
 }
 
-/** Expands `#abc` to `#aabbcc` and lower-cases. Assumes a valid hex colour. */
-function normaliseHex(hex: string): string {
+/** Expands `#abc` to `#aabbcc` and lower-cases (the stored form). Assumes a valid hex colour. */
+export function normaliseHex(hex: string): string {
   const body = hex.slice(1).toLowerCase();
   return body.length === 3
     ? `#${body

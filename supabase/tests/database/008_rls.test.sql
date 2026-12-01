@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(31);
+select plan(34);
 
 -- ── Fixtures (as postgres) ─────────────────────────────────────────────────
 -- A owns T1 · S is staff in T1 · B owns T2 · X has no membership · P is a Super Admin.
@@ -85,9 +85,14 @@ select is((select count(*)::int from public.tenant_branches where tenant_id = '0
 select is((select count(*)::int from public.tenant_users), 2,
   'A (user.view) sees the members of T1 only');
 select lives_ok(
+  $$ select public.update_tenant_settings('00000000-0000-0000-0000-00000000f801', '{"timezone": "Asia/Dubai"}') $$,
+  'A (settings.update) can change T1 settings (through the function, Task 5.2)');
+select throws_ok(
   $$ update public.tenant_settings set timezone = 'Asia/Dubai' where tenant_id = '00000000-0000-0000-0000-00000000f801' $$,
-  'A (settings.update) can change T1 settings');
-update public.tenant_settings set timezone = 'Europe/London' where tenant_id = '00000000-0000-0000-0000-00000000f802';
+  '42501', null, 'settings are not written directly (Task 5.2)');
+select throws_ok(
+  $$ select public.update_tenant_settings('00000000-0000-0000-0000-00000000f802', '{"timezone": "Europe/London"}') $$,
+  '42501', null, 'A cannot change T2 settings');
 select throws_ok(
   $$ insert into public.tenant_branches (tenant_id, name, code) values ('00000000-0000-0000-0000-00000000f801', 'Second', 'SEC') $$,
   '42501', null, 'branches are written only by functions, even with branch.create (Task 3.6)');
@@ -102,7 +107,11 @@ select throws_ok($$ select token_hash from public.invitations $$,
 select is((select count(id)::int from public.invitations), 1,
   'A (user.view) lists T1 invitations without the token column');
 select is((select count(*)::int from public.subscription_items), 1, 'A (subscription.view) sees T1 subscription items');
-select is((select count(*)::int from audit.logs), 1, 'A (audit_log.view) sees T1 audit logs only');
+-- T1 has two rows: the fixture and A's settings change (update_tenant_settings audits).
+select results_eq(
+  $$ select distinct tenant_id from audit.logs $$,
+  $$ values ('00000000-0000-0000-0000-00000000f801'::uuid) $$,
+  'A (audit_log.view) sees T1 audit logs only');
 select throws_ok(
   $$ insert into public.files (tenant_id, bucket, path, mime, size_bytes, uploaded_by)
      values ('00000000-0000-0000-0000-00000000f802', 'tenant-files',
@@ -134,7 +143,9 @@ select is((select count(*)::int from public.tenants), 1, 'S sees their tenant');
 select results_eq($$ select user_id from public.tenant_users $$,
   $$ values ('00000000-0000-0000-0000-000000000802'::uuid) $$,
   'S (no user.view) sees only their own membership');
-update public.tenant_settings set timezone = 'Asia/Tokyo' where tenant_id = '00000000-0000-0000-0000-00000000f801';
+select throws_ok(
+  $$ select public.update_tenant_settings('00000000-0000-0000-0000-00000000f801', '{"timezone": "Asia/Tokyo"}') $$,
+  '42501', null, 'S (no settings.update) cannot change settings');
 select throws_ok(
   $$ insert into public.tenant_branches (tenant_id, name, code) values ('00000000-0000-0000-0000-00000000f801', 'Third', 'THR') $$,
   '42501', null, 'S (no branch.create) cannot add a branch');

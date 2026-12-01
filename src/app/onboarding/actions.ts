@@ -1,8 +1,9 @@
 "use server";
 
-// Create the first business (Task 5.1; the full wizard comes in 5.2). Same
-// service as POST /api/v1/tenants: provision_tenant() in one transaction. The
-// new business becomes the active one and its welcome notifications go out.
+// Create a business (§8.A steps 2, 3 and 5). Same service as POST
+// /api/v1/tenants: provision_tenant() in one transaction. The new business
+// becomes the active one, its welcome notifications go out and the rest of the
+// setup continues in the wizard.
 import { redirect } from "next/navigation";
 
 import { runAction, type ActionResult } from "@/lib/http";
@@ -19,6 +20,6 @@ export async function createBusinessAction(values: unknown): Promise<ActionResul
     dispatchSoon();
     return undefined;
   });
-  if (result.ok) redirect("/dashboard");
+  if (result.ok) redirect("/setup");
   return result;
 }
