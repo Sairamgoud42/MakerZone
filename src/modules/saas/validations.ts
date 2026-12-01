@@ -34,3 +34,25 @@ export const STATUS_ACTIONS = {
   close: "closed",
 } as const satisfies Record<string, TenantStatus>;
 export type StatusAction = keyof typeof STATUS_ACTIONS;
+
+// ── Modules (FR-SA-03) ──────────────────────────────────────────────────────
+export const MODULE_KEY = /^[a-z][a-z0-9_]*$/;
+
+/** PATCH /api/v1/admin/modules/{key}: the parts Super Admins own (the rest comes from code). */
+export const updateModuleSchema = z
+  .object({
+    description: z.string().trim().max(500).nullable().optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((v) => v.description !== undefined || v.isActive !== undefined, {
+    error: "Send a description or isActive.",
+  });
+export type UpdateModuleInput = z.infer<typeof updateModuleSchema>;
+
+export const DEPENDENCY_TYPES = ["hard", "soft"] as const;
+export type DependencyType = (typeof DEPENDENCY_TYPES)[number];
+
+/** PUT /api/v1/admin/modules/{key}/dependencies/{requires}. */
+export const moduleDependencySchema = z.object({
+  type: z.enum(DEPENDENCY_TYPES, { error: "Choose hard or soft." }),
+});

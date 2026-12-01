@@ -19,3 +19,9 @@ export {
   type TenantListItem,
   type TenantPage,
 } from "./services/tenants";
+export {
+  listModules,
+  setModuleDependency,
+  updateModule,
+  type AdminModule,
+} from "./services/modules";
