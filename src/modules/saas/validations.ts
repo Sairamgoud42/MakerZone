@@ -56,3 +56,52 @@ export type DependencyType = (typeof DEPENDENCY_TYPES)[number];
 export const moduleDependencySchema = z.object({
   type: z.enum(DEPENDENCY_TYPES, { error: "Choose hard or soft." }),
 });
+
+// ── Plans (FR-SA-05) and module prices (FR-SA-04) ───────────────────────────
+export const PLAN_KEY = /^[a-z][a-z0-9_]*$/;
+export const BILLING_CYCLES = ["monthly", "yearly"] as const;
+export type BillingCycle = (typeof BILLING_CYCLES)[number];
+
+const days = (max: number) => z.coerce.number().int().min(0).max(max);
+
+/** PUT /api/v1/admin/plans/{key}: create (name required) or edit. */
+export const savePlanSchema = z.object({
+  name: z.string().trim().min(1, { error: "Enter a name." }).max(100).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+  isPublic: z.boolean().optional(),
+  isCustom: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+  trialDays: days(365).optional(),
+  graceDays: days(90).optional(),
+  readOnlyDays: days(365).optional(),
+  sort: z.coerce.number().int().min(0).max(10_000).optional(),
+});
+export type SavePlanInput = z.infer<typeof savePlanSchema>;
+
+/** A price in rupees (GST-exclusive); null stops offering that billing cycle. */
+export const priceSchema = z.object({
+  amount: z.coerce.number().min(0).max(10_000_000).multipleOf(0.01).nullable(),
+});
+
+export const planModulesSchema = z.object({
+  modules: z.array(z.string().regex(MODULE_KEY)).max(50),
+});
+
+export const FEATURE_KEY = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
+/** PUT /api/v1/admin/plans/{key}/features/{feature}. */
+export const planFeatureSchema = z.object({
+  enabled: z.boolean(),
+  value: z.json().optional(),
+});
+
+/** PUT /api/v1/admin/plans/{key}/limits/{metric}: null = no limit of that kind. */
+export const planLimitSchema = z
+  .object({
+    soft: z.coerce.number().int().min(0).nullable(),
+    hard: z.coerce.number().int().min(0).nullable(),
+  })
+  .refine((v) => v.soft === null || v.hard === null || v.soft <= v.hard, {
+    path: ["soft"],
+    error: "The warning level cannot be above the hard limit.",
+  });
+export type PlanLimitInput = z.infer<typeof planLimitSchema>;
