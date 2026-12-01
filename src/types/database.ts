@@ -1616,6 +1616,10 @@ export type Database = {
         Args: { p_id: string; p_in_app?: Json; p_provider_message_id?: string };
         Returns: undefined;
       };
+      complete_onboarding_step: {
+        Args: { p_status?: string; p_step: string; p_tenant_id: string };
+        Returns: Json;
+      };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
         Args: {
@@ -1651,6 +1655,7 @@ export type Database = {
         Returns: string;
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
+      list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       platform_notice: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1686,9 +1691,21 @@ export type Database = {
         Returns: Json;
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
+      set_enabled_modules: {
+        Args: { p_module_keys: string[]; p_tenant_id: string };
+        Returns: string[];
+      };
       slug_availability: { Args: { p_slug: string }; Returns: string };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };
+        Returns: undefined;
+      };
+      update_tenant_branding: {
+        Args: { p_changes: Json; p_tenant_id: string };
+        Returns: undefined;
+      };
+      update_tenant_settings: {
+        Args: { p_changes: Json; p_tenant_id: string };
         Returns: undefined;
       };
       write_audit_log: {

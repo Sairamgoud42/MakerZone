@@ -288,7 +288,25 @@ Rules:
   - `buildNavigation()` (`@/modules/tenants`) shows a page when its module is available (core modules always; others when paid for and turned on) and the user holds the permission
   - add a module's pages to its `nav` as they are built
   - pages check access again; hiding a link is not security
-- **`/onboarding`:** creates the first business (`provision_tenant`) and makes it active. Task 5.2 turns it into the full setup wizard.
+- **`/onboarding`:** steps 2, 3 and 5 of the §8.A wizard: business type, details, booking-page address and a plan for the free trial (`list_trial_plans()`). Creating the business (`provision_tenant`) makes it active and opens the setup wizard.
+
+## Setup wizard
+
+The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Owners and anyone with `business_admin.settings.update` can use them.
+
+| Page              | Step                                                                              | Saves through                                           |
+| ----------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `/setup/modules`  | 4: modules, suggested per business type; required modules are added and explained | `set_enabled_modules()` (hard dependencies, plan check) |
+| `/setup/branch`   | 6: first branch: address, phone, GSTIN, opening hours                             | `update_branch()`                                       |
+| `/setup/team`     | 7: invite people (optional)                                                       | `create_invitation()`                                   |
+| `/setup/branding` | 8: app name, colours, theme (optional; logo upload comes in 5.9)                  | `update_tenant_branding()`                              |
+| `/setup/domain`   | 9: shows `<slug>.<platform domain>`; custom domains come later                    | nothing                                                 |
+| `/setup/settings` | 10: time zone, currency, tax mode, invoice prefix, booking rules                  | `update_tenant_settings()`                              |
+
+- **Progress:** `public.onboarding_progress.steps` holds `done` or `skipped` per step, written by `complete_onboarding_step()`. Once all 10 steps have an entry, `completed_at` is set and audited.
+- **Resuming:** `/setup` opens the first unfinished step. "Finish later" goes to the dashboard, which shows a **Finish setting up** checklist until the wizard is complete.
+- **Writes:** settings, branding and module choices are no longer written to the tables directly. They go through these functions, which check permissions and audit every change.
+- **Code:** step definitions, suggestions and form schemas are in `src/modules/tenants/onboarding.ts`; the services are in `src/modules/tenants/services/onboarding.ts`.
 
 ## Active business and branch
 
