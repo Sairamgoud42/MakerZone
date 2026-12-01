@@ -1,6 +1,6 @@
 import type { AdminEntitlements } from "@/modules/saas/server";
 
-import { formatUsage, UsageMeter } from "../../_components/usage-meter";
+import { formatUsage, UsageMeter } from "@/components/shared/usage-meter";
 import { date, humanise } from "../../_lib/format";
 import { OverrideDialog, RemoveOverride } from "./override-forms";
 

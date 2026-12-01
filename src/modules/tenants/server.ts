@@ -36,6 +36,7 @@ export {
 export { listMembers, setMemberStatus, type Member } from "./services/members";
 export { listRoles, updateMemberAccess, type Role } from "./services/roles";
 export { switchModule, type ModuleToggled } from "./services/modules";
+export { getSubscriptionOverview, type SubscriptionOverview } from "./services/subscription";
 export {
   getBusinessSettings,
   updateBusinessProfile,

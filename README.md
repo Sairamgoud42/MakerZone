@@ -374,6 +374,18 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 | `GET /api/v1/modules`         | each product module: `state`, `requires`, `neededBy` (`module.view`)  |
 | `PATCH /api/v1/modules/{key}` | `{ enabled }`, returns `alsoOn` and the enabled set (`module.manage`) |
 
+## Subscription page
+
+`/settings/subscription` (FR-BA-10, view only at MVP) needs `business_admin.subscription.view` and stays readable when the subscription has lapsed. It shows:
+
+- the plan and its price (GST-exclusive), status and key dates (trial end, renewal, grace / read-only end)
+- included modules and add-ons
+- usage against every limit (the shared `UsageMeter`; custom limits are marked)
+- the public plans for comparison
+- recent subscription changes
+
+Data comes from `subscription_overview()`, because plans and prices live in the `platform` schema, which the API doesn't expose. It is also available as `GET /api/v1/subscription`. Plan changes go through support until self-service billing (CR).
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).

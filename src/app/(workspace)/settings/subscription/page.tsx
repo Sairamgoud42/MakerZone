@@ -1,0 +1,300 @@
+import type { Metadata } from "next";
+import { AlertTriangle, CircleCheck, Clock } from "lucide-react";
+import { Suspense } from "react";
+
+import { UsageMeter } from "@/components/shared/usage-meter";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { isModuleKey, moduleRegistry } from "@/modules/registry";
+import { effectiveSubscriptionStatus } from "@/modules/tenants";
+import {
+  getSubscriptionOverview,
+  listTrialPlans,
+  type SubscriptionOverview,
+} from "@/modules/tenants/server";
+
+import { requireWorkspacePage } from "../../_lib/require-workspace";
+
+export const metadata: Metadata = { title: "Subscription" };
+
+const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
+const rupees = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Whole days left until a date (0 once it has passed). Rendered per request. */
+function daysUntil(iso: string): number {
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / DAY));
+}
+
+const moduleName = (key: string) => (isModuleKey(key) ? moduleRegistry[key].name : key);
+const fmt = (iso: string) => date.format(new Date(iso));
+
+// The events written by the Super Admin subscription functions (Task 4.6).
+const EVENT_LABEL: Record<string, string> = {
+  plan_assigned: "Plan changed",
+  trial_extended: "Trial extended",
+  comped: "Made complimentary",
+  addon_added: "Add-on added",
+  addon_removed: "Add-on removed",
+};
+const eventLabel = (type: string) => EVENT_LABEL[type] ?? type.replace(/[._]/g, " ");
+
+function StatusLine({ overview }: { overview: SubscriptionOverview }) {
+  const status = effectiveSubscriptionStatus({
+    status: overview.status,
+    planKey: overview.plan.key,
+    trialEndsAt: overview.trialEndsAt,
+    currentPeriodEnd: overview.currentPeriodEnd,
+    graceEndsAt: overview.graceEndsAt,
+    readOnlyEndsAt: overview.readOnlyEndsAt,
+    cancelAtPeriodEnd: overview.cancelAtPeriodEnd,
+  });
+
+  if (status === "trialing" && overview.trialEndsAt) {
+    const days = daysUntil(overview.trialEndsAt);
+    return (
+      <p className="flex items-center gap-2 text-sm">
+        <Clock aria-hidden className="size-4 text-muted-foreground" />
+        Free trial: {days} day{days === 1 ? "" : "s"} left, until {fmt(overview.trialEndsAt)}.
+      </p>
+    );
+  }
+  if (status === "active") {
+    return (
+      <p className="flex items-center gap-2 text-sm">
+        <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
+        Active.{" "}
+        {overview.cancelAtPeriodEnd
+          ? `Ends on ${fmt(overview.currentPeriodEnd)}.`
+          : `Renews on ${fmt(overview.currentPeriodEnd)}.`}
+      </p>
+    );
+  }
+  const until =
+    status === "grace" && overview.graceEndsAt
+      ? ` until ${fmt(overview.graceEndsAt)}`
+      : status === "read_only" && overview.readOnlyEndsAt
+        ? ` until ${fmt(overview.readOnlyEndsAt)}`
+        : "";
+  return (
+    <p role="alert" className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+      <AlertTriangle aria-hidden className="size-4" />
+      {(status ?? overview.status).replace("_", " ")}
+      {until}.{" "}
+      {status === "read_only"
+        ? "You can look things up, but not make changes until it is renewed."
+        : "Contact MakerZone support to renew."}
+    </p>
+  );
+}
+
+async function Subscription() {
+  const ctx = await requireWorkspacePage("/settings/subscription");
+  if (!ctx.permissions.has("business_admin.subscription.view")) {
+    return (
+      <p role="alert" className="text-sm text-muted-foreground">
+        You don&apos;t have access to the subscription of this business.
+      </p>
+    );
+  }
+  const [overview, plans] = await Promise.all([
+    getSubscriptionOverview(ctx.client, ctx.tenant.id),
+    listTrialPlans(ctx.client),
+  ]);
+  if (!overview) {
+    return <p className="text-sm text-muted-foreground">This business has no subscription.</p>;
+  }
+  const cycle = overview.billingCycle === "yearly" ? "year" : "month";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 className="flex flex-wrap items-baseline gap-x-3">
+              {overview.plan.name} plan
+              <span className="text-base font-normal text-muted-foreground">
+                {overview.price
+                  ? `${rupees.format(overview.price.amount)} / ${cycle} + GST`
+                  : overview.plan.isCustom
+                    ? "Custom pricing"
+                    : null}
+              </span>
+            </h2>
+          </CardTitle>
+          {overview.plan.description && (
+            <CardDescription>{overview.plan.description}</CardDescription>
+          )}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <StatusLine overview={overview} />
+          <div className="flex flex-col gap-1.5">
+            <h3 className="text-sm font-medium">Included modules</h3>
+            {overview.planModules.length === 0 ? (
+              <p className="text-sm text-muted-foreground">The core features.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2 text-sm">
+                {overview.planModules.map((key) => (
+                  <li key={key} className="rounded-full border px-3 py-1">
+                    {moduleName(key)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {overview.addons.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <h3 className="text-sm font-medium">Add-ons</h3>
+              <ul className="flex flex-col gap-1 text-sm">
+                {overview.addons.map((addon) => (
+                  <li key={`${addon.type}:${addon.key}`}>
+                    {addon.type === "module"
+                      ? moduleName(addon.key)
+                      : `${addon.quantity} × extra ${addon.key.replace(/_/g, " ")}`}
+                    {addon.unitAmount > 0 && (
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {rupees.format(addon.unitAmount * addon.quantity)} / {cycle}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <section aria-labelledby="usage" className="flex flex-col gap-3">
+        <h2 id="usage" className="font-heading text-lg font-semibold">
+          Usage
+        </h2>
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  What
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Used
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {overview.limits.map((limit) => (
+                <tr key={limit.metric}>
+                  <td className="px-4 py-3 align-top">
+                    {limit.name}
+                    {limit.type === "period" && (
+                      <span className="block text-xs text-muted-foreground">This month</span>
+                    )}
+                    {limit.overridden && (
+                      <span className="block text-xs text-muted-foreground">
+                        Custom limit for your business
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {limit.hard === null && limit.soft === null ? (
+                      <span className="text-sm">
+                        {limit.used.toLocaleString("en-IN")}{" "}
+                        <span className="text-muted-foreground">· no limit</span>
+                      </span>
+                    ) : (
+                      <UsageMeter
+                        used={limit.used}
+                        soft={limit.soft}
+                        hard={limit.hard}
+                        unit={limit.unit}
+                      />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {plans.length > 0 && (
+        <section aria-labelledby="plans" className="flex flex-col gap-3">
+          <h2 id="plans" className="font-heading text-lg font-semibold">
+            Plans
+          </h2>
+          <ul className="grid gap-3 md:grid-cols-3">
+            {plans.map((plan) => {
+              const current = plan.key === overview.plan.key;
+              return (
+                <li
+                  key={plan.key}
+                  className={`flex flex-col gap-2 rounded-lg border p-4 ${current ? "border-primary" : ""}`}
+                  aria-current={current ? "true" : undefined}
+                >
+                  <span className="flex items-baseline justify-between gap-2 font-medium">
+                    {plan.name}
+                    {current && <span className="text-xs text-primary">Your plan</span>}
+                  </span>
+                  {plan.monthlyPrice !== null && (
+                    <span className="text-sm tabular-nums">
+                      {rupees.format(plan.monthlyPrice)}
+                      <span className="text-muted-foreground"> / month + GST</span>
+                    </span>
+                  )}
+                  {plan.description && (
+                    <span className="text-sm text-muted-foreground">{plan.description}</span>
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {plan.modules.map(moduleName).join(", ") || "Core features"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-sm text-muted-foreground">
+            To change your plan or add modules, contact MakerZone support. Online upgrades and
+            invoices are coming soon.
+          </p>
+        </section>
+      )}
+
+      {overview.events.length > 0 && (
+        <section aria-labelledby="history" className="flex flex-col gap-2">
+          <h2 id="history" className="font-heading text-lg font-semibold">
+            Recent changes
+          </h2>
+          <ul className="flex flex-col gap-1 text-sm">
+            {overview.events.map((event) => (
+              <li key={`${event.type}:${event.at}`} className="flex gap-3">
+                <span className="w-32 shrink-0 text-muted-foreground">{fmt(event.at)}</span>
+                <span>
+                  {eventLabel(event.type)}
+                  {event.from && event.to && event.from !== event.to && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      ({event.from.replace("_", " ")} → {event.to.replace("_", " ")})
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default function SubscriptionPage() {
+  return (
+    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
+      <h1 className="font-heading text-2xl font-semibold tracking-tight">Subscription</h1>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <Subscription />
+      </Suspense>
+    </div>
+  );
+}
