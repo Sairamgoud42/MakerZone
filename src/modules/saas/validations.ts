@@ -129,4 +129,21 @@ export const compSchema = z.object({
   days: z.coerce.number().int().min(1).max(366, { error: "At most 366 days at a time." }),
   reason,
 });
-export const addonChangeSchema = z.object({ reason });
+/** A body with just a reason (removing an add-on or an override, …). */
+export const reasonSchema = z.object({ reason });
+
+// ── Limit overrides (Task 4.7) ──────────────────────────────────────────────
+/** PUT /api/v1/admin/tenants/{id}/limit-overrides/{metric}: replaces the plan's limit. */
+export const limitOverrideSchema = z
+  .object({
+    soft: z.coerce.number().int().min(0).nullable(),
+    hard: z.coerce.number().int().min(0).nullable(),
+    reason,
+    /** ISO date-time; omitted or null = no expiry. */
+    expiresAt: z.iso.datetime({ offset: true }).nullish(),
+  })
+  .refine((v) => v.soft === null || v.hard === null || v.soft <= v.hard, {
+    path: ["soft"],
+    error: "The warning level cannot be above the hard limit.",
+  });
+export type LimitOverrideInput = z.infer<typeof limitOverrideSchema>;

@@ -459,6 +459,13 @@ Every change needs a reason, goes into the subscription history and the audit lo
 
 API: `GET /api/v1/admin/tenants/{id}/subscription`, `POST …/subscription/assign | extend-trial | comp`, and `PUT | DELETE …/subscription/addons/{module}`.
 
+**Usage and limits** (Task 4.7):
+
+- **On a business's page:** every module it can use and why (always on, in the plan, add-on, or needed by another module), plus every limit as usage against the enforced value, with the plan value and any override.
+- **Overrides** (Super Admins): replace the plan's limit for one business with a warning level, a hard limit and an optional end date. A reason is required, the change is audited, and it is enforced straight away. When an override expires, the plan's limit applies again.
+- **`/usage` page:** active businesses at or past a warning level or hard limit, the fullest first.
+- **API:** `GET /api/v1/admin/tenants/{id}/entitlements`, `PUT|DELETE /api/v1/admin/tenants/{id}/limit-overrides/{metric}`, `GET /api/v1/admin/usage-alerts`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash

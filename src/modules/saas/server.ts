@@ -45,3 +45,12 @@ export {
   setAddon,
   type AdminSubscription,
 } from "./services/subscriptions";
+export {
+  getEntitlements,
+  listUsageAlerts,
+  removeLimitOverride,
+  setLimitOverride,
+  type AdminEntitlements,
+  type AdminLimit,
+  type UsageAlert,
+} from "./services/usage";

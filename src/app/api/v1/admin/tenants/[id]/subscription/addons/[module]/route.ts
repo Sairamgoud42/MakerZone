@@ -4,7 +4,7 @@
 import { z } from "zod";
 
 import { parseJson, parseParams, route } from "@/lib/http";
-import { addonChangeSchema, MODULE_KEY } from "@/modules/saas";
+import { reasonSchema, MODULE_KEY } from "@/modules/saas";
 import { getAdminContext, setAddon } from "@/modules/saas/server";
 
 const paramsSchema = z.object({ id: z.uuid(), module: z.string().regex(MODULE_KEY) });
@@ -16,7 +16,7 @@ function handler(enabled: boolean) {
     async (request, context: Context) => {
       const ctx = await getAdminContext(request, { roles: ["super_admin"] });
       const { id, module } = await parseParams(context.params, paramsSchema);
-      const { reason } = await parseJson(request, addonChangeSchema);
+      const { reason } = await parseJson(request, reasonSchema);
       await setAddon(ctx.client, id, module, enabled, reason);
       return undefined;
     },
