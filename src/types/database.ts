@@ -1659,6 +1659,7 @@ export type Database = {
         Args: { p_include_removed?: boolean; p_tenant_id: string };
         Returns: Json;
       };
+      list_roles: { Args: { p_tenant_id: string }; Returns: Json };
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1706,6 +1707,15 @@ export type Database = {
       slug_availability: { Args: { p_slug: string }; Returns: string };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };
+        Returns: undefined;
+      };
+      update_member_access: {
+        Args: {
+          p_all_branches: boolean;
+          p_branch_ids?: string[];
+          p_member_id: string;
+          p_role_ids: string[];
+        };
         Returns: undefined;
       };
       update_tenant_branding: {

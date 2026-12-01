@@ -195,6 +195,7 @@ const registry: Registry = {
       },
       { label: "Branches", href: "/settings/branches", permission: "business_admin.branch.view" },
       { label: "Users", href: "/settings/users", permission: "business_admin.user.view" },
+      { label: "Roles", href: "/settings/roles", permission: "business_admin.role.view" },
     ],
   }),
   core: mod("core", {

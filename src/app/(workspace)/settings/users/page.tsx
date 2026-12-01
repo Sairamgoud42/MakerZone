@@ -7,9 +7,12 @@ import {
   listInvitableRoles,
   listInvitations,
   listMembers,
+  listRoles,
 } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import type { AccessOptions } from "./access-fields";
+import { EditAccessDialog } from "./edit-access-dialog";
 import { InvitationRow } from "./invitation-row";
 import { InviteDialog } from "./invite-dialog";
 import { MemberRow } from "./member-row";
@@ -32,12 +35,17 @@ async function Users() {
   const canInvite = active && ctx.permissions.has("business_admin.user.create");
   const canRemove = active && ctx.permissions.has("business_admin.user.delete");
   const canChangeStatus = canRemove && ctx.membership.allBranches;
+  const canEditAccess =
+    active && ctx.permissions.has("business_admin.user.update") && ctx.membership.allBranches;
 
-  const [members, invitations, branches, roles] = await Promise.all([
+  const [members, invitations, branches, roles, rolesWithPermissions] = await Promise.all([
     listMembers(ctx.client, ctx.tenant.id),
     listInvitations(ctx.client, ctx.tenant.id),
     listBranches(ctx.client, ctx.tenant.id, { includeInactive: true }),
     listInvitableRoles(ctx.client, ctx.tenant.id),
+    ctx.permissions.has("business_admin.role.view")
+      ? listRoles(ctx.client, ctx.tenant.id)
+      : Promise.resolve(null),
   ]);
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
@@ -47,11 +55,23 @@ async function Users() {
   const { hard } = limitFor(ctx, "users");
   const atLimit = hard !== null && used >= hard;
 
-  // A branch-scoped inviter can only give their own branches.
-  const invitableBranches = branches
-    .filter((b) => b.isActive)
-    .filter((b) => ctx.membership.allBranches || ctx.membership.branchIds.includes(b.id))
-    .map((b) => ({ id: b.id, name: b.name }));
+  // Offer only roles the editor may give: never Owner, nothing they do not hold
+  // themselves (the database refuses those anyway).
+  const givable = rolesWithPermissions
+    ? rolesWithPermissions
+        .filter((r) => r.key !== "owner")
+        .filter((r) => r.permissions.every((p) => ctx.permissions.has(p.key)))
+        .map((r) => ({ id: r.id, key: r.key, name: r.name, description: r.description }))
+    : roles;
+  // A branch-scoped editor can only give their own branches.
+  const options: AccessOptions = {
+    roles: givable,
+    branches: branches
+      .filter((b) => b.isActive)
+      .filter((b) => ctx.membership.allBranches || ctx.membership.branchIds.includes(b.id))
+      .map((b) => ({ id: b.id, name: b.name })),
+    canGiveAllBranches: ctx.membership.allBranches,
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -67,9 +87,8 @@ async function Users() {
             </span>
           ) : (
             <InviteDialog
-              roles={roles}
-              branches={invitableBranches}
-              canGiveAllBranches={ctx.membership.allBranches}
+              options={options}
+              defaultRoleIds={givable.filter((r) => r.key === "staff").map((r) => r.id)}
             />
           ))}
       </div>
@@ -121,6 +140,20 @@ async function Users() {
                   }}
                   canChangeStatus={canChangeStatus && !member.isOwner && !member.isSelf}
                   canReactivate={!atLimit}
+                  editAccess={
+                    canEditAccess && !member.isOwner && !member.isSelf ? (
+                      <EditAccessDialog
+                        memberId={member.id}
+                        name={member.fullName || member.email}
+                        current={{
+                          roleIds: member.roles.map((r) => r.id),
+                          allBranches: member.allBranches,
+                          branchIds: member.branchIds,
+                        }}
+                        options={options}
+                      />
+                    ) : null
+                  }
                 />
               ))}
             </tbody>

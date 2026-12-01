@@ -55,10 +55,13 @@ export { buildNavigation, type NavLink, type NavSection } from "./navigation";
 export {
   MEMBER_STATUSES,
   listMembersQuerySchema,
+  memberAccessSchema,
   memberStatusSchema,
+  type MemberAccessInput,
   type MemberStatus,
   type MemberStatusInput,
 } from "./members";
+export { groupPermissions, resourceLabel, type PermissionGroup } from "./roles";
 export {
   ADDRESS_FIELDS,
   DATE_FORMATS,

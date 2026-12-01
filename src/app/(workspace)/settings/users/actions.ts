@@ -6,7 +6,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { runAction, type ActionResult } from "@/lib/http";
-import { createInvitationSchema, memberStatusSchema } from "@/modules/tenants";
+import { createInvitationSchema, memberAccessSchema, memberStatusSchema } from "@/modules/tenants";
 import {
   createInvitation,
   getActionContext,
@@ -14,6 +14,7 @@ import {
   resendInvitation,
   revokeInvitation,
   setMemberStatus,
+  updateMemberAccess,
 } from "@/modules/tenants/server";
 
 const MODULE = "business_admin" as const;
@@ -53,6 +54,17 @@ export async function revokeInvitationAction(invitationId: string): Promise<Acti
     const ctx = await getActionContext();
     requireAccess(ctx, { module: MODULE, permission: "business_admin.user.delete" });
     await revokeInvitation(ctx.client, id.parse(invitationId));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function updateAccessAction(memberId: string, values: unknown): Promise<ActionResult> {
+  return runAction("users.update_access", async () => {
+    const ctx = await getActionContext();
+    const input = memberAccessSchema.parse(values);
+    requireAccess(ctx, { module: MODULE, permission: "business_admin.user.update" });
+    await updateMemberAccess(ctx.client, id.parse(memberId), input);
     refresh();
     return undefined;
   });

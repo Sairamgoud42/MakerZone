@@ -1,16 +1,18 @@
 /**
- * Task 5.5: members through the real API and PostgREST.
+ * Tasks 5.5–5.6: members, roles and access through the real API and PostgREST.
  *
  *   Kiran owns "Mint" (Starter: 3 users). Lata (staff) and Ravi (branch
- *   manager) join by invitation. Kiran deactivates and reactivates Lata;
- *   Ravi may see the team but not deactivate anyone.
+ *   manager) join by invitation. Kiran deactivates and reactivates Lata and
+ *   changes her roles; Ravi may see the team but not change anyone.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { POST as acceptInvitation } from "@/app/api/v1/invitations/accept/route";
 import { POST as invite } from "@/app/api/v1/invitations/route";
+import { PUT as putAccess } from "@/app/api/v1/members/[id]/access/route";
 import { PATCH as patchMember } from "@/app/api/v1/members/[id]/route";
 import { GET as listMembers } from "@/app/api/v1/members/route";
+import { GET as listRoles } from "@/app/api/v1/roles/route";
 
 import {
   INTEGRATION,
@@ -54,6 +56,7 @@ interface MemberJson {
 describe.skipIf(!INTEGRATION)("members", () => {
   let kiran: TestUser, lata: TestUser, ravi: TestUser;
   let mint: string;
+  let role: Record<string, string> = {};
 
   const members = async (user: TestUser) => {
     const res = await call(listMembers, "/api/v1/members", { token: user.token, tenantId: mint });
@@ -76,7 +79,7 @@ describe.skipIf(!INTEGRATION)("members", () => {
     mint = created.data;
 
     const roles = await adminClient().from("roles").select("id, key").eq("tenant_id", mint);
-    const role = Object.fromEntries(roles.data!.map((r) => [r.key, r.id]));
+    role = Object.fromEntries(roles.data!.map((r) => [r.key, r.id]));
 
     for (const [user, key] of [
       [lata, "staff"],
@@ -153,5 +156,41 @@ describe.skipIf(!INTEGRATION)("members", () => {
       body: { status: "suspended" },
     });
     expect(res.status).toBe(409);
+  });
+
+  it("lists roles for those who may see them", async () => {
+    const owner = await call(listRoles, "/api/v1/roles", { token: kiran.token, tenantId: mint });
+    expect(owner.status).toBe(200);
+    const roles = owner.json.data as { key: string; isLocked: boolean; memberCount: number }[];
+    expect(roles[0]).toMatchObject({ key: "owner", isLocked: true, memberCount: 1 });
+
+    const staff = await call(listRoles, "/api/v1/roles", { token: lata.token, tenantId: mint });
+    expect(staff.status).toBe(403);
+  });
+
+  it("changes a member's roles; only someone with user.update may", async () => {
+    const target = (await members(kiran)).data.find((m) => m.email === lata.email)!;
+    const put = (user: TestUser, body: unknown) =>
+      call(putAccess, `/api/v1/members/${target.id}/access`, {
+        method: "PUT",
+        token: user.token,
+        tenantId: mint,
+        params: { id: target.id },
+        body,
+      });
+
+    const byRavi = await put(ravi, { roleIds: [role.accountant], allBranches: true });
+    expect(byRavi.status).toBe(403);
+
+    const asOwner = await put(kiran, { roleIds: [role.owner], allBranches: true });
+    expect(asOwner.status).toBe(422);
+
+    const ok = await put(kiran, {
+      roleIds: [role.staff, role.accountant],
+      allBranches: true,
+    });
+    expect(ok.status).toBe(200);
+    const after = (await members(kiran)).data.find((m) => m.id === target.id)!;
+    expect(after.roles.map((r) => r.key).sort()).toEqual(["accountant", "staff"]);
   });
 });
