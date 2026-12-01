@@ -9,6 +9,84 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      customers: {
+        Row: {
+          address: Json;
+          anniversary: string | null;
+          code: string | null;
+          consent_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          dob: string | null;
+          email: string | null;
+          full_name: string;
+          gender: string | null;
+          id: string;
+          marketing_consent: boolean;
+          notes: string | null;
+          phone_e164: string | null;
+          source: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          address?: Json;
+          anniversary?: string | null;
+          code?: string | null;
+          consent_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          dob?: string | null;
+          email?: string | null;
+          full_name: string;
+          gender?: string | null;
+          id?: string;
+          marketing_consent?: boolean;
+          notes?: string | null;
+          phone_e164?: string | null;
+          source?: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          address?: Json;
+          anniversary?: string | null;
+          code?: string | null;
+          consent_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          dob?: string | null;
+          email?: string | null;
+          full_name?: string;
+          gender?: string | null;
+          id?: string;
+          marketing_consent?: boolean;
+          notes?: string | null;
+          phone_e164?: string | null;
+          source?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customers_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       document_sequences: {
         Row: {
           branch_id: string;
@@ -1621,6 +1699,7 @@ export type Database = {
         Returns: Json;
       };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
+      create_customer: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
         Args: {
           p_all_branches: boolean;
@@ -1632,6 +1711,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       enqueue_notification: {
         Args: {
           p_channel: string;
@@ -1700,6 +1780,10 @@ export type Database = {
         Returns: Json;
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
+      search_customers: {
+        Args: { p_limit?: number; p_offset?: number; p_query?: string; p_tenant_id: string };
+        Returns: Json;
+      };
       set_branding_file: {
         Args: { p_kind: string; p_path: string; p_tenant_id: string };
         Returns: string;
@@ -1716,6 +1800,10 @@ export type Database = {
       subscription_overview: { Args: { p_tenant_id: string }; Returns: Json };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };
+        Returns: undefined;
+      };
+      update_customer: {
+        Args: { p_changes: Json; p_customer_id: string };
         Returns: undefined;
       };
       update_member_access: {
