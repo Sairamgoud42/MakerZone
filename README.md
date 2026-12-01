@@ -37,8 +37,9 @@ pnpm dev          # http://localhost:3000
 
 ## Testing
 
-- **Vitest** (`vitest.config.mts`) has two projects:
-  - `unit` runs `src/**/*.test.ts` (and later `tests/integration/`) in Node.
+- **Vitest** (`vitest.config.mts`) has three projects:
+  - `unit` runs `src/**/*.test.ts` and `tests/unit/**/*.test.ts` (files Next.js requires in `src/`, such as the proxy) in Node.
+  - `integration` runs `tests/integration/**/*.test.ts` against a real local Supabase (Postgres + Auth + PostgREST). It calls the API route handlers with real access tokens. The CI job "API isolation tests" starts the stack and sets `MZ_INTEGRATION=1` with the local URL and keys. Without them (for example on a machine without Docker) these tests are skipped. Run them with `pnpm test:integration`.
   - `components` runs `src/**/*.test.tsx` in jsdom with React Testing Library.
   - Put tests next to the code (`route.ts` → `route.test.ts`, or a module's `__tests__/`).
   - Tests get placeholder env values from the config. They never read `.env.local` or reach the Supabase project.
@@ -48,6 +49,10 @@ pnpm dev          # http://localhost:3000
   - With `CI=1` it runs `pnpm start` instead, so run `pnpm build` first.
   - One-time setup: `pnpm exec playwright install chromium`.
   - Next.js allows one `next dev` per project, so stop your own dev server first or start it with `pnpm dev --port 3100`.
+- **Tenant isolation** (§13.4 rule 9, the Phase 3 exit criterion) is covered three ways:
+  - **pgTAP:** every tenant table, RLS and every function, as real users.
+  - **The integration suite** (`tests/integration/tenant-isolation.test.ts`): two demo businesses whose members join through real invitations. It checks cross-business access through the API and PostgREST, header and cookie tampering, role escalation, read-only subscriptions, and suspended members and businesses.
+  - **Unit tests:** the guard, the request context and the proxy's header stripping.
 - What to test at each layer is in §30 of the requirements doc.
 
 ## Data fetching (TanStack Query)

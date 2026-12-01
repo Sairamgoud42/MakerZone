@@ -18,6 +18,7 @@
     "prepare": "husky",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
     "db:test": "supabase test db",
     "db:catalog": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-platform-catalog.mts"

@@ -1,7 +1,8 @@
 # CI for every pull request and every push to main (requirements §21.2).
-# Integration tests against the database (§21.2 step 6) join the database job
-# with the first API routes (Phase 3). Deployments are done by Vercel's Git
-# integration, not by this workflow.
+# Jobs: app checks (lint, types, unit, build, E2E) · database (migrations,
+# pgTAP, generated types) · integration (API + RLS against a local Supabase
+# stack, §21.2 step 6). Deployments are done by Vercel's Git integration, not
+# by this workflow.
 name: CI
 
 on:
@@ -134,5 +135,49 @@ jobs:
           retention-days: 7
 
       - name: Stop local database
+        if: always()
+        run: pnpm supabase stop --no-backup
+
+  integration:
+    name: API isolation tests (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Postgres + Auth + PostgREST (behind Kong); the services these tests do not use are skipped.
+      - name: Start local Supabase
+        run: pnpm supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      # Local URL and keys (sb_publishable_… / sb_secret_…) for the tests.
+      - name: Point the tests at the local stack
+        run: |
+          eval "$(pnpm --silent supabase status -o env)"
+          if [ -z "${PUBLISHABLE_KEY:-}" ] || [ -z "${SECRET_KEY:-}" ]; then
+            echo "::error::supabase status did not report PUBLISHABLE_KEY / SECRET_KEY"
+            pnpm --silent supabase status -o env | sed 's/=.*/=…/'
+            exit 1
+          fi
+          {
+            echo "MZ_INTEGRATION=1"
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Integration tests
+        run: pnpm test:integration
+
+      - name: Stop local Supabase
         if: always()
         run: pnpm supabase stop --no-backup
