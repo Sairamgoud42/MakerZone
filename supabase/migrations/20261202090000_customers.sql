@@ -84,6 +84,8 @@ alter table public.customers enable row level security;
 -- Read through RLS; write through the functions below only.
 revoke all on public.customers from authenticated;
 grant select on public.customers to authenticated;
+-- service_role (worker, imports, cron) bypasses RLS but needs table privileges.
+grant select, insert, update, delete on public.customers to service_role;
 create policy customers_select_permitted on public.customers
   for select to authenticated
   using (

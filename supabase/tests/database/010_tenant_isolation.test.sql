@@ -65,6 +65,8 @@ begin
   values (p_tenant, 'tenant.welcome', 'email', 'Hi', 'Hello');
   insert into public.in_app_notifications (tenant_id, user_id, title, body)
   values (p_tenant, p_owner, 'Hi', 'Hello');
+  -- Customers (6.1).
+  insert into public.customers (tenant_id, full_name) values (p_tenant, 'Customer of ' || p_slug);
 end;
 $$;
 
