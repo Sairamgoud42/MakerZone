@@ -8,11 +8,15 @@ test.describe("admin portal", () => {
   test("the admin API needs a session", async ({ request }) => {
     expect((await request.get("/api/v1/admin/me")).status()).toBe(401);
     expect((await request.get("/api/v1/admin/dashboard")).status()).toBe(401);
+    expect((await request.get("/api/v1/admin/tenants")).status()).toBe(401);
+    const suspend = "/api/v1/admin/tenants/6f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b11/suspend";
+    expect((await request.post(suspend, { data: { reason: "Spam" } })).status()).toBe(401);
   });
 
   test("the portal is not reachable on the workspace host", async ({ request }) => {
     expect((await request.get("/super-admin")).status()).toBe(404);
     expect((await request.get("/super-admin/mfa")).status()).toBe(404);
+    expect((await request.get("/super-admin/tenants")).status()).toBe(404);
   });
 
   test("the admin host serves the sign-in page", async ({ request }) => {

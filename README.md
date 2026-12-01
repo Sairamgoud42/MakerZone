@@ -419,6 +419,14 @@ The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { ro
 
 **Dashboard** (`/`, `GET /api/v1/admin/dashboard`, FR-SA-01): businesses by status, trials ending within 7 days, paying subscriptions, MRR/ARR (current plan prices, yearly ÷ 12, GST-exclusive), sign-ups over 7 and 30 days with a daily chart, 30-day churn, notification and outbox health, and the latest sign-ups. All of it comes from one `admin_dashboard()` call, which refuses anyone who is not a platform admin with MFA. Failed payments and open tickets show a dash until billing (Phase 10) and support (CR) exist.
 
+**Businesses** (`/tenants`, FR-SA-02):
+
+- **List:** search by name, address, legal name or owner email, filter by status, newest first, with cursor pages.
+- **Detail page** (`/tenants/{id}`): profile, owner, subscription, team and usage, modules, domains and recent activity. Every view is recorded in the audit log (`tenant.viewed`, actor = the admin).
+- **Status changes:** Super Admins can **suspend**, **reactivate** or **close** a business, always with a reason. The change is audited with before/after and the reason, and the owner is emailed when the business is suspended or reactivated. Suspended and closed businesses lose workspace access and their public pages straight away.
+- **Support Admins** can view but not change status.
+- **API:** `GET /api/v1/admin/tenants`, `GET /api/v1/admin/tenants/{id}`, `POST /api/v1/admin/tenants/{id}/suspend|activate|close` `{ reason }`.
+
 **The first Super Admin:** sign up in the app, then run:
 
 ```bash

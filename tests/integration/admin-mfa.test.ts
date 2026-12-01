@@ -8,13 +8,32 @@
 import { createHmac } from "node:crypto";
 
 import { createClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { GET as adminDashboard } from "@/app/api/v1/admin/dashboard/route";
 import { GET as adminMe } from "@/app/api/v1/admin/me/route";
+import { POST as tenantAction } from "@/app/api/v1/admin/tenants/[id]/[action]/route";
+import { GET as adminTenant } from "@/app/api/v1/admin/tenants/[id]/route";
+import { GET as adminTenants } from "@/app/api/v1/admin/tenants/route";
+import { GET as listBranches } from "@/app/api/v1/branches/route";
+import { GET as meContext } from "@/app/api/v1/me/context/route";
 import type { Database } from "@/types/database";
 
-import { INTEGRATION, adminClient, call, createUser, userClient, type TestUser } from "./support";
+import {
+  INTEGRATION,
+  adminClient,
+  call,
+  createUser,
+  slug,
+  userClient,
+  type TestUser,
+} from "./support";
+
+// Outside a Next.js request there is no after(); the owner email is tested in pgTAP.
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: vi.fn(),
+}));
 
 /** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) from a base32 secret, as authenticator apps compute it. */
 function totp(secret: string, at = Date.now()): string {
@@ -111,5 +130,74 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     // Straight to the database function, skipping the app's check: still refused.
     const direct = await userClient(admin.token).rpc("admin_dashboard");
     expect(direct.error?.code).toBe("42501");
+  });
+  // Task 4.3
+  it("manages a business: list, detail (audited), suspend and reactivate", async () => {
+    const owner = await createUser("managed");
+    const provisioned = await userClient(owner.token).rpc("provision_tenant", {
+      p_slug: slug("managed"),
+      p_legal_name: "Managed Pvt Ltd",
+      p_display_name: "Managed",
+      p_business_type: "salon",
+    });
+    expect(provisioned.error).toBeNull();
+    const tenantId = provisioned.data!;
+    const as = { token: aal2Token };
+
+    const search = new URLSearchParams({ search: owner.email });
+    const list = await call(adminTenants, `/api/v1/admin/tenants?${search}`, as);
+    expect(list.status).toBe(200);
+    expect((list.json.data as { id: string }[]).map((t) => t.id)).toEqual([tenantId]);
+
+    // Viewing is audited by the database (checked in pgTAP 022: audit is not in the Data API).
+    const detail = await call(adminTenant, "/api", { ...as, params: { id: tenantId } });
+    expect(detail.status).toBe(200);
+    expect(detail.json).toMatchObject({
+      owner: { email: owner.email },
+      tenant: { status: "active" },
+    });
+
+    const noReason = await call(tenantAction, "/api", {
+      ...as,
+      method: "POST",
+      params: { id: tenantId, action: "suspend" },
+      body: { reason: "" },
+    });
+    expect(noReason.status).toBe(422);
+
+    const suspended = await call(tenantAction, "/api", {
+      ...as,
+      method: "POST",
+      params: { id: tenantId, action: "suspend" },
+      body: { reason: "Chargeback investigation" },
+    });
+    expect(suspended.status).toBe(204);
+    // The guard refuses a suspended business; /me/context reports the status.
+    const locked = await call(listBranches, "/api", { token: owner.token, tenantId });
+    expect(locked.status).toBe(403);
+    const context = await call(meContext, "/api", { token: owner.token, tenantId });
+    expect(context.json).toMatchObject({ tenant: { status: "suspended" } });
+
+    const again = await call(tenantAction, "/api", {
+      ...as,
+      method: "POST",
+      params: { id: tenantId, action: "suspend" },
+      body: { reason: "Twice" },
+    });
+    expect(again.status).toBe(409);
+
+    const reactivated = await call(tenantAction, "/api", {
+      ...as,
+      method: "POST",
+      params: { id: tenantId, action: "activate" },
+      body: { reason: "Resolved" },
+    });
+    expect(reactivated.status).toBe(204);
+    expect((await call(listBranches, "/api", { token: owner.token, tenantId })).status).toBe(200);
+  });
+
+  it("keeps business management from anyone but a verified admin", async () => {
+    expect((await call(adminTenants, "/api", { token: admin.token })).status).toBe(403);
+    expect((await call(adminTenants, "/api", { token: user.token })).status).toBe(404);
   });
 });
