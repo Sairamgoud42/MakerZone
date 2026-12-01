@@ -1491,7 +1491,20 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_assign_plan: {
+        Args: { p_billing_cycle: string; p_plan_key: string; p_reason: string; p_tenant_id: string };
+        Returns: string;
+      };
+      admin_comp_subscription: {
+        Args: { p_days: number; p_reason: string; p_tenant_id: string };
+        Returns: string;
+      };
       admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_extend_trial: {
+        Args: { p_days: number; p_reason: string; p_tenant_id: string };
+        Returns: string;
+      };
+      admin_get_subscription: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_tenant: { Args: { p_tenant_id: string }; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1501,6 +1514,10 @@ export type Database = {
         Returns: Json;
       };
       admin_save_plan: { Args: { p_key: string; p_plan: Json }; Returns: undefined };
+      admin_set_addon: {
+        Args: { p_enabled: boolean; p_module_key: string; p_reason: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       admin_set_module_dependency: {
         Args: { p_key: string; p_requires: string; p_type: string };
         Returns: Json;

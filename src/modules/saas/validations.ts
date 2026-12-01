@@ -105,3 +105,28 @@ export const planLimitSchema = z
     error: "The warning level cannot be above the hard limit.",
   });
 export type PlanLimitInput = z.infer<typeof planLimitSchema>;
+
+// ── Manual subscriptions (FR-SA-06, FR-SA-07) ───────────────────────────────
+const reason = z
+  .string({ error: "Give a reason." })
+  .trim()
+  .min(3, { error: "Give a reason (at least 3 characters)." })
+  .max(500);
+
+export const assignPlanSchema = z.object({
+  planKey: z.string().regex(PLAN_KEY, { error: "Choose a plan." }),
+  billingCycle: z.enum(BILLING_CYCLES),
+  reason,
+});
+export type AssignPlanInput = z.infer<typeof assignPlanSchema>;
+
+/** Trial extension (1–90 days) and comp (1–366 days). */
+export const extendTrialSchema = z.object({
+  days: z.coerce.number().int().min(1).max(90, { error: "At most 90 days at a time." }),
+  reason,
+});
+export const compSchema = z.object({
+  days: z.coerce.number().int().min(1).max(366, { error: "At most 366 days at a time." }),
+  reason,
+});
+export const addonChangeSchema = z.object({ reason });
