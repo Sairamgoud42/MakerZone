@@ -33,7 +33,28 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.ts", "tests/integration/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "tests/unit/**/*.test.ts"],
+        },
+      },
+      {
+        // API + RLS against a real local Supabase (CI job "integration"). Skipped
+        // unless MZ_INTEGRATION=1 and the local stack's URL and keys are set.
+        extends: true,
+        test: {
+          name: "integration",
+          environment: "node",
+          include: ["tests/integration/**/*.test.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 120_000,
+          env: {
+            MZ_INTEGRATION: process.env.MZ_INTEGRATION ?? "",
+            ...(process.env.MZ_INTEGRATION === "1" && {
+              NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+                process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+              SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+            }),
+          },
         },
       },
       {

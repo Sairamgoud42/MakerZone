@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(7);
+select plan(8);
 
 -- Tables that only service_role may touch: RLS on, deliberately without policies.
 create temp table service_only (name text);
@@ -93,6 +93,22 @@ select is(
   (select count(*)::int from storage.buckets where id in ('tenant-files', 'user-files') and not public),
   2,
   'the tenant-files and user-files buckets exist and are private'
+);
+
+-- service_role (webhooks, cron, worker) bypasses RLS but needs table privileges
+-- on every public table, including ones added after Task 2.8 (found in 3.10).
+select is(
+  array(
+    select c.relname::text from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'
+      and not (has_table_privilege('service_role', c.oid, 'select')
+               and has_table_privilege('service_role', c.oid, 'insert')
+               and has_table_privilege('service_role', c.oid, 'update')
+               and has_table_privilege('service_role', c.oid, 'delete'))
+    order by 1
+  ),
+  array[]::text[],
+  'service_role has select, insert, update and delete on every public table'
 );
 
 select * from finish();
