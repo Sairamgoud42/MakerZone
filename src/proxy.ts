@@ -1,7 +1,9 @@
 // Runs before every page and API request (Next.js 16 "proxy", formerly middleware).
 //  1. gives the request an id (reused by route(), the logger and responses)
 //  2. resolves the Host header (Task 3.7, §18.1):
-//       workspace / admin / marketing hosts → the app as usual
+//       workspace / marketing hosts → the app as usual
+//       admin.<platform> → the Super Admin portal, rewritten to /super-admin/…
+//         (sign-in pages and APIs are served as they are) (Task 4.1)
 //       a business host (<slug>.<platform> or its verified custom domain)
 //         → its public site, rewritten to /sites/<slug>/…
 //       anything else → 404; a host never falls back to a business
@@ -16,6 +18,12 @@ import { refreshSession } from "@/lib/supabase/session";
 import { resolveHost } from "@/modules/tenants/server";
 
 const SITES_PREFIX = "/sites";
+const ADMIN_PREFIX = "/super-admin";
+/** Served on the admin host as they are: sign-in pages and API routes. */
+const ADMIN_PASSTHROUGH = /^\/(api|auth|login|forgot-password|reset-password)(\/|$)/;
+
+const under = (pathname: string, prefix: string) =>
+  pathname === prefix || pathname.startsWith(`${prefix}/`);
 
 function notFound(requestId: string): NextResponse {
   return new NextResponse(
@@ -43,7 +51,6 @@ export async function proxy(request: NextRequest) {
 
   const host = await resolveHost(request.headers.get("host"));
   const { pathname } = request.nextUrl;
-  const isSitesPath = pathname === SITES_PREFIX || pathname.startsWith(`${SITES_PREFIX}/`);
 
   if (host.kind === "unknown") return notFound(requestId);
   requestHeaders.set(HOST_KIND_HEADER, host.kind);
@@ -59,10 +66,15 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
-  // Business sites are reached through their own host only.
-  if (isSitesPath) return notFound(requestId);
+  // Business sites and the admin portal are reached through their own hosts only.
+  if (under(pathname, SITES_PREFIX) || under(pathname, ADMIN_PREFIX)) return notFound(requestId);
 
-  const response = await refreshSession(request, requestHeaders);
+  let rewriteTo: URL | undefined;
+  if (host.kind === "admin" && !ADMIN_PASSTHROUGH.test(pathname)) {
+    rewriteTo = request.nextUrl.clone();
+    rewriteTo.pathname = `${ADMIN_PREFIX}${pathname === "/" ? "" : pathname}`;
+  }
+  const response = await refreshSession(request, requestHeaders, rewriteTo);
   response.headers.set(REQUEST_ID_HEADER, requestId);
   return response;
 }

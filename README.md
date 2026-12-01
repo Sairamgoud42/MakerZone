@@ -405,6 +405,28 @@ Email (Resend) and in-app, through one queue (§8.F, §20):
 
 **API:** `GET /api/v1/notifications` (`?unreadOnly=true`) returns your in-app notifications and the unread count. `PATCH /api/v1/notifications` with `{ ids }` or `{ all: true }` marks them read.
 
+## Super Admin portal
+
+The portal lives on `admin.<platform>` (`http://admin.localhost:3000` locally). The proxy serves that host from `src/app/super-admin/`, which no other host can reach. Sign-in pages (`/login`, `/forgot-password`, …) and `/api/*` are served there as usual.
+
+**Access:**
+
+1. Signed in. Otherwise you go to `/login`.
+2. An active platform admin (`platform.platform_admins`). Otherwise 404: the portal does not reveal itself.
+3. Two-step verification passed in this session (TOTP, session level `aal2`). Otherwise you go to `/mfa`, which sets up an authenticator app the first time (QR code, or the key typed in) and then asks for a 6-digit code.
+
+The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { roles })` (`@/modules/saas/server`). It returns 404 for non-admins, `403 MFA_REQUIRED` before MFA, and 403 for a role that isn't allowed. The database functions check again with `app_private.is_platform_admin()`, which also requires `aal2`. Platform admins do not bypass RLS.
+
+**The first Super Admin:** sign up in the app, then run:
+
+```bash
+pnpm admin:grant you@example.com              # or: … support@example.com support_admin
+```
+
+The script uses `.env.local`, so it acts on the dev project, and it is audited. Platform users are managed in the portal from Task 4.9.
+
+**Supabase setup:** TOTP MFA must be enabled (Authentication → Multi-Factor → Authenticator app). It is on by default in cloud projects; for local and CI it is in `supabase/config.jsonc`. MFA attempts are recorded in `audit.auth_events` (`mfa_verified`, `mfa_failed`).
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:
