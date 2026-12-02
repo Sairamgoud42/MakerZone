@@ -76,6 +76,9 @@ const fields = {
   ),
   isOnlineBookable: z.boolean({ error: "Choose yes or no." }),
   branches: serviceBranchesSchema,
+  taxRateId: optional(z.uuid({ error: "Choose a tax rate." })),
+  /** null: the business default (prices include / exclude tax). */
+  priceIncludesTax: z.boolean({ error: "Choose yes or no." }).nullable(),
 };
 
 /** POST /api/v1/services and the "Add service" form. */
@@ -91,6 +94,8 @@ export const createServiceSchema = z
     sacCode: fields.sacCode.optional(),
     isOnlineBookable: fields.isOnlineBookable.default(true),
     branches: fields.branches.optional(),
+    taxRateId: fields.taxRateId.optional(),
+    priceIncludesTax: fields.priceIncludesTax.optional(),
   })
   .strict();
 export type CreateServiceInput = z.infer<typeof createServiceSchema>;
@@ -108,6 +113,8 @@ export const updateServiceSchema = z
     sacCode: fields.sacCode.optional(),
     isOnlineBookable: fields.isOnlineBookable.optional(),
     branches: fields.branches.optional(),
+    taxRateId: fields.taxRateId.optional(),
+    priceIncludesTax: fields.priceIncludesTax.optional(),
   })
   .strict()
   .refine((v) => Object.values(v).some((value) => value !== undefined), {

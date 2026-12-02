@@ -1,6 +1,7 @@
 import "server-only";
 
-import { getBusinessCurrency } from "@/modules/core/server";
+import { describeTaxRate } from "@/modules/core";
+import { getBusinessCurrency, getTaxSettings, listTaxRates } from "@/modules/core/server";
 import { listBranches, type RequestContext } from "@/modules/tenants/server";
 
 import type { BranchOption } from "../service-form";
@@ -32,6 +33,26 @@ export function catalogAccess(ctx: RequestContext): CatalogAccess {
     branchesOnly: update && !allBranches,
     canCreate: active && allBranches && ctx.permissions.has("core.service.create"),
     canDelete: active && allBranches && ctx.permissions.has("core.service.delete"),
+  };
+}
+
+/** Active tax rates (plus the service's current one, if deactivated) and the price default. */
+export async function taxOptions(
+  ctx: RequestContext,
+  currentTaxRateId: string | null = null,
+): Promise<{ taxRates: { id: string; label: string }[]; pricesIncludeTax: boolean }> {
+  const [rates, settings] = await Promise.all([
+    listTaxRates(ctx.client, ctx.tenant.id, { includeInactive: true }),
+    getTaxSettings(ctx.client, ctx.tenant.id),
+  ]);
+  return {
+    taxRates: rates
+      .filter((r) => r.isActive || r.id === currentTaxRateId)
+      .map((r) => ({
+        id: r.id,
+        label: `${r.name} (${describeTaxRate(r)})${r.isActive ? "" : " · inactive"}`,
+      })),
+    pricesIncludeTax: settings.taxMode === "inclusive",
   };
 }
 

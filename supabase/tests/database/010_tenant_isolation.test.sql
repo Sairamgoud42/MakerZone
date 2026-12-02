@@ -70,6 +70,8 @@ begin
   -- Staff (6.2).
   insert into public.staff (id, tenant_id, display_name) values (p_tenant, p_tenant, 'Staff of ' || p_slug);
   insert into public.staff_branches (tenant_id, staff_id, branch_id) values (p_tenant, p_tenant, v_branch);
+  -- Tax rates (6.4).
+  insert into public.tax_rates (tenant_id, name, rate) values (p_tenant, 'GST 18%', 18);
   -- Services catalogue (6.3).
   insert into public.service_categories (id, tenant_id, name) values (p_tenant, p_tenant, 'Hair');
   insert into public.services (id, tenant_id, category_id, name, duration_min, price)

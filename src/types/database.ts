@@ -851,7 +851,9 @@ export type Database = {
           is_online_bookable: boolean;
           name: string;
           price: number;
+          price_includes_tax: boolean | null;
           sac_code: string | null;
+          tax_rate_id: string | null;
           tenant_id: string;
           updated_at: string;
           updated_by: string | null;
@@ -870,7 +872,9 @@ export type Database = {
           is_online_bookable?: boolean;
           name: string;
           price: number;
+          price_includes_tax?: boolean | null;
           sac_code?: string | null;
+          tax_rate_id?: string | null;
           tenant_id: string;
           updated_at?: string;
           updated_by?: string | null;
@@ -888,7 +892,9 @@ export type Database = {
           is_online_bookable?: boolean;
           name?: string;
           price?: number;
+          price_includes_tax?: boolean | null;
           sac_code?: string | null;
+          tax_rate_id?: string | null;
           tenant_id?: string;
           updated_at?: string;
           updated_by?: string | null;
@@ -899,6 +905,13 @@ export type Database = {
             columns: ["tenant_id", "category_id"];
             isOneToOne: false;
             referencedRelation: "service_categories";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "services_tax_rate_fkey";
+            columns: ["tenant_id", "tax_rate_id"];
+            isOneToOne: false;
+            referencedRelation: "tax_rates";
             referencedColumns: ["tenant_id", "id"];
           },
           {
@@ -1172,6 +1185,57 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "subscriptions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tax_rates: {
+        Row: {
+          cess_rate: number;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          is_active: boolean;
+          kind: string;
+          name: string;
+          rate: number;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          cess_rate?: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          kind?: string;
+          name: string;
+          rate: number;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          cess_rate?: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          kind?: string;
+          name?: string;
+          rate?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tax_rates_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -1515,7 +1579,9 @@ export type Database = {
           fy_start_month: number;
           invoice_settings: NonNullable<Json>;
           locale: string;
+          round_off_total: boolean;
           tax_mode: string;
+          tax_rounding: string;
           tenant_id: string;
           timezone: string;
           updated_at: string;
@@ -1531,7 +1597,9 @@ export type Database = {
           fy_start_month?: number;
           invoice_settings?: NonNullable<Json>;
           locale?: string;
+          round_off_total?: boolean;
           tax_mode?: string;
+          tax_rounding?: string;
           tenant_id: string;
           timezone?: string;
           updated_at?: string;
@@ -1546,7 +1614,9 @@ export type Database = {
           fy_start_month?: number;
           invoice_settings?: NonNullable<Json>;
           locale?: string;
+          round_off_total?: boolean;
           tax_mode?: string;
+          tax_rounding?: string;
           tenant_id?: string;
           timezone?: string;
           updated_at?: string;
@@ -1954,6 +2024,15 @@ export type Database = {
         Returns: undefined;
       };
       admin_usage_alerts: { Args: { p_limit?: number }; Returns: Json };
+      calculate_tax: {
+        Args: {
+          p_branch_id: string;
+          p_lines: Json;
+          p_place_of_supply?: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;
@@ -1985,6 +2064,7 @@ export type Database = {
         Returns: string;
       };
       create_staff: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_tax_rate: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       delete_service: { Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
@@ -2101,6 +2181,14 @@ export type Database = {
       };
       update_staff: {
         Args: { p_changes: Json; p_staff_id: string };
+        Returns: undefined;
+      };
+      update_tax_rate: {
+        Args: { p_changes: Json; p_tax_rate_id: string };
+        Returns: undefined;
+      };
+      update_tax_settings: {
+        Args: { p_changes: Json; p_tenant_id: string };
         Returns: undefined;
       };
       update_tenant_branding: {

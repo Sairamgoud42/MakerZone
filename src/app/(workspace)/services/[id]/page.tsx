@@ -9,7 +9,7 @@ import { isAppError } from "@/lib/errors";
 import { getService, listServiceCategories } from "@/modules/core/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
-import { branchOptions, catalogAccess, currencySymbol } from "../_lib/page-data";
+import { branchOptions, catalogAccess, currencySymbol, taxOptions } from "../_lib/page-data";
 import { ServiceForm } from "../service-form";
 import { DeleteService } from "./delete-service";
 
@@ -29,9 +29,10 @@ async function ServiceDetails({ params, searchParams }: PageProps<"/services/[id
   }
 
   const access = catalogAccess(ctx);
-  const [{ branches, currency }, categories] = await Promise.all([
+  const [{ branches, currency }, categories, tax] = await Promise.all([
     branchOptions(ctx, access),
     listServiceCategories(ctx.client, ctx.tenant.id),
+    taxOptions(ctx, service.taxRateId),
   ]);
   const mode = access.full ? "full" : access.branchesOnly ? "branchesOnly" : "readOnly";
   const created = (await searchParams).created === "1";
@@ -64,6 +65,8 @@ async function ServiceDetails({ params, searchParams }: PageProps<"/services/[id
             service={service}
             categories={categories}
             branches={branches}
+            taxRates={tax.taxRates}
+            pricesIncludeTax={tax.pricesIncludeTax}
             currencySymbol={currencySymbol(currency)}
             mode={mode}
           />

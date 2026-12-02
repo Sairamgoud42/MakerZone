@@ -36,6 +36,8 @@ interface ServiceValues {
   description: string;
   sacCode: string;
   isOnlineBookable: boolean;
+  taxRateId: string;
+  priceIncludesTax: "" | "yes" | "no";
   branches: BranchRow[];
 }
 
@@ -116,6 +118,8 @@ export function ServiceForm({
   service,
   categories,
   branches,
+  taxRates,
+  pricesIncludeTax,
   currencySymbol,
   mode,
 }: {
@@ -123,6 +127,10 @@ export function ServiceForm({
   categories: ServiceCategory[];
   /** Branches shown in the branch table (all for full mode, own for branchesOnly). */
   branches: BranchOption[];
+  /** Active tax rates (plus the service's current one), labelled. */
+  taxRates: { id: string; label: string }[];
+  /** The business default, for the "Business default" option's label. */
+  pricesIncludeTax: boolean;
   currencySymbol: string;
   mode: "full" | "branchesOnly" | "readOnly";
 }) {
@@ -138,6 +146,9 @@ export function ServiceForm({
       description: service?.description ?? "",
       sacCode: service?.sacCode ?? "",
       isOnlineBookable: service?.isOnlineBookable ?? true,
+      taxRateId: service?.taxRateId ?? "",
+      priceIncludesTax:
+        service?.priceIncludesTax == null ? "" : service.priceIncludesTax ? "yes" : "no",
       branches: branchRows(service, branches),
     },
   });
@@ -146,7 +157,11 @@ export function ServiceForm({
 
   const onSubmit = form.handleSubmit((values) =>
     startTransition(async () => {
-      const { branches: rows, ...fields } = values;
+      const { branches: rows, priceIncludesTax, ...rest } = values;
+      const fields = {
+        ...rest,
+        priceIncludesTax: priceIncludesTax === "" ? null : priceIncludesTax === "yes",
+      };
       const result =
         mode === "branchesOnly" && service
           ? await updateServiceBranchesAction(service.id, toBranchInput(rows))
@@ -189,9 +204,32 @@ export function ServiceForm({
             <FormField
               label={`Price (${currencySymbol})`}
               inputMode="decimal"
-              hint="The standard price; GST settings come with tax rates."
+              hint="The standard price."
               error={errors.price?.message}
               {...form.register("price")}
+            />
+            <SelectField
+              label="Tax rate"
+              hint={taxRates.length === 0 ? "Add tax rates under Settings → Tax." : undefined}
+              options={[
+                { value: "", label: "No tax" },
+                ...taxRates.map((r) => ({ value: r.id, label: r.label })),
+              ]}
+              error={errors.taxRateId?.message}
+              {...form.register("taxRateId")}
+            />
+            <SelectField
+              label="The price"
+              options={[
+                {
+                  value: "",
+                  label: `Business default (${pricesIncludeTax ? "includes" : "excludes"} tax)`,
+                },
+                { value: "yes", label: "Includes tax" },
+                { value: "no", label: "Excludes tax" },
+              ]}
+              error={errors.priceIncludesTax?.message}
+              {...form.register("priceIncludesTax")}
             />
             <FormField
               label="Time before (minutes)"

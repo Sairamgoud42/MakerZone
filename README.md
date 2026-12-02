@@ -467,6 +467,37 @@ One catalogue per business (FR-CORE-03), shared by appointments, billing and the
   - `branches` alone (`PATCH` with only `branches`) needs `core.service.update` in each branch listed. That is how branch managers set availability and price at their own branch.
 - **Removing:** soft (`deleted_at`). Appointments and invoices keep pointing at removed services. Changes are audited (`service.*`, `service_category.*`).
 
+## Tax and the GST engine
+
+Tax configuration (FR-CORE-05, §8.H) lives at `/settings/tax`, under business settings permissions. Code: `src/modules/core` (`tax.ts`, `services/tax.ts`).
+
+| Endpoint                             | Does                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| `GET` / `POST /api/v1/tax-rates`     | rates (every member: staff bill too); create                          |
+| `PATCH /api/v1/tax-rates/{id}`       | rename or (de)activate; 409 while services still use it               |
+| `GET` / `PATCH /api/v1/tax/settings` | prices include / exclude tax, rounding per line or invoice, round-off |
+| `POST /api/v1/tax/calculate`         | the engine's answer for some lines; nothing is saved                  |
+
+- **Rates:** a total GST % plus an optional cess. Kinds are taxable, nil rated, exempt and non-GST. A rate's percentage never changes: when GST changes, add the new rate, move services to it and deactivate the old one. "Add the standard GST rates" adds 5%, 18%, 40%, nil rated and exempt, which can then be edited freely.
+- **CGST + SGST or IGST:** this follows the **place of supply**. It is intra-state when it matches the branch's state (the default) and inter-state otherwise. There is no tax-group table.
+- **Branches without a GSTIN** can't charge GST, so they get a bill of supply with no tax.
+- **Prices:** a business default (`tax_mode`), which a service (`price_includes_tax`) and a line can override. Inclusive prices have the tax taken out; exclusive prices have it added.
+- **Rounding:**
+  - `line`: each line's tax is rounded to the paisa.
+  - `invoice`: each component is rounded once per rate and spread across the lines by largest remainder.
+  - Either way, the lines add up to the totals and CGST equals SGST. `round_off_total` rounds the grand total to the rupee as a round-off line.
+
+**The engine** is `app_private.compute_tax` (wrapped by `public.calculate_tax` for members). It works in Postgres `numeric` and is the single source of tax maths: invoices (6.6) store its result, and the billing screen asks it for live totals. TypeScript only displays the amounts.
+
+It returns:
+
+- per line: `taxable`, `cgst`, `sgst`, `igst`, `cess` and `total`, plus the rate snapshot;
+- totals for each of those;
+- `round_off` and `grand_total`;
+- a `breakup` per rate.
+
+Tested in `supabase/tests/database/040_tax.test.sql`.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
