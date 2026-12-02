@@ -236,7 +236,10 @@ const registry: Registry = {
       perMonth("transaction_value_per_month", "Transaction value per month", "inr"),
     ],
     navTitle: "Business",
-    nav: [{ label: "Customers", href: "/customers", permission: "core.customer.view" }],
+    nav: [
+      { label: "Customers", href: "/customers", permission: "core.customer.view" },
+      { label: "Staff", href: "/staff", permission: "core.staff.view" },
+    ],
   }),
   notifications: mod("notifications", {
     name: "Notifications",

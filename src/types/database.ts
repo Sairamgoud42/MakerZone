@@ -746,6 +746,110 @@ export type Database = {
           },
         ];
       };
+      staff: {
+        Row: {
+          colour: string | null;
+          created_at: string;
+          created_by: string | null;
+          designation: string | null;
+          display_name: string;
+          email: string | null;
+          id: string;
+          is_active: boolean;
+          is_bookable: boolean;
+          phone_e164: string | null;
+          tenant_id: string;
+          tenant_user_id: string | null;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          colour?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          designation?: string | null;
+          display_name: string;
+          email?: string | null;
+          id?: string;
+          is_active?: boolean;
+          is_bookable?: boolean;
+          phone_e164?: string | null;
+          tenant_id: string;
+          tenant_user_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          colour?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          designation?: string | null;
+          display_name?: string;
+          email?: string | null;
+          id?: string;
+          is_active?: boolean;
+          is_bookable?: boolean;
+          phone_e164?: string | null;
+          tenant_id?: string;
+          tenant_user_id?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "staff_tenant_user_fkey";
+            columns: ["tenant_id", "tenant_user_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_users";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      staff_branches: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          staff_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          staff_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          staff_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_branches_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "staff_branches_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       subscription_events: {
         Row: {
           actor_id: string | null;
@@ -1711,6 +1815,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_staff: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       enqueue_notification: {
         Args: {
@@ -1813,6 +1918,10 @@ export type Database = {
           p_member_id: string;
           p_role_ids: string[];
         };
+        Returns: undefined;
+      };
+      update_staff: {
+        Args: { p_changes: Json; p_staff_id: string };
         Returns: undefined;
       };
       update_tenant_branding: {
