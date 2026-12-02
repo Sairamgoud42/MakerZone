@@ -9,6 +9,23 @@
  * never from files inside this folder (enforced by eslint-plugin-boundaries).
  */
 export {
+  categoryNameSchema,
+  createServiceSchema,
+  formatDuration,
+  formatMoney,
+  listServicesQuerySchema,
+  priceAtBranch,
+  serviceBranchSchema,
+  serviceBranchesSchema,
+  updateServiceSchema,
+  type BranchException,
+  type CategoryNameInput,
+  type CreateServiceInput,
+  type ListServicesQuery,
+  type ServiceBranchInput,
+  type UpdateServiceInput,
+} from "./catalog";
+export {
   STAFF_COLOURS,
   createStaffSchema,
   listStaffQuerySchema,

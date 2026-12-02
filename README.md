@@ -448,6 +448,25 @@ Reads go through RLS (`app_private.visible_staff_ids`: view scope `all`, or the 
 
 Staff are deactivated, never deleted, so past appointments and invoices keep pointing at them.
 
+## Services catalogue
+
+One catalogue per business (FR-CORE-03), shared by appointments, billing and the booking portal. Code: `src/modules/core` (`catalog.ts`, `services/catalog.ts`). Pages: `/services` (grouped by category), `/services/new`, `/services/{id}` and `/services/categories`.
+
+| Endpoint                                           | Does                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| `GET /api/v1/services?branchId=&q=`                | by name; with `branchId` only services offered there          |
+| `POST /api/v1/services`                            | create                                                        |
+| `GET` / `PATCH` / `DELETE /api/v1/services/{id}`   | read; edit; remove (soft, 204)                                |
+| `GET` / `POST /api/v1/service-categories`          | categories in display order; create (added last)              |
+| `PATCH` / `DELETE /api/v1/service-categories/{id}` | rename or reorder; delete (its services become uncategorised) |
+
+- **A service:** name, category, duration, time kept free before and after, base price, SAC code, and whether it can be booked online. The tax rate and inclusive / exclusive GST come with tax configuration (6.4).
+- **Branches:** stored as exceptions (`service_branches`). With no row, a branch offers the service at the base price. A row says "not offered here" or gives a different price. A new branch therefore offers the whole catalogue.
+- **Who changes what:**
+  - The catalogue itself (categories, services) needs `core.service.create` / `update` / `delete` and access to all branches.
+  - `branches` alone (`PATCH` with only `branches`) needs `core.service.update` in each branch listed. That is how branch managers set availability and price at their own branch.
+- **Removing:** soft (`deleted_at`). Appointments and invoices keep pointing at removed services. Changes are audited (`service.*`, `service_category.*`).
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
