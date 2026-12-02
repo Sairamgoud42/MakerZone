@@ -70,6 +70,12 @@ begin
   -- Staff (6.2).
   insert into public.staff (id, tenant_id, display_name) values (p_tenant, p_tenant, 'Staff of ' || p_slug);
   insert into public.staff_branches (tenant_id, staff_id, branch_id) values (p_tenant, p_tenant, v_branch);
+  -- Services catalogue (6.3).
+  insert into public.service_categories (id, tenant_id, name) values (p_tenant, p_tenant, 'Hair');
+  insert into public.services (id, tenant_id, category_id, name, duration_min, price)
+  values (p_tenant, p_tenant, p_tenant, 'Haircut', 30, 300);
+  insert into public.service_branches (tenant_id, service_id, branch_id, is_offered)
+  values (p_tenant, p_tenant, v_branch, false);
 end;
 $$;
 

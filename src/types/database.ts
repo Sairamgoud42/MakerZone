@@ -746,6 +746,170 @@ export type Database = {
           },
         ];
       };
+      service_branches: {
+        Row: {
+          branch_id: string;
+          is_offered: boolean;
+          price_override: number | null;
+          service_id: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          is_offered?: boolean;
+          price_override?: number | null;
+          service_id: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          branch_id?: string;
+          is_offered?: boolean;
+          price_override?: number | null;
+          service_id?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "service_branches_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "service_branches_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      service_categories: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          id: string;
+          name: string;
+          sort: number;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          name: string;
+          sort?: number;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          name?: string;
+          sort?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "service_categories_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      services: {
+        Row: {
+          buffer_after_min: number;
+          buffer_before_min: number;
+          category_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          description: string | null;
+          duration_min: number;
+          id: string;
+          is_online_bookable: boolean;
+          name: string;
+          price: number;
+          sac_code: string | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          buffer_after_min?: number;
+          buffer_before_min?: number;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          duration_min: number;
+          id?: string;
+          is_online_bookable?: boolean;
+          name: string;
+          price: number;
+          sac_code?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          buffer_after_min?: number;
+          buffer_before_min?: number;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          duration_min?: number;
+          id?: string;
+          is_online_bookable?: boolean;
+          name?: string;
+          price?: number;
+          sac_code?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "services_category_fkey";
+            columns: ["tenant_id", "category_id"];
+            isOneToOne: false;
+            referencedRelation: "service_categories";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "services_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       staff: {
         Row: {
           colour: string | null;
@@ -1815,8 +1979,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_service: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_service_category: {
+        Args: { p_name: string; p_tenant_id: string };
+        Returns: string;
+      };
       create_staff: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
+      delete_service: { Args: { p_service_id: string }; Returns: undefined };
+      delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       enqueue_notification: {
         Args: {
           p_channel: string;
@@ -1918,6 +2089,14 @@ export type Database = {
           p_member_id: string;
           p_role_ids: string[];
         };
+        Returns: undefined;
+      };
+      update_service: {
+        Args: { p_changes: Json; p_service_id: string };
+        Returns: undefined;
+      };
+      update_service_category: {
+        Args: { p_category_id: string; p_changes: Json };
         Returns: undefined;
       };
       update_staff: {
