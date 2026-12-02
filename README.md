@@ -425,6 +425,29 @@ One `customers` table per business (FR-CORE-01), shared by appointments, billing
 - **Usage:** the `customers` gauge is counted live, and `create_customer` enforces the plan's hard limit (MZ016).
 - **Writes:** only through `create_customer` / `update_customer` / `delete_customer`, which are audited (`customer.created` / `updated` / `deleted`).
 
+## Staff
+
+Staff profiles (FR-CORE-02) are the working, bookable people: stylists, doctors, therapists. A profile may link to a MakerZone login (`tenant_user_id`), but not everyone logs in. Each profile works at one or more branches (`staff_branches`). Code: `src/modules/core`. Pages: `/staff`, `/staff/new` and `/staff/{id}`. Working hours, breaks, leave and the services each person performs come with appointments (Phase 7).
+
+| Endpoint                                       | Does                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------- |
+| `GET /api/v1/staff?branchId=&includeInactive=` | by name; active only unless `includeInactive=true`          |
+| `POST /api/v1/staff`                           | create with `branchIds` (1+)                                |
+| `GET` / `PATCH /api/v1/staff/{id}`             | read; edit any field; `isActive` deactivates or reactivates |
+
+**Who sees and changes whom (§15.2):**
+
+| Role           | Sees                      | Changes                                                   |
+| -------------- | ------------------------- | --------------------------------------------------------- |
+| Owner, Admin   | everyone                  | anyone; deactivate / reactivate (`core.staff.delete`)     |
+| Branch manager | everyone                  | staff whose branches, before and after, are all their own |
+| Staff          | their own profile (`own`) | nothing                                                   |
+| Accountant     | everyone                  | nothing                                                   |
+
+Reads go through RLS (`app_private.visible_staff_ids`: view scope `all`, or the profile linked to your own login). Writes go only through `create_staff` / `update_staff`, which check the permission, the branch scope (`require_branch_scope`) and the linked login (an active member, one profile each). They are audited as `staff.created`, `staff.updated`, `staff.deactivated` and `staff.reactivated`.
+
+Staff are deactivated, never deleted, so past appointments and invoices keep pointing at them.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
