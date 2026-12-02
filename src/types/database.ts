@@ -11,7 +11,7 @@ export type Database = {
     Tables: {
       customers: {
         Row: {
-          address: Json;
+          address: NonNullable<Json>;
           anniversary: string | null;
           code: string | null;
           consent_at: string | null;
@@ -34,7 +34,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          address?: Json;
+          address?: NonNullable<Json>;
           anniversary?: string | null;
           code?: string | null;
           consent_at?: string | null;
@@ -56,7 +56,7 @@ export type Database = {
           updated_by?: string | null;
         };
         Update: {
-          address?: Json;
+          address?: NonNullable<Json>;
           anniversary?: string | null;
           code?: string | null;
           consent_at?: string | null;
