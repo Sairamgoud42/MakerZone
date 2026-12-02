@@ -211,18 +211,23 @@ $$;
 
 revoke all on function app_private.check_staff_login(uuid, uuid) from public;
 
--- '["a", "b"]' → uuid[] (22P02 for a bad id); null when the key is absent.
+-- '["a", "b"]' → uuid[] (22P02 for a bad id, 22023 for a non-list); null
+-- when the key is absent.
 create or replace function app_private.json_uuid_array(p_value jsonb)
 returns uuid[]
-language sql
+language plpgsql
 immutable
 set search_path = ''
 as $$
-  select case
-    when p_value is null or jsonb_typeof(p_value) = 'null' then null
-    when jsonb_typeof(p_value) <> 'array' then array['not-a-uuid']::uuid[]
-    else (select coalesce(array_agg(e::uuid), '{}') from jsonb_array_elements_text(p_value) e)
-  end
+begin
+  if p_value is null or jsonb_typeof(p_value) = 'null' then
+    return null;
+  end if;
+  if jsonb_typeof(p_value) <> 'array' then
+    raise exception 'expected a list of ids' using errcode = '22023';
+  end if;
+  return (select coalesce(array_agg(e::uuid), '{}') from jsonb_array_elements_text(p_value) e);
+end;
 $$;
 
 revoke all on function app_private.json_uuid_array(jsonb) from public;
