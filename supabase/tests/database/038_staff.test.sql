@@ -35,6 +35,9 @@ insert into ids select 'main', id from public.tenant_branches
   where tenant_id = (select id from ids where name = 't1') and is_default;
 insert into ids select 't2main', id from public.tenant_branches
   where tenant_id = (select id from ids where name = 't2') and is_default;
+-- Captured here: RLS hides T2's members from T1's owner later on.
+insert into ids select 't2member', id from public.tenant_users
+  where tenant_id = (select id from ids where name = 't2') limit 1;
 insert into ids values ('north', gen_random_uuid());
 insert into public.tenant_branches (id, tenant_id, name, code)
 select (select id from ids where name = 'north'), id, 'North', 'NORTH' from ids where name = 't1';
@@ -103,8 +106,7 @@ select throws_ok(
   '23505', null, 'one profile per login');
 select throws_ok(
   format($$ select public.update_staff(%L, jsonb_build_object('tenant_user_id', %L)) $$,
-    (select id from ids where name = 'asha'),
-    (select id from public.tenant_users where tenant_id = (select id from ids where name = 't2') limit 1)),
+    (select id from ids where name = 'asha'), (select id from ids where name = 't2member')),
   '22023', null, 'only a member of this business can be linked');
 reset role;
 
