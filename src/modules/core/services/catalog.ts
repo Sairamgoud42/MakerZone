@@ -43,9 +43,11 @@ const ERRORS: DatabaseErrorOptions = {
       const message = sentence(e.message);
       const path = /category/.test(e.message)
         ? "categoryId"
-        : /branch/.test(e.message)
-          ? "branches"
-          : null;
+        : /tax rate/.test(e.message)
+          ? "taxRateId"
+          : /branch/.test(e.message)
+            ? "branches"
+            : null;
       return new AppError("VALIDATION_FAILED", {
         message,
         ...(path ? { details: { issues: [issue(path, message)] } } : {}),
@@ -112,13 +114,16 @@ export interface Service {
   price: number;
   sacCode: string | null;
   isOnlineBookable: boolean;
+  taxRateId: string | null;
+  /** null: the business default. */
+  priceIncludesTax: boolean | null;
   /** Per-branch exceptions; a branch not listed offers the service at `price`. */
   branches: BranchException[];
   updatedAt: string;
 }
 
 const COLUMNS =
-  "id, category_id, name, description, duration_min, buffer_before_min, buffer_after_min, price, sac_code, is_online_bookable, updated_at, service_branches(branch_id, is_offered, price_override)";
+  "id, category_id, name, description, duration_min, buffer_before_min, buffer_after_min, price, sac_code, is_online_bookable, tax_rate_id, price_includes_tax, updated_at, service_branches(branch_id, is_offered, price_override)";
 
 interface Row {
   id: string;
@@ -131,6 +136,8 @@ interface Row {
   price: number | string;
   sac_code: string | null;
   is_online_bookable: boolean;
+  tax_rate_id: string | null;
+  price_includes_tax: boolean | null;
   updated_at: string;
   service_branches:
     { branch_id: string; is_offered: boolean; price_override: number | string | null }[] | null;
@@ -149,6 +156,8 @@ function toService(row: Row): Service {
     price: Number(row.price),
     sacCode: row.sac_code,
     isOnlineBookable: row.is_online_bookable,
+    taxRateId: row.tax_rate_id,
+    priceIncludesTax: row.price_includes_tax,
     branches: (row.service_branches ?? []).map((b) => ({
       branchId: b.branch_id,
       isOffered: b.is_offered,
@@ -243,6 +252,8 @@ function toColumns(input: Partial<UpdateServiceInput>): Record<string, unknown> 
     price: input.price,
     sac_code: input.sacCode,
     is_online_bookable: input.isOnlineBookable,
+    tax_rate_id: input.taxRateId,
+    price_includes_tax: input.priceIncludesTax,
     branches: input.branches && toBranches(input.branches),
   };
   return Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== undefined));

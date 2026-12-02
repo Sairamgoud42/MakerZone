@@ -16,3 +16,15 @@ export {
   type Service,
   type ServiceCategory,
 } from "./services/catalog";
+export {
+  calculateTax,
+  createTaxRate,
+  getTaxSettings,
+  listTaxRates,
+  updateTaxRate,
+  updateTaxSettings,
+  type TaxLineResult,
+  type TaxRate,
+  type TaxResult,
+  type TaxSettings,
+} from "./services/tax";

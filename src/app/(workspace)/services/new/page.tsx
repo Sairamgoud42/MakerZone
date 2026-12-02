@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { listServiceCategories } from "@/modules/core/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
-import { branchOptions, catalogAccess, currencySymbol } from "../_lib/page-data";
+import { branchOptions, catalogAccess, currencySymbol, taxOptions } from "../_lib/page-data";
 import { ServiceForm } from "../service-form";
 
 export const metadata: Metadata = { title: "Add a service" };
@@ -21,9 +21,10 @@ async function NewService() {
       </p>
     );
   }
-  const [{ branches, currency }, categories] = await Promise.all([
+  const [{ branches, currency }, categories, tax] = await Promise.all([
     branchOptions(ctx, access),
     listServiceCategories(ctx.client, ctx.tenant.id),
+    taxOptions(ctx),
   ]);
   return (
     <Card>
@@ -32,6 +33,8 @@ async function NewService() {
           service={null}
           categories={categories}
           branches={branches}
+          taxRates={tax.taxRates}
+          pricesIncludeTax={tax.pricesIncludeTax}
           currencySymbol={currencySymbol(currency)}
           mode="full"
         />
