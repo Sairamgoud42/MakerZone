@@ -524,6 +524,7 @@ Invoices and bills of supply (FR-CORE-06). Code: `src/modules/core` (`invoices.t
 | `GET /api/v1/invoices`              | `?branchId=&status=&customerId=&from=&to=&q=&page=`, newest first | `core.invoice.view`                  |
 | `POST /api/v1/invoices`             | create (201)                                                      | `core.invoice.create`                |
 | `GET /api/v1/invoices/{id}`         | lines, GST split, seller and buyer snapshots                      | `core.invoice.view`                  |
+| `GET /api/v1/invoices/{id}/pdf`     | the invoice as a PDF (see [PDF invoices](#pdf-invoices))          | `core.invoice.view`                  |
 | `POST /api/v1/invoices/{id}/cancel` | `{ reason }`; 409 once payments were received                     | `core.invoice.update`                |
 
 `create_invoice()` does everything in one transaction:
@@ -584,6 +585,15 @@ Discounts (FR-CORE-09) are taken off **before tax**, so GST is charged on the di
    - is valid 15 minutes and works once;
    - is shown once and stored only as a SHA-256 hash (`discount_approval_codes`, service-only).
 3. Otherwise the bill is refused with `403 FORBIDDEN` and `details.approval { reason, percent, limit }` (MZ021), so the billing screen can ask for a code.
+
+## PDF invoices
+
+`GET /api/v1/invoices/{id}/pdf` returns the invoice as an A4 PDF. It needs `core.invoice.view` in the invoice's branch and is a 404 otherwise. The invoice page links to it: "View PDF" opens it in the browser, and "Download" adds `?download=1` to save it. The file is named after the number (`INV/26-27/0001` → `INV-26-27-0001.pdf`) and sent with `Cache-Control: private, no-store`.
+
+- **What's on it:** the title (tax invoice or bill of supply), number, date, place of supply and reverse charge; the seller and buyer from the invoice's snapshots; the items with HSN/SAC, discount, taxable value and GST; totals with round-off, paid and balance due; the amount in words (Indian numbering: lakh, crore); a GST summary per rate (CGST/SGST or IGST, cess); notes; "Authorised signatory"; and page numbers. A cancelled invoice carries a CANCELLED watermark and the reason.
+- **Always as issued:** nothing is stored. Each request renders from the invoice's own snapshots, so a reprint matches the original even after the business or customer changes.
+- **Branding:** the logo (PNG or JPEG; a WebP logo is left off, because PDFs can't embed it), the main colour as an accent rule, and the invoice footer text (terms, bank details). If branding can't be read or the logo can't be drawn, the PDF is still produced without it.
+- **How:** `@react-pdf/renderer` on the server (Node runtime). The template is `src/modules/core/pdf/invoice-document.tsx`; fonts and rendering live in the adapter `src/services/pdf`. Text is set in **Noto Sans** (SIL OFL, `src/services/pdf/fonts`), because the PDF standard fonts have no ₹ sign. Only the glyphs used are embedded, so a PDF is ~20 KB. `next.config.ts` adds the font files to the route's server bundle (`outputFileTracingIncludes`). Indian scripts (Devanagari and others) need their own Noto fonts; they can be added as fallbacks in `PDF_FONT_FAMILIES`.
 
 ## Active business and branch
 

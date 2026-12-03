@@ -107,5 +107,8 @@ export async function call(handler: unknown, path: string, options: CallOptions 
   return {
     status: response.status,
     json: json as Record<string, unknown> & { error?: { code: string } },
+    headers: response.headers,
+    /** The raw body, for responses that are not JSON (PDF, CSV). */
+    text,
   };
 }

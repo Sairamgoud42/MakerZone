@@ -5,6 +5,7 @@ import { isAppError } from "@/lib/errors";
 import type { Database } from "@/types/database";
 
 import {
+  downloadBrandingImage,
   getBranding,
   removeBrandingFile,
   setBrandingFile,
@@ -32,11 +33,16 @@ function client({
   row = brandingRow as unknown,
   files = [logoFile] as unknown[],
   rpc = { data: null as unknown, error: null as unknown },
+  download = {
+    data: new Blob([new Uint8Array([137, 80, 78, 71])]) as Blob | null,
+    error: null as unknown,
+  },
 } = {}) {
   const createSignedUrls = vi.fn(async (paths: string[]) => ({
     data: paths.map((path) => ({ path, signedUrl: `https://storage.test/${path}?token=x` })),
     error: null,
   }));
+  const downloadFn = vi.fn().mockResolvedValue(download);
   const from = vi.fn((table: string) => {
     if (table === "tenant_branding") {
       return {
@@ -57,10 +63,11 @@ function client({
     from,
     rpc: rpcFn,
     createSignedUrls,
+    download: downloadFn,
     client: {
       from,
       rpc: rpcFn,
-      storage: { from: vi.fn(() => ({ createSignedUrls })) },
+      storage: { from: vi.fn(() => ({ createSignedUrls, download: downloadFn })) },
     } as unknown as SupabaseClient<Database>,
   };
 }
@@ -99,6 +106,31 @@ describe("getBranding", () => {
     await expect(getBranding(client({ row: null }).client, "t-1")).rejects.toSatisfy(
       (error: unknown) => isAppError(error) && error.code === "NOT_FOUND",
     );
+  });
+
+  it("can leave the URLs unsigned (documents read the bytes)", async () => {
+    const c = client();
+    const branding = await getBranding(c.client, "t-1", { signUrls: false });
+    expect(c.createSignedUrls).not.toHaveBeenCalled();
+    expect(branding.logo).toMatchObject({ path: "t-1/branding/logo/a.png", url: null });
+  });
+});
+
+describe("downloadBrandingImage", () => {
+  const logo = { path: "t-1/branding/logo/a.png", mime: "image/png" };
+
+  it("returns the image's bytes", async () => {
+    const c = client();
+    expect(await downloadBrandingImage(c.client, logo)).toEqual({
+      data: new Uint8Array([137, 80, 78, 71]),
+      mime: "image/png",
+    });
+    expect(c.download).toHaveBeenCalledWith("t-1/branding/logo/a.png");
+  });
+
+  it("is null when the image can't be read", async () => {
+    const c = client({ download: { data: null, error: { message: "Object not found" } } });
+    expect(await downloadBrandingImage(c.client, logo)).toBeNull();
   });
 });
 

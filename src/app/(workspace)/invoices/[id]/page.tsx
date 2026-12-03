@@ -1,11 +1,13 @@
+import { Download, FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { Button } from "@/components/ui/button";
 import { isAppError } from "@/lib/errors";
-import { GST_STATES, PAYMENT_METHOD_LABELS, formatMoney } from "@/modules/core";
+import { PAYMENT_METHOD_LABELS, addressLines, formatMoney, gstStateName } from "@/modules/core";
 import {
   getInvoice,
   listInvoicePayments,
@@ -90,13 +92,26 @@ function Payments({
 export const metadata: Metadata = { title: "Invoice" };
 
 const DATE = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "UTC" });
-const stateName = (code: string | null | undefined) =>
-  code ? (GST_STATES.find((s) => s.code === code)?.name ?? code) : null;
 
-function addressLines(address: Record<string, string> | undefined): string[] {
-  if (!address) return [];
-  const cityLine = [address.city, address.state, address.pincode].filter(Boolean).join(", ");
-  return [address.line1, address.line2, cityLine].filter((l): l is string => Boolean(l));
+/** The PDF is a Route Handler, so plain links (not next/link). */
+function PdfLinks({ id }: { id: string }) {
+  const href = `/api/v1/invoices/${id}/pdf`;
+  return (
+    <>
+      <Button asChild variant="outline" size="sm">
+        <a href={href} target="_blank" rel="noopener">
+          <FileText aria-hidden />
+          View PDF
+        </a>
+      </Button>
+      <Button asChild variant="outline" size="sm">
+        <a href={`${href}?download=1`} download>
+          <Download aria-hidden />
+          Download
+        </a>
+      </Button>
+    </>
+  );
 }
 
 function Party({
@@ -196,7 +211,10 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
           <span className="font-mono">{invoice.invoiceNumber}</span>
           <InvoiceStatusBadge status={invoice.status} />
         </h1>
-        {canCancel && <CancelInvoice id={invoice.id} number={invoice.invoiceNumber} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <PdfLinks id={invoice.id} />
+          {canCancel && <CancelInvoice id={invoice.id} number={invoice.invoiceNumber} />}
+        </div>
       </div>
       {invoice.status === "cancelled" && (
         <p role="status" className="rounded-lg border p-3 text-sm">
@@ -228,7 +246,7 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
             <span>{DATE.format(new Date(`${invoice.invoiceDate}T00:00:00Z`))}</span>
             {taxed && invoice.placeOfSupply && (
               <span>
-                Place of supply: {stateName(invoice.placeOfSupply)} ({invoice.placeOfSupply})
+                Place of supply: {gstStateName(invoice.placeOfSupply)} ({invoice.placeOfSupply})
               </span>
             )}
           </div>
