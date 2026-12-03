@@ -77,6 +77,9 @@ begin
   insert into public.invoice_items (tenant_id, invoice_id, position, item_type, description, qty, unit_price,
                                     gross, taxable_value, price_includes_tax, line_total)
   values (p_tenant, p_tenant, 1, 'custom', 'Item', 1, 100, 100, 100, false, 100);
+  -- Payments (6.7).
+  insert into public.payments (tenant_id, branch_id, invoice_id, batch_id, method, amount, received_on)
+  values (p_tenant, v_branch, p_tenant, gen_random_uuid(), 'cash', 10, current_date);
   -- Document numbering (6.5).
   insert into public.document_series (tenant_id, branch_id, doc_type, prefix)
   values (p_tenant, v_branch, 'invoice', 'INV/');
