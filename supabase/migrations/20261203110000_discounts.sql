@@ -62,6 +62,8 @@ create table public.discount_approval_codes (
 );
 
 create unique index discount_approval_codes_hash_key on public.discount_approval_codes (tenant_id, code_hash);
+-- Deleting a user removes the codes they issued (an unused code dies with its issuer).
+create index discount_approval_codes_created_by_idx on public.discount_approval_codes (created_by);
 
 comment on table public.discount_approval_codes is
   'One-time discount approval codes (FR-CORE-09). Service-only: issued and used through functions.';
