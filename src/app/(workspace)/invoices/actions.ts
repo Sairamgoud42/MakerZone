@@ -8,13 +8,20 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { runAction, type ActionResult } from "@/lib/http";
-import { cancelInvoiceSchema, recordPaymentsSchema, reversePaymentSchema } from "@/modules/core";
+import {
+  cancelInvoiceSchema,
+  issueApprovalSchema,
+  recordPaymentsSchema,
+  reversePaymentSchema,
+} from "@/modules/core";
 import {
   cancelInvoice,
   getInvoice,
   getPayment,
+  issueDiscountApproval,
   recordPayments,
   reversePayment,
+  type DiscountApproval,
   type PaymentsRecorded,
 } from "@/modules/core/server";
 import { getActionContext, requireAccess } from "@/modules/tenants/server";
@@ -70,5 +77,21 @@ export async function reversePaymentAction(
     await reversePayment(ctx.client, payment.id, reason);
     refresh();
     return undefined;
+  });
+}
+
+/** A one-time discount approval code for a branch (shown once). */
+export async function issueDiscountApprovalAction(
+  values: unknown,
+): Promise<ActionResult<DiscountApproval>> {
+  return runAction("invoices.discount_approval", async () => {
+    const ctx = await getActionContext();
+    const input = issueApprovalSchema.parse(values);
+    requireAccess(ctx, {
+      module: "core",
+      permission: "core.discount.approve",
+      branchId: input.branchId,
+    });
+    return issueDiscountApproval(ctx.client, ctx.tenant.id, input);
   });
 }

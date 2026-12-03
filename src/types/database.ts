@@ -87,6 +87,71 @@ export type Database = {
           },
         ];
       };
+      discount_approval_codes: {
+        Row: {
+          branch_id: string;
+          code_hash: string;
+          created_at: string;
+          created_by: string;
+          expires_at: string;
+          id: string;
+          invoice_id: string | null;
+          max_percent: number;
+          tenant_id: string;
+          used_at: string | null;
+          used_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          code_hash: string;
+          created_at?: string;
+          created_by: string;
+          expires_at: string;
+          id?: string;
+          invoice_id?: string | null;
+          max_percent: number;
+          tenant_id: string;
+          used_at?: string | null;
+          used_by?: string | null;
+        };
+        Update: {
+          branch_id?: string;
+          code_hash?: string;
+          created_at?: string;
+          created_by?: string;
+          expires_at?: string;
+          id?: string;
+          invoice_id?: string | null;
+          max_percent?: number;
+          tenant_id?: string;
+          used_at?: string | null;
+          used_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "discount_approval_codes_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "discount_approval_codes_invoice_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "discount_approval_codes_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       document_sequences: {
         Row: {
           branch_id: string;
@@ -532,6 +597,8 @@ export type Database = {
           created_by: string | null;
           currency: string;
           customer_id: string | null;
+          discount_approved_by: string | null;
+          discount_percent: number;
           discount_total: number;
           doc_type: string;
           financial_year: string;
@@ -540,6 +607,7 @@ export type Database = {
           idempotency_key: string | null;
           igst_total: number;
           invoice_date: string;
+          invoice_discount: number;
           invoice_number: string;
           issued_at: string;
           notes: string | null;
@@ -574,6 +642,8 @@ export type Database = {
           created_by?: string | null;
           currency: string;
           customer_id?: string | null;
+          discount_approved_by?: string | null;
+          discount_percent?: number;
           discount_total?: number;
           doc_type: string;
           financial_year: string;
@@ -582,6 +652,7 @@ export type Database = {
           idempotency_key?: string | null;
           igst_total?: number;
           invoice_date: string;
+          invoice_discount?: number;
           invoice_number: string;
           issued_at?: string;
           notes?: string | null;
@@ -615,6 +686,8 @@ export type Database = {
           created_by?: string | null;
           currency?: string;
           customer_id?: string | null;
+          discount_approved_by?: string | null;
+          discount_percent?: number;
           discount_total?: number;
           doc_type?: string;
           financial_year?: string;
@@ -623,6 +696,7 @@ export type Database = {
           idempotency_key?: string | null;
           igst_total?: number;
           invoice_date?: string;
+          invoice_discount?: number;
           invoice_number?: string;
           issued_at?: string;
           notes?: string | null;
@@ -1988,6 +2062,7 @@ export type Database = {
           created_at: string;
           currency: string;
           date_format: string;
+          discount_approval_percent: number | null;
           first_day_of_week: number;
           fy_start_month: number;
           invoice_settings: NonNullable<Json>;
@@ -2006,6 +2081,7 @@ export type Database = {
           created_at?: string;
           currency?: string;
           date_format?: string;
+          discount_approval_percent?: number | null;
           first_day_of_week?: number;
           fy_start_month?: number;
           invoice_settings?: NonNullable<Json>;
@@ -2023,6 +2099,7 @@ export type Database = {
           created_at?: string;
           currency?: string;
           date_format?: string;
+          discount_approval_percent?: number | null;
           first_day_of_week?: number;
           fy_start_month?: number;
           invoice_settings?: NonNullable<Json>;
@@ -2440,6 +2517,7 @@ export type Database = {
       calculate_tax: {
         Args: {
           p_branch_id: string;
+          p_discount?: Json;
           p_lines: Json;
           p_place_of_supply?: string;
           p_tenant_id: string;
@@ -2513,6 +2591,10 @@ export type Database = {
         Returns: string;
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
+      issue_discount_approval: {
+        Args: { p_branch_id: string; p_max_percent?: number; p_tenant_id: string };
+        Returns: Json;
+      };
       list_members: {
         Args: { p_include_removed?: boolean; p_tenant_id: string };
         Returns: Json;
@@ -2598,6 +2680,10 @@ export type Database = {
       };
       update_customer: {
         Args: { p_changes: Json; p_customer_id: string };
+        Returns: undefined;
+      };
+      update_discount_settings: {
+        Args: { p_changes: Json; p_tenant_id: string };
         Returns: undefined;
       };
       update_member_access: {

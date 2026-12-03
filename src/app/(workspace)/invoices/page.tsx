@@ -10,10 +10,11 @@ import {
   listInvoicesQuerySchema,
   type ListInvoicesQuery,
 } from "@/modules/core";
-import { listInvoices } from "@/modules/core/server";
+import { getDiscountSettings, listInvoices } from "@/modules/core/server";
 import { listBranches } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../_lib/require-workspace";
+import { ApproveDiscount } from "./approve-discount";
 import { InvoiceStatusBadge } from "./status-badge";
 
 export const metadata: Metadata = { title: "Invoices" };
@@ -55,9 +56,11 @@ async function Invoices({
     page: pick("page"),
   });
   const query = parsed.success ? parsed.data : listInvoicesQuerySchema.parse({});
-  const [result, branches] = await Promise.all([
+  const canApprove = ctx.tenant.status === "active" && ctx.permissions.has("core.discount.approve");
+  const [result, branches, discounts] = await Promise.all([
     listInvoices(ctx.client, ctx.tenant.id, query),
     listBranches(ctx.client, ctx.tenant.id, { includeInactive: true }),
+    getDiscountSettings(ctx.client, ctx.tenant.id),
   ]);
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   const visibleBranches = branches.filter(
@@ -74,6 +77,16 @@ async function Invoices({
 
   return (
     <div className="flex flex-col gap-4">
+      {canApprove && (
+        <div className="flex justify-end">
+          <ApproveDiscount
+            branches={visibleBranches
+              .filter((b) => b.isActive)
+              .map((b) => ({ id: b.id, name: b.name }))}
+            limit={discounts.discountApprovalPercent}
+          />
+        </div>
+      )}
       <nav aria-label="Filter by status" className="flex flex-wrap gap-2 text-sm">
         <Link
           href={invoicesHref({ ...filters, status: undefined })}

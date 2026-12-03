@@ -568,6 +568,23 @@ Payments against invoices (FR-CORE-07). Code: `src/modules/core` (`payments.ts`,
 - **Day totals:** each payment stores the business's local date (`received_on`). `payment_summary()` sums completed payments in `numeric`, only in branches the caller may see.
 - **Visibility:** RLS shows payments only in branches where the caller holds `core.payment.view`. Branch staff take payments at their own branch only. Reversing needs `core.payment.update` (owners, admins, accountants).
 
+## Discounts
+
+Discounts (FR-CORE-09) are taken off **before tax**, so GST is charged on the discounted value.
+
+- **On a line:** `discount` (an amount) or `discountPercent`, not both.
+- **On the whole bill:** `discount: { amount }` or `{ percent }` on `POST /api/v1/invoices` (and `/api/v1/tax/calculate` for previews). The engine shares it across the lines by largest remainder in paise: ₹100 off three ₹100 lines is 33.34 + 33.33 + 33.33. Each line's discount includes its share.
+- **The invoice records** `discount_total`, its bill-level part (`invoice_discount`), the overall `discount_percent`, and who approved it.
+
+**Approval** (Settings → Business → Discounts; `GET`/`PATCH /api/v1/discount-settings`): bills discounted by more than `discount_approval_percent` need approval. Empty means no limit, which is the default. When `create_invoice` sees a bill above the limit:
+
+1. If the person billing holds `core.discount.approve` in that branch (owners, admins, branch managers), they approve it themselves.
+2. Otherwise they need a **one-time approval code** (`discountApprovalCode`). A manager creates it under Invoices → "Approve a discount", or with `POST /api/v1/discount-approvals { branchId, maxPercent }`. A code:
+   - covers one branch, up to a percentage;
+   - is valid 15 minutes and works once;
+   - is shown once and stored only as a SHA-256 hash (`discount_approval_codes`, service-only).
+3. Otherwise the bill is refused with `403 FORBIDDEN` and `details.approval { reason, percent, limit }` (MZ021), so the billing screen can ask for a code.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).

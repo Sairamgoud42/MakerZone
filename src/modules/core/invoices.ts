@@ -5,6 +5,8 @@
  */
 import { z } from "zod";
 
+import { billDiscountSchema } from "./discounts";
+
 export const INVOICE_STATUSES = ["unpaid", "partially_paid", "paid", "cancelled"] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
@@ -41,7 +43,10 @@ export const invoiceLineSchema = z
     description: optionalText(z.string().trim().max(200)),
     qty: optionalNumber(z.coerce.number().gt(0).max(100_000)),
     unitPrice: optionalAmount,
+    /** An amount off this line… */
     discount: optionalAmount,
+    /** …or a percentage of it (not both). */
+    discountPercent: optionalNumber(z.coerce.number().min(0).max(100)),
     taxRateId: optionalUuid("Choose a tax rate."),
     priceIncludesTax: z.boolean().nullable().optional(),
     hsnSac: optionalText(
@@ -55,6 +60,9 @@ export const invoiceLineSchema = z
   .strict()
   .refine((l) => l.serviceId || (l.description && l.unitPrice !== undefined), {
     error: "Choose a service, or describe the item and give its price.",
+  })
+  .refine((l) => l.discount === undefined || l.discountPercent === undefined, {
+    error: "Give a discount amount or a percentage, not both.",
   });
 export type InvoiceLineInput = z.infer<typeof invoiceLineSchema>;
 
@@ -89,6 +97,10 @@ export const createInvoiceSchema = z
       .max(500, { error: "Use at most 500 lines." }),
     notes: optionalText(z.string().trim().max(1000)),
     idempotencyKey: z.string().trim().min(1).max(100).optional(),
+    /** A discount on the whole bill, shared over the lines before tax. */
+    discount: billDiscountSchema.optional(),
+    /** Needed when the bill's discount is above the business's limit. */
+    discountApprovalCode: optionalText(z.string().trim().max(20)),
   })
   .strict();
 export type CreateInvoiceInput = z.infer<typeof createInvoiceSchema>;

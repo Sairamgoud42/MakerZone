@@ -17,6 +17,13 @@ export {
   type ServiceCategory,
 } from "./services/catalog";
 export {
+  getDiscountSettings,
+  issueDiscountApproval,
+  updateDiscountSettings,
+  type DiscountApproval,
+  type DiscountSettings,
+} from "./services/discounts";
+export {
   getBusinessToday,
   getPayment,
   getPaymentSummary,

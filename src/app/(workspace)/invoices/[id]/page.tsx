@@ -127,7 +127,9 @@ function Party({
 function Totals({ invoice }: { invoice: Invoice }) {
   const money = (n: number) => formatMoney(n, invoice.currency);
   const rows: [string, number][] = [["Taxable value", invoice.subtotal]];
-  if (invoice.discountTotal > 0) rows.unshift(["Discount", -invoice.discountTotal]);
+  if (invoice.discountTotal > 0) {
+    rows.unshift([`Discount (${invoice.discountPercent}%)`, -invoice.discountTotal]);
+  }
   if (invoice.supply === "inter") rows.push(["IGST", invoice.igstTotal]);
   else if (invoice.supply === "intra") {
     rows.push(["CGST", invoice.cgstTotal], ["SGST", invoice.sgstTotal]);
@@ -281,6 +283,13 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
         </div>
 
         <Totals invoice={invoice} />
+        {(invoice.invoiceDiscount > 0 || invoice.discountApproved) && (
+          <p className="text-right text-xs text-muted-foreground">
+            {invoice.invoiceDiscount > 0 &&
+              `Includes a bill discount of ${money(invoice.invoiceDiscount)}, shared across the items before tax. `}
+            {invoice.discountApproved && "Discount approved by a manager."}
+          </p>
+        )}
 
         {invoice.notes && <p className="text-sm text-muted-foreground">{invoice.notes}</p>}
         {!taxed && (

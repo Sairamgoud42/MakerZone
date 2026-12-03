@@ -71,6 +71,51 @@ describe("createInvoice", () => {
           }),
     );
   });
+
+  it("sends a bill discount, line percentages and the approval code", async () => {
+    const c = client({ rpc: { data: "inv-2", error: null } });
+    await createInvoice(c.client, "t-1", {
+      branchId: "b-1",
+      lines: [{ serviceId: "s-1", discountPercent: 10 }],
+      discount: { percent: 5 },
+      discountApprovalCode: "ABCD-EFGH",
+    });
+    expect(c.rpc).toHaveBeenCalledWith("create_invoice", {
+      p_tenant_id: "t-1",
+      p_data: {
+        branch_id: "b-1",
+        discount: { percent: 5 },
+        discount_approval_code: "ABCD-EFGH",
+        lines: [{ service_id: "s-1", discount_percent: 10 }],
+      },
+    });
+  });
+
+  it.each([
+    [
+      '{"reason" : "needs_approval", "percent" : 15.00, "limit" : 10.00}',
+      "Discounts above 10% need a manager's approval (this bill is 15% off). Enter an approval code.",
+    ],
+    [
+      '{"reason" : "code_limit", "percent" : 15.00, "limit" : 12.00}',
+      "That approval code covers discounts up to 12%; this bill is 15% off.",
+    ],
+    [
+      '{"reason" : "invalid_code", "percent" : 15.00, "limit" : 10.00}',
+      "That approval code is wrong, used or expired.",
+    ],
+  ])("explains a discount that needs approval (%s)", async (details, message) => {
+    const c = client({
+      rpc: { data: null, error: { code: "MZ021", message: "approval", details } },
+    });
+    await rejectsWith(
+      createInvoice(c.client, "t-1", { branchId: "b-1", lines: [{ serviceId: "s-1" }] }),
+      (e) =>
+        e.code === "FORBIDDEN" &&
+        e.message === message &&
+        (e.details?.issues as { path: string }[])[0].path === "discountApprovalCode",
+    );
+  });
 });
 
 describe("cancelInvoice", () => {

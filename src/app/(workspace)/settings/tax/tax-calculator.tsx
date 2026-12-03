@@ -31,6 +31,8 @@ interface CalculatorValues {
   branchId: string;
   placeOfSupply: string;
   lines: LineValues[];
+  billDiscountKind: "amount" | "percent";
+  billDiscount: string;
 }
 
 const EMPTY_LINE: LineValues = {
@@ -60,6 +62,8 @@ export function TaxCalculator({
       branchId: branches[0]?.id ?? "",
       placeOfSupply: "",
       lines: [{ ...EMPTY_LINE, taxRateId: rates[0]?.id ?? "" }],
+      billDiscountKind: "percent",
+      billDiscount: "",
     },
   });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
@@ -77,6 +81,14 @@ export function TaxCalculator({
           taxRateId: l.taxRateId,
           priceIncludesTax: l.priceIncludesTax === "" ? null : l.priceIncludesTax === "yes",
         })),
+        ...(values.billDiscount.trim()
+          ? {
+              discount:
+                values.billDiscountKind === "percent"
+                  ? { percent: values.billDiscount }
+                  : { amount: values.billDiscount },
+            }
+          : {}),
       });
       if (!response.ok) {
         setResult(null);
@@ -200,6 +212,24 @@ export function TaxCalculator({
           </tbody>
         </table>
       </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">Bill discount</span>
+        <input
+          aria-label="Bill discount"
+          inputMode="decimal"
+          placeholder="None"
+          className="h-8 w-24 rounded-md border border-input bg-transparent px-2"
+          {...form.register("billDiscount")}
+        />
+        <select
+          aria-label="Bill discount as"
+          className="h-8 rounded-md border border-input bg-transparent px-2"
+          {...form.register("billDiscountKind")}
+        >
+          <option value="percent">%</option>
+          <option value="amount">{currency}</option>
+        </select>
+      </div>
       <div className="flex gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => append({ ...EMPTY_LINE })}>
           Add a line
@@ -253,6 +283,12 @@ export function TaxCalculator({
             </tbody>
           </table>
           <dl className="ml-auto grid grid-cols-2 gap-x-6 gap-y-1 text-right tabular-nums">
+            {result.discountTotal > 0 && (
+              <>
+                <dt className="text-muted-foreground">Discount ({result.discountPercent}%)</dt>
+                <dd>{money(-result.discountTotal)}</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Taxable value</dt>
             <dd>{money(result.subtotal)}</dd>
             <dt className="text-muted-foreground">Tax</dt>
