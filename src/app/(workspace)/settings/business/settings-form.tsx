@@ -187,7 +187,7 @@ export function SettingsForm({
           />
           <FormField
             label="Invoice number prefix"
-            hint="Invoices are numbered like INV-0001."
+            hint="The starting point for each branch's numbering (Settings → Numbering), e.g. INV/26-27/0001."
             error={errors.invoicePrefix?.message}
             {...form.register("invoicePrefix")}
           />
@@ -200,7 +200,8 @@ export function SettingsForm({
             <span>
               Start invoice numbers again each financial year
               <span className="block text-muted-foreground">
-                GST requires numbers to be unique within a financial year.
+                The default for new branches. GST requires numbers to be unique within a financial
+                year.
               </span>
             </span>
           </label>

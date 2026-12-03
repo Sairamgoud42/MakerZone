@@ -17,6 +17,11 @@ export {
   type ServiceCategory,
 } from "./services/catalog";
 export {
+  listDocumentNumbering,
+  setDocumentSeries,
+  type BranchNumbering,
+} from "./services/numbering";
+export {
   calculateTax,
   createTaxRate,
   getTaxSettings,

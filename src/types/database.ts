@@ -132,6 +132,54 @@ export type Database = {
           },
         ];
       };
+      document_series: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          doc_type: string;
+          include_fy: boolean;
+          padding: number;
+          prefix: string;
+          reset_yearly: boolean;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          doc_type: string;
+          include_fy?: boolean;
+          padding?: number;
+          prefix: string;
+          reset_yearly?: boolean;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          doc_type?: string;
+          include_fy?: boolean;
+          padding?: number;
+          prefix?: string;
+          reset_yearly?: boolean;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "document_series_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       files: {
         Row: {
           bucket: string;
@@ -2068,6 +2116,10 @@ export type Database = {
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       delete_service: { Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
+      document_numbering: {
+        Args: { p_doc_type?: string; p_tenant_id: string };
+        Returns: Json;
+      };
       enqueue_notification: {
         Args: {
           p_channel: string;
@@ -2143,6 +2195,10 @@ export type Database = {
       set_branding_file: {
         Args: { p_kind: string; p_path: string; p_tenant_id: string };
         Returns: string;
+      };
+      set_document_series: {
+        Args: { p_branch_id: string; p_config: Json; p_doc_type: string; p_tenant_id: string };
+        Returns: undefined;
       };
       set_enabled_modules: {
         Args: { p_module_keys: string[]; p_tenant_id: string };

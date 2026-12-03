@@ -46,6 +46,18 @@ export {
   type UpdateTaxRateInput,
 } from "./tax";
 export {
+  DOCUMENT_TYPES,
+  DOCUMENT_TYPE_LABELS,
+  FY_PART_LENGTH,
+  MAX_DOCUMENT_NUMBER,
+  documentSeriesSchema,
+  documentTypeSchema,
+  formatDocumentNumber,
+  fyPart,
+  type DocumentSeriesInput,
+  type DocumentType,
+} from "./numbering";
+export {
   STAFF_COLOURS,
   createStaffSchema,
   listStaffQuerySchema,
