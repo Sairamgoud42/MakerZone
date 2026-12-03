@@ -498,6 +498,23 @@ It returns:
 
 Tested in `supabase/tests/database/040_tax.test.sql`.
 
+## Document numbering
+
+Each branch numbers invoices, credit notes and receipts with its own series (FR-CORE-06, §8.H). GST requires numbers to be at most **16 characters** (letters, digits, `/` and `-`), consecutive, and **unique per GSTIN per financial year**. Branches in the same state share a GSTIN, so each branch needs its own prefix. The settings live at `/settings/numbering`.
+
+| Endpoint                                           | Does                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /api/v1/document-series?docType=invoice`      | each active branch's series, the financial year, the next number (preview) |
+| `PUT /api/v1/document-series/{branchId}/{docType}` | `{ prefix, includeFy, padding, resetYearly }`                              |
+
+- **A series** (`document_series`) is a prefix, whether the financial year follows it, the minimum digits, and whether to restart every year or continue: `GLW/` + `26-27/` + `0001` = `GLW/26-27/0001`.
+  - Prefixes never end in a digit and differ between branches, so two branches can't produce the same number.
+  - A prefix another branch already numbered with this year is refused (MZ019).
+- **Defaults:** the first time numbers are needed, every active branch gets a series. The default branch gets the business's invoice prefix (Settings → Business, `INV/` if none), and the others get `INV2/`, `INV3/` and so on. The year is included when it still fits with 4 digits.
+- **Financial year:** `app_private.financial_year()` uses the business's `fy_start_month` and time zone (31 March 23:30 IST is still 2026-27).
+- **Taking a number:** `app_private.take_document_number(tenant, branch, type, at)` is what invoices (6.6) will call, inside their own transaction. It creates the year's counter (`document_sequences`) when needed (from 1, or continuing last year's count) and takes the next value under a row lock. A rolled-back document gives its number back, so numbers never skip.
+- **Changing a series** applies at once: this year's counter continues with the new prefix and digits.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
