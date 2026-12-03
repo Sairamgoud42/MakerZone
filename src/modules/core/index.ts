@@ -46,6 +46,22 @@ export {
   type UpdateTaxRateInput,
 } from "./tax";
 export {
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_PAGE_SIZE,
+  listPaymentsQuerySchema,
+  paymentEntrySchema,
+  paymentSummaryQuerySchema,
+  recordPaymentsSchema,
+  reversePaymentSchema,
+  type ListPaymentsQuery,
+  type PaymentEntryInput,
+  type PaymentMethod,
+  type PaymentSummaryQuery,
+  type RecordPaymentsInput,
+  type ReversePaymentInput,
+} from "./payments";
+export {
   INVOICE_PAGE_SIZE,
   INVOICE_STATUSES,
   INVOICE_STATUS_LABELS,

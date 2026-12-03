@@ -922,6 +922,111 @@ export type Database = {
           },
         ];
       };
+      payments: {
+        Row: {
+          amount: number;
+          batch_id: string;
+          branch_id: string;
+          created_at: string;
+          customer_id: string | null;
+          id: string;
+          idempotency_key: string | null;
+          invoice_id: string;
+          method: string;
+          notes: string | null;
+          provider: string;
+          provider_payment_id: string | null;
+          received_at: string;
+          received_by: string | null;
+          received_on: string;
+          reference: string | null;
+          reverse_reason: string | null;
+          reversed_at: string | null;
+          reversed_by: string | null;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          batch_id: string;
+          branch_id: string;
+          created_at?: string;
+          customer_id?: string | null;
+          id?: string;
+          idempotency_key?: string | null;
+          invoice_id: string;
+          method: string;
+          notes?: string | null;
+          provider?: string;
+          provider_payment_id?: string | null;
+          received_at?: string;
+          received_by?: string | null;
+          received_on: string;
+          reference?: string | null;
+          reverse_reason?: string | null;
+          reversed_at?: string | null;
+          reversed_by?: string | null;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          batch_id?: string;
+          branch_id?: string;
+          created_at?: string;
+          customer_id?: string | null;
+          id?: string;
+          idempotency_key?: string | null;
+          invoice_id?: string;
+          method?: string;
+          notes?: string | null;
+          provider?: string;
+          provider_payment_id?: string | null;
+          received_at?: string;
+          received_by?: string | null;
+          received_on?: string;
+          reference?: string | null;
+          reverse_reason?: string | null;
+          reversed_at?: string | null;
+          reversed_by?: string | null;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "payments_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "payments_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "payments_invoice_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "payments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_file_id: string | null;
@@ -2416,6 +2521,10 @@ export type Database = {
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
+      payment_summary: {
+        Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
+        Returns: Json;
+      };
       platform_notice: { Args: Record<PropertyKey, never>; Returns: Json };
       provision_tenant: {
         Args: {
@@ -2444,6 +2553,10 @@ export type Database = {
         };
         Returns: string;
       };
+      record_payments: {
+        Args: { p_idempotency_key?: string; p_invoice_id: string; p_payments: Json };
+        Returns: Json;
+      };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };
         Returns: undefined;
@@ -2451,6 +2564,10 @@ export type Database = {
       resend_invitation: {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;
+      };
+      reverse_payment: {
+        Args: { p_payment_id: string; p_reason: string };
+        Returns: undefined;
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       search_customers: {

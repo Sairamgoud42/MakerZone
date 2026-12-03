@@ -5,12 +5,87 @@ import { Suspense } from "react";
 import { z } from "zod";
 
 import { isAppError } from "@/lib/errors";
-import { GST_STATES, formatMoney } from "@/modules/core";
-import { getInvoice, type Invoice, type InvoiceParty } from "@/modules/core/server";
+import { GST_STATES, PAYMENT_METHOD_LABELS, formatMoney } from "@/modules/core";
+import {
+  getInvoice,
+  listInvoicePayments,
+  type Invoice,
+  type InvoiceParty,
+  type Payment,
+} from "@/modules/core/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { InvoiceStatusBadge } from "../status-badge";
 import { CancelInvoice } from "./cancel-invoice";
+import { RecordPayment } from "./record-payment";
+import { ReversePayment } from "./reverse-payment";
+
+const TIME = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+
+function Payments({
+  invoice,
+  payments,
+  canRecord,
+  canReverse,
+}: {
+  invoice: Invoice;
+  payments: Payment[];
+  canRecord: boolean;
+  canReverse: boolean;
+}) {
+  const balance = invoice.grandTotal - invoice.amountPaid;
+  const money = (n: number) => formatMoney(n, invoice.currency);
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-medium">
+          Payments
+          {invoice.status !== "cancelled" && balance > 0 && (
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {money(balance)} due
+            </span>
+          )}
+        </h2>
+        {canRecord && balance > 0 && (
+          <RecordPayment invoiceId={invoice.id} balance={balance} currency={invoice.currency} />
+        )}
+      </div>
+      {payments.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No payments yet.</p>
+      ) : (
+        <ul className="flex flex-col divide-y text-sm">
+          {payments.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-3 py-2">
+              <span className={p.status === "reversed" ? "line-through" : "font-medium"}>
+                {PAYMENT_METHOD_LABELS[p.method]}
+              </span>
+              <span className="text-muted-foreground">{TIME.format(new Date(p.receivedAt))}</span>
+              {p.reference && <span className="text-muted-foreground">Ref {p.reference}</span>}
+              {p.status === "reversed" && (
+                <span className="text-xs text-muted-foreground">Reversed: {p.reverseReason}</span>
+              )}
+              <span
+                className={`ml-auto tabular-nums ${p.status === "reversed" ? "text-muted-foreground line-through" : ""}`}
+              >
+                {money(p.amount)}
+              </span>
+              {canReverse && p.status === "completed" && (
+                <ReversePayment
+                  paymentId={p.id}
+                  label={`${PAYMENT_METHOD_LABELS[p.method]} ${money(p.amount)}`}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export const metadata: Metadata = { title: "Invoice" };
 
@@ -96,12 +171,19 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
     throw error;
   }
 
+  const active = ctx.tenant.status === "active";
+  const inBranch =
+    ctx.membership.allBranches || ctx.membership.branchIds.includes(invoice.branchId);
   const canCancel =
     invoice.status !== "cancelled" &&
     invoice.amountPaid === 0 &&
-    ctx.tenant.status === "active" &&
-    ctx.permissions.has("core.invoice.update") &&
-    (ctx.membership.allBranches || ctx.membership.branchIds.includes(invoice.branchId));
+    active &&
+    inBranch &&
+    ctx.permissions.has("core.invoice.update");
+  const canSeePayments = ctx.permissions.has("core.payment.view");
+  const payments = canSeePayments
+    ? await listInvoicePayments(ctx.client, ctx.tenant.id, invoice.id)
+    : [];
   const money = (n: number) => formatMoney(n, invoice.currency);
   const taxed = invoice.docType === "tax_invoice";
 
@@ -207,6 +289,20 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
           </p>
         )}
       </article>
+
+      {canSeePayments && (
+        <Payments
+          invoice={invoice}
+          payments={payments}
+          canRecord={
+            invoice.status !== "cancelled" &&
+            active &&
+            inBranch &&
+            ctx.permissions.has("core.payment.create")
+          }
+          canReverse={active && inBranch && ctx.permissions.has("core.payment.update")}
+        />
+      )}
     </>
   );
 }

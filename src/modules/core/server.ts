@@ -17,6 +17,19 @@ export {
   type ServiceCategory,
 } from "./services/catalog";
 export {
+  getBusinessToday,
+  getPayment,
+  getPaymentSummary,
+  listInvoicePayments,
+  listPayments,
+  recordPayments,
+  reversePayment,
+  type Payment,
+  type PaymentPage,
+  type PaymentSummary,
+  type PaymentsRecorded,
+} from "./services/payments";
+export {
   cancelInvoice,
   createInvoice,
   getInvoice,

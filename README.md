@@ -544,6 +544,30 @@ If anything fails, nothing is stored and no number is used.
 - **Visibility:** RLS shows invoices only in branches where the caller holds `core.invoice.view` (`app_private.branch_ids_with_permission`). Lines follow their invoice.
 - **Links:** `source_type` / `source_id` will link an appointment or order to its invoice (one live invoice each).
 
+## Payments
+
+Payments against invoices (FR-CORE-07). Code: `src/modules/core` (`payments.ts`, `services/payments.ts`).
+
+- **On the invoice page:** "Record payment" takes one payment or a **split** (cash + UPI …) and shows what is still due. "Reverse" is for a payment recorded by mistake.
+- **`/payments`:** the day's (or a range's) collections, with totals by method for closing the till.
+
+| Endpoint                                      | Does                                                                  | Permission (in the branch)     |
+| --------------------------------------------- | --------------------------------------------------------------------- | ------------------------------ |
+| `GET` / `POST /api/v1/invoices/{id}/payments` | the invoice's payments; record `{ payments: [...], idempotencyKey? }` | `core.payment.view` / `create` |
+| `GET /api/v1/payments`                        | `?invoiceId=&branchId=&method=&from=&to=&page=`, newest first         | `core.payment.view`            |
+| `GET /api/v1/payments/summary`                | `?from=&to=&branchId=` (up to a year): totals by method               | `core.payment.view`            |
+| `POST /api/v1/payments/{id}/reverse`          | `{ reason }`                                                          | `core.payment.update`          |
+
+- **`record_payments()`** is one transaction that locks the invoice. It records each part, never more than the balance, and moves `amount_paid` and the status (`unpaid` → `partially_paid` → `paid`). It refuses cancelled invoices.
+  - The parts of a split share a `batch_id`.
+  - Repeating a request with the same `idempotencyKey` returns the first batch, so a double click records once.
+- **Methods:** cash, UPI, card, bank transfer, cheque, online, other. Wallet and membership payments need balances (CR); gateway payments (`provider`, `provider_payment_id`) come with Razorpay.
+- **Never deleted or edited:**
+  - `reverse_payment()` marks a payment reversed with the reason and makes its amount due again.
+  - Once all of an invoice's payments are reversed, it can be cancelled.
+- **Day totals:** each payment stores the business's local date (`received_on`). `payment_summary()` sums completed payments in `numeric`, only in branches the caller may see.
+- **Visibility:** RLS shows payments only in branches where the caller holds `core.payment.view`. Branch staff take payments at their own branch only. Reversing needs `core.payment.update` (owners, admins, accountants).
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).

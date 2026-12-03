@@ -1,0 +1,198 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
+
+import { applyActionError } from "@/components/forms/apply-action-error";
+import { FormError } from "@/components/forms/form-error";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  PAYMENT_METHODS,
+  PAYMENT_METHOD_LABELS,
+  formatMoney,
+  type PaymentMethod,
+} from "@/modules/core";
+
+import { recordPaymentsAction } from "../actions";
+
+interface Row {
+  method: PaymentMethod;
+  amount: string;
+  reference: string;
+}
+
+const CELL = "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm";
+
+/** Whole paise, so the remaining-balance hint never shows float noise. */
+const paise = (value: string | number) => {
+  const n = Number(String(value).replace(/,/g, ""));
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
+
+/**
+ * One payment or a split (cash + UPI …) against the balance. The database
+ * refuses more than the balance; the idempotency key makes a double click
+ * record once.
+ */
+export function RecordPayment({
+  invoiceId,
+  balance,
+  currency,
+}: {
+  invoiceId: string;
+  balance: number;
+  currency: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [pending, startTransition] = useTransition();
+  const form = useForm<{ rows: Row[] }>({
+    defaultValues: { rows: [{ method: "cash", amount: balance.toFixed(2), reference: "" }] },
+  });
+  const { fields, append, remove } = useFieldArray({ control: form.control, name: "rows" });
+  const rows = useWatch({ control: form.control, name: "rows" });
+  const remaining = paise(balance) - rows.reduce((sum, r) => sum + paise(r.amount), 0);
+
+  const onSubmit = form.handleSubmit((values) =>
+    startTransition(async () => {
+      const result = await recordPaymentsAction(invoiceId, {
+        idempotencyKey: key,
+        payments: values.rows.map((r) => ({
+          method: r.method,
+          amount: r.amount,
+          reference: r.reference,
+        })),
+      });
+      if (!result.ok) {
+        applyActionError(form, result.error);
+        return;
+      }
+      setOpen(false);
+      setKey(crypto.randomUUID());
+      toast.success(
+        result.data.status === "paid"
+          ? "Paid in full."
+          : `Payment recorded. ${formatMoney(result.data.balance, currency)} still due.`,
+      );
+    }),
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          form.reset({ rows: [{ method: "cash", amount: balance.toFixed(2), reference: "" }] });
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button size="sm">Record payment</Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl">
+        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>Record payment</DialogTitle>
+            <DialogDescription>
+              {formatMoney(balance, currency)} due. Split it across methods if the customer pays
+              part in cash and part by UPI.
+            </DialogDescription>
+          </DialogHeader>
+          <FormError
+            message={
+              form.formState.errors.root?.server?.message ??
+              (form.formState.errors as { payments?: { message?: string } }).payments?.message
+            }
+          />
+          <div className="flex flex-col gap-2">
+            {fields.map((field, i) => (
+              <div
+                key={field.id}
+                className="grid grid-cols-[1fr_1fr_1.3fr_auto] items-center gap-2"
+              >
+                <select
+                  aria-label={`Payment ${i + 1} method`}
+                  className={CELL}
+                  {...form.register(`rows.${i}.method`)}
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {PAYMENT_METHOD_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  aria-label={`Payment ${i + 1} amount`}
+                  inputMode="decimal"
+                  className={CELL}
+                  {...form.register(`rows.${i}.amount`)}
+                />
+                <input
+                  aria-label={`Payment ${i + 1} reference`}
+                  placeholder="UPI ref, last 4 digits…"
+                  className={CELL}
+                  {...form.register(`rows.${i}.reference`)}
+                />
+                {fields.length > 1 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Remove payment ${i + 1}`}
+                    onClick={() => remove(i)}
+                  >
+                    ×
+                  </Button>
+                ) : (
+                  <span />
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center justify-between text-sm">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={fields.length >= 10 || remaining <= 0}
+              onClick={() =>
+                append({ method: "upi", amount: (remaining / 100).toFixed(2), reference: "" })
+              }
+            >
+              Split payment
+            </Button>
+            <span className={remaining < 0 ? "text-destructive" : "text-muted-foreground"}>
+              {remaining === 0
+                ? "Pays the invoice in full"
+                : remaining > 0
+                  ? `${formatMoney(remaining / 100, currency)} will still be due`
+                  : `${formatMoney(-remaining / 100, currency)} more than the balance`}
+            </span>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="ghost">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button type="submit" disabled={pending || remaining < 0}>
+              {pending ? "Recording…" : "Record"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
