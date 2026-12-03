@@ -9,6 +9,10 @@ validateEnv(process.env);
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Fonts the PDF adapter reads from disk (src/services/pdf), for each route that renders PDFs.
+  outputFileTracingIncludes: {
+    "/api/v1/invoices/*/pdf": ["./src/services/pdf/fonts/*.ttf"],
+  },
   turbopack: {
     rules: {
       "*.css": {

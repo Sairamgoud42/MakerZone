@@ -48,6 +48,7 @@ export {
   type InvoiceSeller,
   type InvoiceSummary,
 } from "./services/invoices";
+export { renderInvoicePdf, type InvoicePdf } from "./services/invoice-pdf";
 export {
   listDocumentNumbering,
   setDocumentSeries,

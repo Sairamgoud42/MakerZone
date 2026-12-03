@@ -54,7 +54,7 @@ export interface BrandingImage {
   path: string;
   mime: string;
   sizeBytes: number;
-  /** Signed URL, valid for an hour; null when signing failed. */
+  /** Signed URL, valid for an hour; null when signing failed or was not asked for. */
   url: string | null;
 }
 
@@ -69,7 +69,12 @@ export interface Branding {
   favicon: BrandingImage | null;
 }
 
-export async function getBranding(client: Client, tenantId: string): Promise<Branding> {
+/** `signUrls: false` skips the signed URLs (documents read the bytes instead). */
+export async function getBranding(
+  client: Client,
+  tenantId: string,
+  { signUrls = true }: { signUrls?: boolean } = {},
+): Promise<Branding> {
   const { data: row, error } = await client
     .from("tenant_branding")
     .select(
@@ -90,10 +95,13 @@ export async function getBranding(client: Client, tenantId: string): Promise<Bra
       .in("id", ids);
     if (files.error) throw brandingError(files.error);
     const rows = files.data ?? [];
-    const signed = await client.storage.from(BRANDING_BUCKET).createSignedUrls(
-      rows.map((f) => f.path),
-      SIGNED_URL_SECONDS,
-    );
+    const signed =
+      signUrls && rows.length > 0
+        ? await client.storage.from(BRANDING_BUCKET).createSignedUrls(
+            rows.map((f) => f.path),
+            SIGNED_URL_SECONDS,
+          )
+        : { data: [] };
     const urls = new Map(
       (signed.data ?? []).flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl]] : [])),
     );
@@ -119,6 +127,19 @@ export async function getBranding(client: Client, tenantId: string): Promise<Bra
     logo: (row.logo_file_id && images.get(row.logo_file_id)) || null,
     favicon: (row.favicon_file_id && images.get(row.favicon_file_id)) || null,
   };
+}
+
+/**
+ * An image's bytes, for documents such as PDF invoices. Null when it can't be
+ * read: a document is still produced, without the image.
+ */
+export async function downloadBrandingImage(
+  client: Client,
+  image: Pick<BrandingImage, "path" | "mime">,
+): Promise<{ data: Uint8Array; mime: string } | null> {
+  const { data, error } = await client.storage.from(BRANDING_BUCKET).download(image.path);
+  if (error || !data) return null;
+  return { data: new Uint8Array(await data.arrayBuffer()), mime: image.mime };
 }
 
 export async function updateBrandingSettings(
