@@ -195,6 +195,7 @@ create table public.invoice_items (
   line_total         numeric(12, 2) not null,
   created_at         timestamptz not null default now(),
 
+  constraint invoice_items_tenant_id_id_key unique (tenant_id, id),
   constraint invoice_items_invoice_fkey foreign key (tenant_id, invoice_id)
     references public.invoices (tenant_id, id) on delete restrict,
   constraint invoice_items_service_fkey foreign key (tenant_id, item_id)

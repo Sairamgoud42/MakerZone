@@ -148,7 +148,7 @@ select is(
 
 select lives_ok(
   $$ insert into ids values ('b2b', public.create_invoice(pg_temp.id('t1'), jsonb_build_object(
-       'branch_id', pg_temp.id('main'), 'buyer_gstin', '27aaaaa0000a1z5', 'bill_to', '{"name": "Acme Pvt Ltd"}',
+       'branch_id', pg_temp.id('main'), 'buyer_gstin', '27aaaaa0000a1z5', 'bill_to', '{"name": "Acme Pvt Ltd"}'::jsonb,
        'lines', jsonb_build_array(jsonb_build_object('service_id', pg_temp.id('cut')))))) $$,
   'a B2B invoice to a Maharashtra business');
 reset role;
