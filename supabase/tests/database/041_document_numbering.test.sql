@@ -57,6 +57,8 @@ insert into public.tenant_branches (id, tenant_id, name, code, is_active) values
   (pg_temp.id('closed'), pg_temp.id('t1'), 'Closed', 'CLOSED', false);
 update public.tenant_settings set invoice_settings = '{"prefix": "ABCDEFGH"}' where tenant_id = pg_temp.id('t2');
 insert into vals values ('fy', app_private.financial_year(pg_temp.id('t1'), now()));
+-- Signed-in users can't call app_private, so this year's part is computed here.
+insert into vals values ('fy_part', app_private.fy_part(pg_temp.val('fy')));
 
 insert into public.tenant_users (id, tenant_id, user_id, all_branches, joined_at) values
   ('00000000-0000-0000-0000-00000000c104', pg_temp.id('t1'), '00000000-0000-0000-0000-000000004104', true, now());
@@ -150,7 +152,7 @@ select is(pg_temp.val('main_now'),
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000004101'); end $$;
 select throws_ok(
   format($$ select public.set_document_series(pg_temp.id('t1'), pg_temp.id('north'), 'invoice',
-              '{"prefix": "MAIN/%s", "include_fy": false}') $$, app_private.fy_part(pg_temp.val('fy'))),
+              '{"prefix": "MAIN/%s", "include_fy": false}') $$, pg_temp.val('fy_part')),
   'MZ019', null, 'a prefix another branch numbered with this year is refused');
 select lives_ok(
   $$ select public.set_document_series(pg_temp.id('t1'), pg_temp.id('north'), 'invoice',
