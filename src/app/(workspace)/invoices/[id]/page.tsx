@@ -1,0 +1,225 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { z } from "zod";
+
+import { isAppError } from "@/lib/errors";
+import { GST_STATES, formatMoney } from "@/modules/core";
+import { getInvoice, type Invoice, type InvoiceParty } from "@/modules/core/server";
+
+import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { InvoiceStatusBadge } from "../status-badge";
+import { CancelInvoice } from "./cancel-invoice";
+
+export const metadata: Metadata = { title: "Invoice" };
+
+const DATE = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "UTC" });
+const stateName = (code: string | null | undefined) =>
+  code ? (GST_STATES.find((s) => s.code === code)?.name ?? code) : null;
+
+function addressLines(address: Record<string, string> | undefined): string[] {
+  if (!address) return [];
+  const cityLine = [address.city, address.state, address.pincode].filter(Boolean).join(", ");
+  return [address.line1, address.line2, cityLine].filter((l): l is string => Boolean(l));
+}
+
+function Party({
+  title,
+  party,
+  gstin,
+}: {
+  title: string;
+  party: InvoiceParty;
+  gstin?: string | null;
+}) {
+  return (
+    <div className="flex flex-col gap-0.5 text-sm">
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        {title}
+      </span>
+      <span className="font-medium">{party.name ?? "Walk-in customer"}</span>
+      {addressLines(party.address).map((line) => (
+        <span key={line}>{line}</span>
+      ))}
+      {party.phone && <span>{party.phone}</span>}
+      {party.email && <span>{party.email}</span>}
+      {gstin && <span>GSTIN {gstin}</span>}
+    </div>
+  );
+}
+
+function Totals({ invoice }: { invoice: Invoice }) {
+  const money = (n: number) => formatMoney(n, invoice.currency);
+  const rows: [string, number][] = [["Taxable value", invoice.subtotal]];
+  if (invoice.discountTotal > 0) rows.unshift(["Discount", -invoice.discountTotal]);
+  if (invoice.supply === "inter") rows.push(["IGST", invoice.igstTotal]);
+  else if (invoice.supply === "intra") {
+    rows.push(["CGST", invoice.cgstTotal], ["SGST", invoice.sgstTotal]);
+  }
+  if (invoice.cessTotal > 0) rows.push(["Cess", invoice.cessTotal]);
+  if (invoice.roundOff !== 0) rows.push(["Round-off", invoice.roundOff]);
+  return (
+    <dl className="ml-auto grid w-full max-w-xs grid-cols-2 gap-x-6 gap-y-1 text-sm tabular-nums">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="text-right">{money(value)}</dd>
+        </div>
+      ))}
+      <dt className="border-t pt-1 font-semibold">Total</dt>
+      <dd className="border-t pt-1 text-right font-semibold">{money(invoice.grandTotal)}</dd>
+      {invoice.status !== "cancelled" && invoice.amountPaid > 0 && (
+        <>
+          <dt className="text-muted-foreground">Paid</dt>
+          <dd className="text-right">{money(invoice.amountPaid)}</dd>
+          <dt className="font-medium">Balance</dt>
+          <dd className="text-right font-medium">
+            {money(invoice.grandTotal - invoice.amountPaid)}
+          </dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
+async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
+  const { id } = await params;
+  const ctx = await requireWorkspacePage(`/invoices/${id}`);
+  if (!ctx.permissions.has("core.invoice.view") || !z.uuid().safeParse(id).success) notFound();
+
+  let invoice: Invoice;
+  try {
+    invoice = await getInvoice(ctx.client, ctx.tenant.id, id);
+  } catch (error) {
+    if (isAppError(error) && error.code === "NOT_FOUND") notFound();
+    throw error;
+  }
+
+  const canCancel =
+    invoice.status !== "cancelled" &&
+    invoice.amountPaid === 0 &&
+    ctx.tenant.status === "active" &&
+    ctx.permissions.has("core.invoice.update") &&
+    (ctx.membership.allBranches || ctx.membership.branchIds.includes(invoice.branchId));
+  const money = (n: number) => formatMoney(n, invoice.currency);
+  const taxed = invoice.docType === "tax_invoice";
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-3 font-heading text-2xl font-semibold tracking-tight">
+          <span className="font-mono">{invoice.invoiceNumber}</span>
+          <InvoiceStatusBadge status={invoice.status} />
+        </h1>
+        {canCancel && <CancelInvoice id={invoice.id} number={invoice.invoiceNumber} />}
+      </div>
+      {invoice.status === "cancelled" && (
+        <p role="status" className="rounded-lg border p-3 text-sm">
+          Cancelled{invoice.cancelledAt ? ` on ${DATE.format(new Date(invoice.cancelledAt))}` : ""}:{" "}
+          {invoice.cancelReason}
+        </p>
+      )}
+
+      <article className="flex flex-col gap-6 rounded-lg border bg-card p-6">
+        <header className="flex flex-wrap justify-between gap-6">
+          <div className="flex flex-col gap-0.5 text-sm">
+            <span className="font-heading text-lg font-semibold">
+              {invoice.seller.legalName ?? invoice.seller.displayName}
+            </span>
+            {invoice.seller.branchName && <span>{invoice.seller.branchName}</span>}
+            {addressLines(invoice.seller.address).map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+            {invoice.seller.gstin && <span>GSTIN {invoice.seller.gstin}</span>}
+            {invoice.seller.pan && !invoice.seller.gstin && <span>PAN {invoice.seller.pan}</span>}
+          </div>
+          <div className="flex flex-col gap-0.5 text-right text-sm">
+            <span className="font-heading text-lg font-semibold">
+              {taxed ? "Tax invoice" : "Bill of supply"}
+            </span>
+            <span>
+              No. <span className="font-mono">{invoice.invoiceNumber}</span>
+            </span>
+            <span>{DATE.format(new Date(`${invoice.invoiceDate}T00:00:00Z`))}</span>
+            {taxed && invoice.placeOfSupply && (
+              <span>
+                Place of supply: {stateName(invoice.placeOfSupply)} ({invoice.placeOfSupply})
+              </span>
+            )}
+          </div>
+        </header>
+
+        <Party title="Bill to" party={invoice.billTo} gstin={invoice.buyerGstin} />
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[40rem] text-sm">
+            <thead className="border-b text-left text-muted-foreground">
+              <tr>
+                <th className="py-2 font-medium">#</th>
+                <th className="py-2 font-medium">Item</th>
+                <th className="py-2 font-medium">HSN/SAC</th>
+                <th className="py-2 text-right font-medium">Qty</th>
+                <th className="py-2 text-right font-medium">Rate</th>
+                <th className="py-2 text-right font-medium">Discount</th>
+                <th className="py-2 text-right font-medium">Taxable</th>
+                {taxed && <th className="py-2 text-right font-medium">GST</th>}
+                <th className="py-2 text-right font-medium">Amount</th>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {invoice.lines.map((l) => (
+                <tr key={l.position} className="border-b last:border-0">
+                  <td className="py-2">{l.position}</td>
+                  <td className="py-2">{l.description}</td>
+                  <td className="py-2">{l.hsnSac ?? ""}</td>
+                  <td className="py-2 text-right">{l.qty}</td>
+                  <td className="py-2 text-right">{money(l.unitPrice)}</td>
+                  <td className="py-2 text-right">{l.discount > 0 ? money(l.discount) : ""}</td>
+                  <td className="py-2 text-right">{money(l.taxableValue)}</td>
+                  {taxed && (
+                    <td className="py-2 text-right">
+                      {l.taxRate > 0 ? (
+                        <>
+                          {money(l.cgst + l.sgst + l.igst + l.cess)}
+                          <span className="block text-xs text-muted-foreground">
+                            {l.taxRate}%{l.cessRate > 0 ? ` + ${l.cessRate}% cess` : ""}
+                          </span>
+                        </>
+                      ) : (
+                        ""
+                      )}
+                    </td>
+                  )}
+                  <td className="py-2 text-right">{money(l.lineTotal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <Totals invoice={invoice} />
+
+        {invoice.notes && <p className="text-sm text-muted-foreground">{invoice.notes}</p>}
+        {!taxed && (
+          <p className="text-xs text-muted-foreground">
+            The branch is not registered for GST, so no GST is charged.
+          </p>
+        )}
+      </article>
+    </>
+  );
+}
+
+export default function InvoicePage(props: PageProps<"/invoices/[id]">) {
+  return (
+    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
+      <Link href="/invoices" className="text-sm text-muted-foreground hover:text-foreground">
+        ← Invoices
+      </Link>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <InvoiceDetails {...props} />
+      </Suspense>
+    </div>
+  );
+}

@@ -515,6 +515,35 @@ Each branch numbers invoices, credit notes and receipts with its own series (FR-
 - **Taking a number:** `app_private.take_document_number(tenant, branch, type, at)` is what invoices (6.6) will call, inside their own transaction. It creates the year's counter (`document_sequences`) when needed (from 1, or continuing last year's count) and takes the next value under a row lock. A rolled-back document gives its number back, so numbers never skip.
 - **Changing a series** applies at once: this year's counter continues with the new prefix and digits.
 
+## Invoices
+
+Invoices and bills of supply (FR-CORE-06). Code: `src/modules/core` (`invoices.ts`, `services/invoices.ts`). Pages: `/invoices` (filters for status, branch, date and number) and `/invoices/{id}` (the invoice as printed, with a Cancel action). Raising invoices from the app comes with the billing screen (6.10); until then, use the API.
+
+| Endpoint                            | Does                                                              | Permission (in the invoice's branch) |
+| ----------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
+| `GET /api/v1/invoices`              | `?branchId=&status=&customerId=&from=&to=&q=&page=`, newest first | `core.invoice.view`                  |
+| `POST /api/v1/invoices`             | create (201)                                                      | `core.invoice.create`                |
+| `GET /api/v1/invoices/{id}`         | lines, GST split, seller and buyer snapshots                      | `core.invoice.view`                  |
+| `POST /api/v1/invoices/{id}/cancel` | `{ reason }`; 409 once payments were received                     | `core.invoice.update`                |
+
+`create_invoice()` does everything in one transaction:
+
+1. Checks the permission **in that branch**.
+2. Resolves each line. A catalogue service must be offered at the branch, and its description, branch price, tax rate, price basis and SAC fill in anything not sent. A custom line needs a description and a price.
+3. Runs the GST engine.
+4. Takes the next gap-free number.
+5. Stores the invoice, its lines and **snapshots** of the seller (business, branch, GSTIN, address) and the buyer (customer, or `billTo`).
+
+If anything fails, nothing is stored and no number is used.
+
+- **B2B:** `buyerGstin` makes the buyer's state the place of supply (IGST when it differs from the branch's state).
+- **Idempotency:** `idempotencyKey` makes retries safe. Repeating a create with the same key returns the first invoice.
+- **Never changed, never deleted:**
+  - Cancelling keeps the invoice and its number, with the reason. It is refused once payments were received (MZ020), so those need a refund (credit notes, CR) first.
+  - Payments (6.7) update `amount_paid` and the status (`unpaid` → `partially_paid` → `paid`).
+- **Visibility:** RLS shows invoices only in branches where the caller holds `core.invoice.view` (`app_private.branch_ids_with_permission`). Lines follow their invoice.
+- **Links:** `source_type` / `source_id` will link an appointment or order to its invoice (one live invoice each).
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
