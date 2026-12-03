@@ -406,6 +406,266 @@ export type Database = {
           },
         ];
       };
+      invoice_items: {
+        Row: {
+          cess: number;
+          cess_rate: number;
+          cgst: number;
+          created_at: string;
+          description: string;
+          discount: number;
+          gross: number;
+          hsn_sac: string | null;
+          id: string;
+          igst: number;
+          invoice_id: string;
+          item_id: string | null;
+          item_type: string;
+          line_total: number;
+          position: number;
+          price_includes_tax: boolean;
+          qty: number;
+          sgst: number;
+          staff_id: string | null;
+          tax_rate: number;
+          tax_rate_id: string | null;
+          taxable_value: number;
+          tenant_id: string;
+          unit_price: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          cess?: number;
+          cess_rate?: number;
+          cgst?: number;
+          created_at?: string;
+          description: string;
+          discount?: number;
+          gross: number;
+          hsn_sac?: string | null;
+          id?: string;
+          igst?: number;
+          invoice_id: string;
+          item_id?: string | null;
+          item_type: string;
+          line_total: number;
+          position: number;
+          price_includes_tax: boolean;
+          qty: number;
+          sgst?: number;
+          staff_id?: string | null;
+          tax_rate?: number;
+          tax_rate_id?: string | null;
+          taxable_value: number;
+          tenant_id: string;
+          unit_price: number;
+        };
+        Update: {
+          cess?: number;
+          cess_rate?: number;
+          cgst?: number;
+          created_at?: string;
+          description?: string;
+          discount?: number;
+          gross?: number;
+          hsn_sac?: string | null;
+          id?: string;
+          igst?: number;
+          invoice_id?: string;
+          item_id?: string | null;
+          item_type?: string;
+          line_total?: number;
+          position?: number;
+          price_includes_tax?: boolean;
+          qty?: number;
+          sgst?: number;
+          staff_id?: string | null;
+          tax_rate?: number;
+          tax_rate_id?: string | null;
+          taxable_value?: number;
+          tenant_id?: string;
+          unit_price?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoice_items_invoice_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoice_items_service_fkey";
+            columns: ["tenant_id", "item_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoice_items_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoice_items_tax_rate_fkey";
+            columns: ["tenant_id", "tax_rate_id"];
+            isOneToOne: false;
+            referencedRelation: "tax_rates";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      invoices: {
+        Row: {
+          amount_paid: number;
+          bill_to: NonNullable<Json>;
+          branch_id: string;
+          buyer_gstin: string | null;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          cess_total: number;
+          cgst_total: number;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          customer_id: string | null;
+          discount_total: number;
+          doc_type: string;
+          financial_year: string;
+          grand_total: number;
+          id: string;
+          idempotency_key: string | null;
+          igst_total: number;
+          invoice_date: string;
+          invoice_number: string;
+          issued_at: string;
+          notes: string | null;
+          place_of_supply: string | null;
+          round_off: number;
+          seller: NonNullable<Json>;
+          sgst_total: number;
+          source_id: string | null;
+          source_type: string | null;
+          status: string;
+          subtotal: number;
+          supply: string | null;
+          tax_rounding: string;
+          tax_total: number;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_paid?: number;
+          bill_to?: NonNullable<Json>;
+          branch_id: string;
+          buyer_gstin?: string | null;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          cess_total?: number;
+          cgst_total?: number;
+          created_at?: string;
+          created_by?: string | null;
+          currency: string;
+          customer_id?: string | null;
+          discount_total?: number;
+          doc_type: string;
+          financial_year: string;
+          grand_total: number;
+          id?: string;
+          idempotency_key?: string | null;
+          igst_total?: number;
+          invoice_date: string;
+          invoice_number: string;
+          issued_at?: string;
+          notes?: string | null;
+          place_of_supply?: string | null;
+          round_off?: number;
+          seller?: NonNullable<Json>;
+          sgst_total?: number;
+          source_id?: string | null;
+          source_type?: string | null;
+          status?: string;
+          subtotal: number;
+          supply?: string | null;
+          tax_rounding: string;
+          tax_total?: number;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          version?: number;
+        };
+        Update: {
+          amount_paid?: number;
+          bill_to?: NonNullable<Json>;
+          branch_id?: string;
+          buyer_gstin?: string | null;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          cess_total?: number;
+          cgst_total?: number;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          customer_id?: string | null;
+          discount_total?: number;
+          doc_type?: string;
+          financial_year?: string;
+          grand_total?: number;
+          id?: string;
+          idempotency_key?: string | null;
+          igst_total?: number;
+          invoice_date?: string;
+          invoice_number?: string;
+          issued_at?: string;
+          notes?: string | null;
+          place_of_supply?: string | null;
+          round_off?: number;
+          seller?: NonNullable<Json>;
+          sgst_total?: number;
+          source_id?: string | null;
+          source_type?: string | null;
+          status?: string;
+          subtotal?: number;
+          supply?: string | null;
+          tax_rounding?: string;
+          tax_total?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "invoices_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoices_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoices_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notification_logs: {
         Row: {
           detail: string | null;
@@ -2081,6 +2341,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_invoice: {
+        Args: { p_invoice_id: string; p_reason: string };
+        Returns: undefined;
+      };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;
@@ -2106,6 +2370,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      create_invoice: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_service: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_service_category: {
         Args: { p_name: string; p_tenant_id: string };

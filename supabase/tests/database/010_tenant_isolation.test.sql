@@ -70,6 +70,13 @@ begin
   -- Staff (6.2).
   insert into public.staff (id, tenant_id, display_name) values (p_tenant, p_tenant, 'Staff of ' || p_slug);
   insert into public.staff_branches (tenant_id, staff_id, branch_id) values (p_tenant, p_tenant, v_branch);
+  -- Invoices (6.6).
+  insert into public.invoices (id, tenant_id, branch_id, invoice_number, financial_year, invoice_date,
+                               doc_type, currency, tax_rounding, subtotal, grand_total)
+  values (p_tenant, p_tenant, v_branch, 'INV-1', '2026-27', current_date, 'bill_of_supply', 'INR', 'line', 100, 100);
+  insert into public.invoice_items (tenant_id, invoice_id, position, item_type, description, qty, unit_price,
+                                    gross, taxable_value, price_includes_tax, line_total)
+  values (p_tenant, p_tenant, 1, 'custom', 'Item', 1, 100, 100, 100, false, 100);
   -- Document numbering (6.5).
   insert into public.document_series (tenant_id, branch_id, doc_type, prefix)
   values (p_tenant, v_branch, 'invoice', 'INV/');

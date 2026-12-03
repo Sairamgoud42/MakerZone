@@ -243,6 +243,7 @@ const registry: Registry = {
     ],
     navTitle: "Business",
     nav: [
+      { label: "Invoices", href: "/invoices", permission: "core.invoice.view" },
       { label: "Customers", href: "/customers", permission: "core.customer.view" },
       { label: "Services", href: "/services", permission: "core.service.view" },
       { label: "Staff", href: "/staff", permission: "core.staff.view" },
