@@ -9,7 +9,9 @@ select plan(8);
 
 -- Tables that only service_role may touch: RLS on, deliberately without policies.
 create temp table service_only (name text);
-insert into service_only values ('public.outbox_events'), ('public.webhook_events'), ('public.idempotency_keys');
+insert into service_only values ('public.outbox_events'), ('public.webhook_events'), ('public.idempotency_keys'),
+  -- Discount approval codes (6.8): issued and used through functions only.
+  ('public.discount_approval_codes');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

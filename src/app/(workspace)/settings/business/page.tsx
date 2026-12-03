@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { publicEnv } from "@/lib/env/public";
 import { AppError } from "@/lib/errors";
+import { getDiscountSettings } from "@/modules/core/server";
 import { getBusinessSettings, requireAccess } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { DiscountSettingsForm } from "./discount-settings-form";
 import { ProfileForm } from "./profile-form";
 import { SettingsForm } from "./settings-form";
 
@@ -26,7 +28,10 @@ async function BusinessSettingsPage() {
     }
     throw error;
   }
-  const data = await getBusinessSettings(ctx.client, ctx.tenant.id);
+  const [data, discounts] = await Promise.all([
+    getBusinessSettings(ctx.client, ctx.tenant.id),
+    getDiscountSettings(ctx.client, ctx.tenant.id),
+  ]);
   const canEdit =
     ctx.permissions.has("business_admin.settings.update") && ctx.tenant.status === "active";
 
@@ -70,6 +75,22 @@ async function BusinessSettingsPage() {
             settings={data.settings}
             disabled={!canEdit}
             showBookingRules={ctx.enabledModules.has("appointments")}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Discounts</h2>
+          </CardTitle>
+          <CardDescription>
+            Discounts are taken off before tax, per line or on the whole bill.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DiscountSettingsForm
+            limit={discounts.discountApprovalPercent}
+            disabled={!canEdit || !ctx.membership.allBranches}
           />
         </CardContent>
       </Card>

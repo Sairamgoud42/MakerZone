@@ -7,6 +7,7 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 import { AppError } from "@/lib/errors";
 import { toAppErrorFromDatabase, type DatabaseErrorOptions } from "@/lib/supabase/errors";
@@ -63,8 +64,44 @@ const ERRORS: DatabaseErrorOptions = {
         message: "Payments were received for this invoice. Refund them before cancelling.",
         cause: e,
       }),
+    MZ021: (e) => discountApprovalError(e),
   },
 };
+
+const approvalDetail = z.object({
+  reason: z.enum(["needs_approval", "invalid_code", "code_limit"]),
+  percent: z.number(),
+  limit: z.number(),
+});
+
+/**
+ * 403 explaining what the discount needs; details.approval { reason,
+ * percent, limit } lets the billing screen ask for an approval code.
+ */
+function discountApprovalError(e: Parameters<typeof toAppErrorFromDatabase>[0]): AppError {
+  let detail: z.infer<typeof approvalDetail> | null = null;
+  try {
+    const parsed = approvalDetail.safeParse(JSON.parse(e.details ?? ""));
+    if (parsed.success) detail = parsed.data;
+  } catch {
+    // Not JSON: the generic message below.
+  }
+  const message = !detail
+    ? "This discount needs approval."
+    : detail.reason === "invalid_code"
+      ? "That approval code is wrong, used or expired."
+      : detail.reason === "code_limit"
+        ? `That approval code covers discounts up to ${detail.limit}%; this bill is ${detail.percent}% off.`
+        : `Discounts above ${detail.limit}% need a manager's approval (this bill is ${detail.percent}% off). Enter an approval code.`;
+  return new AppError("FORBIDDEN", {
+    message,
+    details: {
+      issues: [issue("discountApprovalCode", message)],
+      ...(detail ? { approval: detail } : {}),
+    },
+    cause: e,
+  });
+}
 
 const invoiceError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
   toAppErrorFromDatabase(error, ERRORS);
@@ -142,6 +179,12 @@ export interface Invoice extends InvoiceSummary {
   cessTotal: number;
   taxTotal: number;
   roundOff: number;
+  /** The bill-level part of discountTotal. */
+  invoiceDiscount: number;
+  /** discountTotal as a percentage of the value before discounts. */
+  discountPercent: number;
+  /** Someone with core.discount.approve approved it (above the limit). */
+  discountApproved: boolean;
   notes: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -267,6 +310,9 @@ export async function getInvoice(client: Client, tenantId: string, id: string): 
     cessTotal: num(data.cess_total),
     taxTotal: num(data.tax_total),
     roundOff: num(data.round_off),
+    invoiceDiscount: num(data.invoice_discount),
+    discountPercent: num(data.discount_percent),
+    discountApproved: data.discount_approved_by !== null,
     notes: data.notes,
     cancelledAt: data.cancelled_at,
     cancelReason: data.cancel_reason,
@@ -308,6 +354,7 @@ const toLine = (l: InvoiceLineInput) =>
     qty: l.qty,
     unit_price: l.unitPrice,
     discount: l.discount,
+    discount_percent: l.discountPercent,
     tax_rate_id: l.taxRateId,
     price_includes_tax: l.priceIncludesTax,
     hsn_sac: l.hsnSac,
@@ -330,6 +377,8 @@ export async function createInvoice(
       place_of_supply: input.placeOfSupply,
       notes: input.notes,
       idempotency_key: input.idempotencyKey,
+      discount: input.discount,
+      discount_approval_code: input.discountApprovalCode,
       lines: input.lines.map(toLine),
     }) as Json,
   });

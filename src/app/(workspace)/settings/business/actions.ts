@@ -5,6 +5,8 @@
 import { refresh } from "next/cache";
 
 import { runAction, type ActionResult } from "@/lib/http";
+import { discountSettingsSchema } from "@/modules/core";
+import { updateDiscountSettings } from "@/modules/core/server";
 import { businessProfileSchema, businessSettingsSchema } from "@/modules/tenants";
 import {
   getActionContext,
@@ -32,6 +34,16 @@ export async function saveSettingsAction(values: unknown): Promise<ActionResult>
     const ctx = await getActionContext();
     requireAccess(ctx, UPDATE);
     await updateBusinessSettings(ctx.client, ctx.tenant.id, businessSettingsSchema.parse(values));
+    refresh();
+    return undefined;
+  });
+}
+
+export async function saveDiscountSettingsAction(values: unknown): Promise<ActionResult> {
+  return runAction("business.discounts", async () => {
+    const ctx = await getActionContext();
+    requireAccess(ctx, UPDATE);
+    await updateDiscountSettings(ctx.client, ctx.tenant.id, discountSettingsSchema.parse(values));
     refresh();
     return undefined;
   });

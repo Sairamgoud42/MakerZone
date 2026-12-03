@@ -46,6 +46,16 @@ export {
   type UpdateTaxRateInput,
 } from "./tax";
 export {
+  billDiscountSchema,
+  discountSettingsSchema,
+  formatApprovalCode,
+  issueApprovalSchema,
+  percentSchema,
+  type BillDiscountInput,
+  type DiscountSettingsInput,
+  type IssueApprovalInput,
+} from "./discounts";
+export {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_PAGE_SIZE,

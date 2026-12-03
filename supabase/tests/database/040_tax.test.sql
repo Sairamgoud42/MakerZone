@@ -70,7 +70,7 @@ insert into public.user_roles (tenant_id, tenant_user_id, role_id)
 select r.tenant_id, '00000000-0000-0000-0000-00000000b004', r.id
 from public.roles r where r.tenant_id = pg_temp.id('t1') and r.key = 'staff';
 
-select function_privs_are('public', 'calculate_tax', array['uuid', 'uuid', 'jsonb', 'text'], 'anon',
+select function_privs_are('public', 'calculate_tax', array['uuid', 'uuid', 'jsonb', 'text', 'jsonb'], 'anon',
   array[]::text[], 'anon cannot use the engine');
 
 -- ── Rates ──────────────────────────────────────────────────────────────────

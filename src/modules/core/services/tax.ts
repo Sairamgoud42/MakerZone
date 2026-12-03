@@ -189,6 +189,9 @@ const resultSchema = z.object({
       total: money,
     }),
   ),
+  gross_total: money,
+  invoice_discount: money,
+  discount_percent: money,
   subtotal: money,
   discount_total: money,
   cgst_total: money,
@@ -236,6 +239,12 @@ export interface TaxResult {
   placeOfSupply: string | null;
   rounding: TaxRounding;
   lines: TaxLineResult[];
+  /** Before any discount. */
+  grossTotal: number;
+  /** The bill-level part of discountTotal (shared over the lines). */
+  invoiceDiscount: number;
+  /** discountTotal as a percentage of grossTotal: what approval is judged on. */
+  discountPercent: number;
   subtotal: number;
   discountTotal: number;
   cgstTotal: number;
@@ -267,13 +276,24 @@ export async function calculateTax(
     p_tenant_id: tenantId,
     p_branch_id: input.branchId,
     p_place_of_supply: input.placeOfSupply ?? undefined,
-    p_lines: input.lines.map((l) => ({
-      unit_price: l.unitPrice,
-      qty: l.qty,
-      discount: l.discount,
-      tax_rate_id: l.taxRateId,
-      price_includes_tax: l.priceIncludesTax,
-    })),
+    p_lines: input.lines.map((l) =>
+      l.discountPercent === undefined
+        ? {
+            unit_price: l.unitPrice,
+            qty: l.qty,
+            discount: l.discount,
+            tax_rate_id: l.taxRateId,
+            price_includes_tax: l.priceIncludesTax,
+          }
+        : {
+            unit_price: l.unitPrice,
+            qty: l.qty,
+            discount_percent: l.discountPercent,
+            tax_rate_id: l.taxRateId,
+            price_includes_tax: l.priceIncludesTax,
+          },
+    ),
+    p_discount: input.discount,
   });
   if (error) throw taxError(error);
   const parsed = resultSchema.safeParse(data);
@@ -305,6 +325,9 @@ export async function calculateTax(
       cess: l.cess,
       total: l.total,
     })),
+    grossTotal: r.gross_total,
+    invoiceDiscount: r.invoice_discount,
+    discountPercent: r.discount_percent,
     subtotal: r.subtotal,
     discountTotal: r.discount_total,
     cgstTotal: r.cgst_total,

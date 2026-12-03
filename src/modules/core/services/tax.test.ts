@@ -39,6 +39,9 @@ const engineResult = {
       total: "1180.00",
     },
   ],
+  gross_total: "1000.00",
+  invoice_discount: 0,
+  discount_percent: 0,
   subtotal: "1000.00",
   discount_total: 0,
   cgst_total: "90.00",
@@ -77,6 +80,7 @@ describe("calculateTax", () => {
       p_lines: [
         { unit_price: 1000, qty: 1, discount: 0, tax_rate_id: "r-18", price_includes_tax: null },
       ],
+      p_discount: undefined,
     });
     expect(result).toMatchObject({
       docType: "tax_invoice",

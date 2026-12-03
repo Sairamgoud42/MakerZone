@@ -5,6 +5,8 @@
  */
 import { z } from "zod";
 
+import { billDiscountSchema } from "./discounts";
+
 export const TAX_RATE_KINDS = ["taxable", "nil_rated", "exempt", "non_gst"] as const;
 export type TaxRateKind = (typeof TAX_RATE_KINDS)[number];
 export const TAX_RATE_KIND_LABELS: Record<TaxRateKind, string> = {
@@ -162,12 +164,17 @@ export const taxLineSchema = z
     unitPrice: amount,
     qty: z.preprocess(blankTo(1), z.coerce.number().gt(0).max(100_000)),
     discount: z.preprocess(blankTo(0), z.coerce.number().min(0).max(10_000_000)),
+    /** Instead of an amount: a percentage of the line. */
+    discountPercent: z.preprocess(blankToUndefined, z.coerce.number().min(0).max(100).optional()),
     taxRateId: z
       .preprocess(blankToNull, z.uuid({ error: "Choose a tax rate." }).nullable())
       .default(null),
     priceIncludesTax: z.boolean().nullable().default(null),
   })
-  .strict();
+  .strict()
+  .refine((l) => l.discount === 0 || l.discountPercent === undefined, {
+    error: "Give a discount amount or a percentage, not both.",
+  });
 export type TaxLineInput = z.infer<typeof taxLineSchema>;
 
 export const calculateTaxSchema = z
@@ -186,6 +193,8 @@ export const calculateTaxSchema = z
       .array(taxLineSchema)
       .min(1, { error: "Add at least one line." })
       .max(500, { error: "Use at most 500 lines." }),
+    /** A discount on the whole bill, shared over the lines before tax. */
+    discount: billDiscountSchema.optional(),
   })
   .strict();
 export type CalculateTaxInput = z.infer<typeof calculateTaxSchema>;
