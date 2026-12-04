@@ -67,6 +67,15 @@ async function Customers({
             Search
           </Button>
         </form>
+        {(ctx.permissions.has("core.import_export.view") ||
+          ctx.permissions.has("core.import_export.export")) && (
+          <Link
+            href="/import-export?entity=customers"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Import / export
+          </Link>
+        )}
         {canCreate &&
           (atLimit ? (
             <span className="text-sm text-muted-foreground">

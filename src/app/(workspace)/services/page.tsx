@@ -104,6 +104,15 @@ async function Services({
           >
             Categories
           </Link>
+          {(ctx.permissions.has("core.import_export.view") ||
+            ctx.permissions.has("core.import_export.export")) && (
+            <Link
+              href="/import-export?entity=services"
+              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Import / export
+            </Link>
+          )}
           {access.canCreate && (
             <Button asChild size="sm">
               <Link href="/services/new">Add service</Link>

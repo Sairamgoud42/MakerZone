@@ -9,6 +9,8 @@ validateEnv(process.env);
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Loaded by Node at run time, not bundled (src/services/spreadsheets).
+  serverExternalPackages: ["exceljs"],
   // Fonts the PDF adapter reads from disk (src/services/pdf), for each route that renders PDFs.
   outputFileTracingIncludes: {
     "/api/v1/invoices/*/pdf": ["./src/services/pdf/fonts/*.ttf"],

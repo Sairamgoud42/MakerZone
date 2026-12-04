@@ -249,6 +249,7 @@ const registry: Registry = {
       { label: "Customers", href: "/customers", permission: "core.customer.view" },
       { label: "Services", href: "/services", permission: "core.service.view" },
       { label: "Staff", href: "/staff", permission: "core.staff.view" },
+      { label: "Import & export", href: "/import-export", permission: "core.import_export.view" },
     ],
   }),
   notifications: mod("notifications", {
