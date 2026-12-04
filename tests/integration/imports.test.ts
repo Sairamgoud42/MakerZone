@@ -170,9 +170,12 @@ describe.skipIf(!INTEGRATION)("import / export", () => {
     expect(csv.headers.get("content-disposition")).toMatch(
       /^attachment; filename="customers-.+\.csv"$/,
     );
-    const text = await csv.text();
+    const bytes = new Uint8Array(await csv.arrayBuffer());
+    // A UTF-8 byte order mark first, so Excel reads the file as UTF-8 (decoding drops it).
+    expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const text = new TextDecoder().decode(bytes);
     expect(text.split("\r\n")[0]).toBe(
-      "\uFEFFName,Phone,Email,Customer code,Gender,Date of birth,Anniversary,Address line 1,Address line 2,City,State,PIN code,Notes,Agreed to offers",
+      "Name,Phone,Email,Customer code,Gender,Date of birth,Anniversary,Address line 1,Address line 2,City,State,PIN code,Notes,Agreed to offers",
     );
     expect(text).toContain("Asha Rao,'+91 98765 43210,asha@example.com");
     expect(text).toContain('"\'=HYPERLINK(""http://x"",""click"")"');

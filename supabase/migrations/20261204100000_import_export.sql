@@ -28,8 +28,8 @@ create table public.import_jobs (
   -- Problems: [{ "line": 3, "column": "Phone", "message": "…" }] (preview and commit).
   errors         jsonb not null default '[]'::jsonb,
   -- For lists, without reading the arrays.
-  ready_count    integer generated always as (coalesce(jsonb_array_length(rows), 0)) stored,
-  problem_count  integer generated always as (jsonb_array_length(errors)) stored,
+  ready_count    integer not null generated always as (coalesce(jsonb_array_length(rows), 0)) stored,
+  problem_count  integer not null generated always as (jsonb_array_length(errors)) stored,
   created_by     uuid references auth.users (id) on delete set null,
   created_at     timestamptz not null default now(),
   completed_at   timestamptz,
