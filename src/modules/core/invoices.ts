@@ -66,7 +66,8 @@ export const invoiceLineSchema = z
   });
 export type InvoiceLineInput = z.infer<typeof invoiceLineSchema>;
 
-const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+/** A GSTIN: state code, PAN, entity number, Z, check character. */
+export const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 /** POST /api/v1/invoices. */
 export const createInvoiceSchema = z
@@ -83,7 +84,7 @@ export const createInvoiceSchema = z
       .optional(),
     buyerGstin: z.preprocess(
       (v) => (typeof v === "string" ? v.trim().toUpperCase() || undefined : v),
-      z.string().regex(GSTIN, { error: "Enter a valid 15-character GSTIN." }).optional(),
+      z.string().regex(GSTIN_PATTERN, { error: "Enter a valid 15-character GSTIN." }).optional(),
     ),
     placeOfSupply: optionalText(
       z

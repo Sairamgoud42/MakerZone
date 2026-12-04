@@ -49,6 +49,7 @@ export {
   type InvoiceSummary,
 } from "./services/invoices";
 export { renderInvoicePdf, type InvoicePdf } from "./services/invoice-pdf";
+export { createBill, type BillCreated } from "./services/billing";
 export {
   listDocumentNumbering,
   setDocumentSeries,

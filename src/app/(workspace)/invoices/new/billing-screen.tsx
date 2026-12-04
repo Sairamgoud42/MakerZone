@@ -1,0 +1,221 @@
+"use client";
+
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useMemo, useReducer, useRef, useState, useTransition } from "react";
+
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import type { ActionError } from "@/lib/http";
+import { apiFetch } from "@/lib/query";
+import {
+  billProblem,
+  billReducer,
+  emptyBill,
+  invoiceBody,
+  lineProblem,
+  needsApprovalCode,
+  previewBody,
+  type BillState,
+  type CatalogueService,
+} from "@/modules/core";
+import type { BillCreated, TaxResult } from "@/modules/core/server";
+
+import { createBillAction } from "../actions";
+import { BillDone } from "./bill-done";
+import { BillLines } from "./bill-lines";
+import { Catalogue } from "./catalogue";
+import { Checkout, FIRST_PAYMENT, type PaymentRow } from "./checkout";
+import { CustomerPanel } from "./customer-panel";
+
+export interface BillingScreenProps {
+  tenantId: string;
+  currency: string;
+  defaultBranchId: string;
+  branches: { id: string; name: string; registered: boolean }[];
+  services: CatalogueService[];
+  categories: { id: string; name: string }[];
+  staff: { id: string; name: string; branchIds: string[] }[];
+  taxRates: { id: string; label: string }[];
+  /** Discounts above this % need approval; null: no limit. */
+  approvalLimit: number | null;
+  can: { approve: boolean; takePayment: boolean; searchCustomers: boolean; addCustomers: boolean };
+}
+
+const approvalDetail = (error: ActionError | null) =>
+  (error?.details?.approval as { limit: number } | undefined) ?? null;
+
+/**
+ * Counter billing (Task 6.10): tap services (or add custom items), pick the
+ * customer, see the engine's totals as the bill changes, then Charge (save
+ * and record the payment) or Save (pay later). Every amount shown comes from
+ * the GST engine; the saved invoice is computed by the database again.
+ */
+export function BillingScreen(props: BillingScreenProps) {
+  const { tenantId, currency, branches, services, categories, staff, taxRates, can } = props;
+  const servicesById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
+  const [bill, dispatch] = useReducer(billReducer, props.defaultBranchId, (branchId) =>
+    emptyBill(branchId, ""),
+  );
+  // The bill's idempotency key: made on the first Charge (never during render)
+  // and kept for retries until the bill is saved.
+  const key = useRef<string | null>(null);
+  const [payLater, setPayLater] = useState(false);
+  const [payments, setPayments] = useState<PaymentRow[]>(FIRST_PAYMENT);
+  const [cashGiven, setCashGiven] = useState("");
+  const [error, setError] = useState<ActionError | null>(null);
+  const [done, setDone] = useState<BillCreated | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const body = useMemo(() => previewBody(bill, servicesById), [bill, servicesById]);
+  const sent = useDebouncedValue(body, 250);
+  const preview = useQuery({
+    queryKey: ["bill-preview", tenantId, sent],
+    queryFn: ({ signal }) =>
+      apiFetch<TaxResult>("/api/v1/tax/calculate", {
+        method: "POST",
+        json: sent,
+        signal,
+        headers: { "x-tenant-id": tenantId },
+      }),
+    enabled: sent !== null,
+    placeholderData: keepPreviousData,
+  });
+  const result = body !== null ? preview.data : undefined;
+  const updating = body !== null && (body !== sent || preview.isFetching);
+
+  const branch = branches.find((b) => b.id === bill.branchId) ?? branches[0];
+  const branchStaff = staff.filter((s) => s.branchIds.includes(bill.branchId));
+  const problem =
+    billProblem(bill) ??
+    bill.lines
+      .map((l) =>
+        lineProblem(l, l.serviceId ? servicesById.get(l.serviceId) : undefined, bill.branchId),
+      )
+      .find((p) => p !== null) ??
+    null;
+
+  const rejected = approvalDetail(error);
+  const approval =
+    rejected ||
+    (result && needsApprovalCode(result.discountPercent, props.approvalLimit, can.approve))
+      ? {
+          limit: rejected?.limit ?? props.approvalLimit,
+          message: rejected ? (error?.message ?? null) : null,
+        }
+      : null;
+
+  const set = (patch: Partial<BillState>) => {
+    // Typing the approval code keeps the reason it was asked for on screen.
+    if (!("approvalCode" in patch)) setError(null);
+    dispatch({ type: "set", patch });
+  };
+
+  const charge = () => {
+    setError(null);
+    const paying = can.takePayment && !payLater;
+    key.current ??= crypto.randomUUID();
+    const invoice = invoiceBody({ ...bill, key: key.current });
+    startTransition(async () => {
+      const response = await createBillAction({
+        invoice,
+        payments: paying
+          ? payments.map((p) => ({ method: p.method, amount: p.amount, reference: p.reference }))
+          : [],
+      });
+      if (!response.ok) {
+        setError(response.error);
+        return;
+      }
+      key.current = null;
+      setDone(response.data);
+    });
+  };
+
+  const nextBill = () => {
+    dispatch({ type: "reset", branchId: bill.branchId, key: "" });
+    setPayLater(false);
+    setPayments(FIRST_PAYMENT);
+    setCashGiven("");
+    setError(null);
+    setDone(null);
+  };
+
+  if (done) return <BillDone bill={done} onNext={nextBill} />;
+
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_28rem]">
+      <Catalogue
+        services={services}
+        categories={categories}
+        branchId={bill.branchId}
+        currency={currency}
+        onAdd={(service) => {
+          setError(null);
+          dispatch({ type: "addService", service });
+        }}
+        onCustom={() => {
+          setError(null);
+          dispatch({ type: "addCustom", taxRateId: null });
+        }}
+      />
+
+      <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1">
+        {branches.length > 1 && (
+          <select
+            aria-label="Branch"
+            value={bill.branchId}
+            onChange={(e) => set({ branchId: e.target.value })}
+            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+          >
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+                {b.registered ? "" : " (no GSTIN)"}
+              </option>
+            ))}
+          </select>
+        )}
+        <CustomerPanel
+          tenantId={tenantId}
+          bill={bill}
+          registered={branch.registered}
+          canSearch={can.searchCustomers}
+          canAdd={can.addCustomers}
+          onChange={set}
+        />
+        <BillLines
+          lines={bill.lines}
+          services={servicesById}
+          branchId={bill.branchId}
+          staff={branchStaff}
+          taxRates={taxRates}
+          results={result?.lines}
+          currency={currency}
+          dispatch={(action) => {
+            setError(null);
+            dispatch(action);
+          }}
+        />
+        <Checkout
+          bill={bill}
+          result={result}
+          updating={updating}
+          previewError={body !== null && preview.isError ? preview.error.message : null}
+          currency={currency}
+          approval={approval}
+          canTakePayment={can.takePayment}
+          payLater={payLater}
+          payments={payments}
+          cashGiven={cashGiven}
+          problem={problem}
+          error={error && !rejected ? error.message : null}
+          pending={pending}
+          onBill={set}
+          onPayLater={setPayLater}
+          onPayments={setPayments}
+          onCashGiven={setCashGiven}
+          onCharge={charge}
+        />
+      </div>
+    </div>
+  );
+}
