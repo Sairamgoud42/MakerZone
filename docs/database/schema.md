@@ -53,14 +53,14 @@ Related pages:
 
 ## public: infrastructure
 
-| Table                | Holds                                   | Key rules                                                                    |
-| -------------------- | --------------------------------------- | ---------------------------------------------------------------------------- |
-| `tenant_domains`     | subdomains and custom domains (§18)     | normalised hostname, unique among non-removed; one active primary per tenant |
-| `files`              | metadata of stored objects              | path starts with the tenant id (or `users/<id>/`); no traversal; soft delete |
-| `document_sequences` | gap-free numbers per branch / type / FY | `app_private.next_document_number()`; max 16 characters                      |
-| `outbox_events`      | domain events for the worker (§20)      | service only                                                                 |
-| `webhook_events`     | verified incoming webhooks              | unique (provider, event_id); service only                                    |
-| `idempotency_keys`   | stored responses for `Idempotency-Key`  | SHA-256 request hash; 24 h expiry; service only                              |
+| Table                | Holds                                   | Key rules                                                                                                                                                               |
+| -------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_domains`     | subdomains and custom domains (§18)     | normalised hostname, unique among non-removed; one active primary per tenant                                                                                            |
+| `files`              | metadata of stored objects              | path starts with the tenant id (or `users/<id>/`); no traversal; soft delete; `purpose` (e.g. `customer_document`) and `entity_type`/`entity_id` say what it belongs to |
+| `document_sequences` | gap-free numbers per branch / type / FY | `app_private.next_document_number()`; max 16 characters                                                                                                                 |
+| `outbox_events`      | domain events for the worker (§20)      | service only                                                                                                                                                            |
+| `webhook_events`     | verified incoming webhooks              | unique (provider, event_id); service only                                                                                                                               |
+| `idempotency_keys`   | stored responses for `Idempotency-Key`  | SHA-256 request hash; 24 h expiry; service only                                                                                                                         |
 
 ## platform: configuration
 

@@ -6,11 +6,13 @@ import { z } from "zod";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAppError } from "@/lib/errors";
+import { listFiles } from "@/modules/core/server";
 import { formatPhone } from "@/modules/customers";
 import { getCustomer } from "@/modules/customers/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { CustomerForm } from "../customer-form";
+import { CustomerDocuments } from "./customer-documents";
 import { DeleteCustomer } from "./delete-customer";
 
 export const metadata: Metadata = { title: "Customer" };
@@ -48,6 +50,10 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
   const canEdit = active && ctx.permissions.has("core.customer.update");
   const canDelete = active && ctx.permissions.has("core.customer.delete");
   const contact = [formatPhone(customer.phone), customer.email].filter(Boolean).join(" · ");
+  const documents = await listFiles(ctx.client, ctx.tenant.id, {
+    purpose: "customer_document",
+    entityId: customer.id,
+  });
 
   return (
     <>
@@ -74,6 +80,21 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
         </CardHeader>
         <CardContent>
           <CustomerForm customer={customer} disabled={!canEdit} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Documents</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CustomerDocuments
+            tenantId={ctx.tenant.id}
+            customerId={customer.id}
+            initial={documents}
+            canUpload={canEdit}
+          />
         </CardContent>
       </Card>
       {canDelete && (
