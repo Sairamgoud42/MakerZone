@@ -517,7 +517,7 @@ Each branch numbers invoices, credit notes and receipts with its own series (FR-
 
 ## Invoices
 
-Invoices and bills of supply (FR-CORE-06). Code: `src/modules/core` (`invoices.ts`, `services/invoices.ts`). Pages: `/invoices` (filters for status, branch, date and number) and `/invoices/{id}` (the invoice as printed, with a Cancel action). Raising invoices from the app comes with the billing screen (6.10); until then, use the API.
+Invoices and bills of supply (FR-CORE-06). Code: `src/modules/core` (`invoices.ts`, `services/invoices.ts`). Pages: `/invoices` (filters for status, branch, date and number) and `/invoices/{id}` (the invoice as printed, with a Cancel action). Bills are raised at the counter on the [billing screen](#billing-screen) (`/invoices/new`).
 
 | Endpoint                            | Does                                                              | Permission (in the invoice's branch) |
 | ----------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
@@ -594,6 +594,25 @@ Discounts (FR-CORE-09) are taken off **before tax**, so GST is charged on the di
 - **Always as issued:** nothing is stored. Each request renders from the invoice's own snapshots, so a reprint matches the original even after the business or customer changes.
 - **Branding:** the logo (PNG or JPEG; a WebP logo is left off, because PDFs can't embed it), the main colour as an accent rule, and the invoice footer text (terms, bank details). If branding can't be read or the logo can't be drawn, the PDF is still produced without it.
 - **How:** `@react-pdf/renderer` on the server (Node runtime). The template is `src/modules/core/pdf/invoice-document.tsx`; fonts and rendering live in the adapter `src/services/pdf`. Text is set in **Noto Sans** (SIL OFL, `src/services/pdf/fonts`), because the PDF standard fonts have no ₹ sign. Only the glyphs used are embedded, so a PDF is ~20 KB. `next.config.ts` adds the font files to the route's server bundle (`outputFileTracingIncludes`). Indian scripts (Devanagari and others) need their own Noto fonts; they can be added as fallbacks in `PDF_FONT_FAMILIES`.
+
+## Billing screen
+
+`/invoices/new` ("New bill" in the sidebar and on `/invoices`) is the counter: needs `core.invoice.create` and an active business.
+
+1. **Add items:** tap a service tile (search by name, Enter adds the first match; filter by category). A second tap adds one more. Prices are the branch's. "Custom item" takes a description, price and tax rate.
+2. **Each line:** quantity (− / +), who did it ("Done by", staff at the branch), and a discount in ₹ or %.
+3. **Customer:** find one by name or phone, or add them on the spot (name and phone; a duplicate offers to bill the existing customer). Otherwise it's a walk-in, with an optional name and phone. A business buyer's GSTIN (and another state) sets the place of supply.
+4. **Totals:** the GST engine's answer, live (`POST /api/v1/tax/calculate` through TanStack Query, 250 ms after the last change). The screen never computes tax itself; the saved invoice is computed again by `create_invoice`.
+5. **Bill discount** in ₹ or %. Above the business's approval limit, a cashier who can't approve is asked for a manager's one-time code before charging (see [Discounts](#discounts)).
+6. **Payment:** "Paid now" (cash by default; split across methods, each with an optional reference; cash given shows the change) or "Pay later". Then **Charge ₹…** / **Save bill**, and the next screen has View PDF, Download, Open invoice and New bill.
+
+**How it's saved:** the `createBillAction` Server Action checks `core.invoice.create` (and `core.payment.create` when paying) in the branch before anything is saved, then `createBill()` (`src/modules/core/services/billing.ts`):
+
+- creates the invoice (`create_invoice`), then records the payments (`record_payments`) against the **saved** total: a payment left blank takes whatever is left, so it always matches what the engine charged;
+- both steps are idempotent (`pos-{uuid}` and `pos-{uuid}:pay`), so a double click or a retry bills and charges once;
+- if the invoice is saved but the payment is refused, the bill comes back with `paymentError` and the cashier records the payment from the invoice instead of billing again.
+
+The bill's state is a reducer in `src/modules/core/billing.ts` (client-safe, pure): lines, customer, discounts, and how they become the preview and `create_invoice` inputs, resolved the way the database resolves them (branch price, the service's tax rate and price basis, place of supply).
 
 ## Active business and branch
 

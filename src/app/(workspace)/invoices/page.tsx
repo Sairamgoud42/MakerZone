@@ -75,16 +75,25 @@ async function Invoices({
     q: query.q,
   };
 
+  const canBill = ctx.tenant.status === "active" && ctx.permissions.has("core.invoice.create");
+
   return (
     <div className="flex flex-col gap-4">
-      {canApprove && (
-        <div className="flex justify-end">
-          <ApproveDiscount
-            branches={visibleBranches
-              .filter((b) => b.isActive)
-              .map((b) => ({ id: b.id, name: b.name }))}
-            limit={discounts.discountApprovalPercent}
-          />
+      {(canApprove || canBill) && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {canApprove && (
+            <ApproveDiscount
+              branches={visibleBranches
+                .filter((b) => b.isActive)
+                .map((b) => ({ id: b.id, name: b.name }))}
+              limit={discounts.discountApprovalPercent}
+            />
+          )}
+          {canBill && (
+            <Button asChild size="sm">
+              <Link href="/invoices/new">New bill</Link>
+            </Button>
+          )}
         </div>
       )}
       <nav aria-label="Filter by status" className="flex flex-wrap gap-2 text-sm">
