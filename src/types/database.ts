@@ -257,6 +257,7 @@ export type Database = {
           mime: string;
           original_name: string | null;
           path: string;
+          purpose: string | null;
           size_bytes: number;
           tenant_id: string | null;
           uploaded_by: string | null;
@@ -273,6 +274,7 @@ export type Database = {
           mime: string;
           original_name?: string | null;
           path: string;
+          purpose?: string | null;
           size_bytes: number;
           tenant_id?: string | null;
           uploaded_by?: string | null;
@@ -288,6 +290,7 @@ export type Database = {
           mime?: string;
           original_name?: string | null;
           path?: string;
+          purpose?: string | null;
           size_bytes?: number;
           tenant_id?: string | null;
           uploaded_by?: string | null;
@@ -2608,6 +2611,7 @@ export type Database = {
         Returns: Json;
       };
       platform_notice: { Args: Record<PropertyKey, never>; Returns: Json };
+      prepare_file_upload: { Args: { p_data: Json; p_tenant_id: string }; Returns: Json };
       provision_tenant: {
         Args: {
           p_branch_name?: string;
@@ -2639,10 +2643,12 @@ export type Database = {
         Args: { p_idempotency_key?: string; p_invoice_id: string; p_payments: Json };
         Returns: Json;
       };
+      register_file: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };
         Returns: undefined;
       };
+      remove_file: { Args: { p_file_id: string }; Returns: undefined };
       resend_invitation: {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;

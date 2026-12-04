@@ -51,6 +51,17 @@ export {
 export { renderInvoicePdf, type InvoicePdf } from "./services/invoice-pdf";
 export { createBill, type BillCreated } from "./services/billing";
 export {
+  getFile,
+  getFileLink,
+  listFiles,
+  prepareUpload,
+  registerUpload,
+  removeFile,
+  type FileLink,
+  type StoredFile,
+  type UploadTicket,
+} from "./services/files";
+export {
   listDocumentNumbering,
   setDocumentSeries,
   type BranchNumbering,

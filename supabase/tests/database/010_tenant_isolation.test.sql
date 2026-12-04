@@ -54,8 +54,10 @@ begin
   insert into public.invitations (tenant_id, email, token_hash) values (p_tenant, 'new@' || p_slug || '.example', md5(p_slug) || md5(p_slug));
   insert into public.tenant_domains (tenant_id, hostname, type, status, verified_at, is_primary)
   values (p_tenant, p_slug || '.makerzone.app', 'subdomain', 'active', now(), true);
-  insert into public.files (tenant_id, bucket, path, mime, size_bytes, uploaded_by)
-  values (p_tenant, 'tenant-files', p_tenant::text || '/core/a.pdf', 'application/pdf', 1, p_owner);
+  -- Files are read per record type (6.11): branding images by every member.
+  insert into public.files (tenant_id, bucket, path, mime, size_bytes, uploaded_by, entity_type, entity_id)
+  values (p_tenant, 'tenant-files', p_tenant::text || '/branding/logo/a.png', 'image/png', 1, p_owner,
+          'tenant_branding', p_tenant);
   insert into public.document_sequences (tenant_id, branch_id, doc_type, financial_year) values (p_tenant, v_branch, 'invoice', '2026-27');
   insert into public.outbox_events (tenant_id, event_type) values (p_tenant, 'tenant.seeded');
   insert into public.idempotency_keys (tenant_id, key, resource, request_hash)

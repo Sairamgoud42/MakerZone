@@ -112,6 +112,26 @@ export {
   type TaxPreviewBody,
 } from "./billing";
 export {
+  FILE_PURPOSES,
+  FILE_PURPOSE_RULES,
+  FILE_TYPES,
+  acceptFor,
+  fileLinkQuerySchema,
+  fileProblem,
+  formatBytes,
+  listFilesQuerySchema,
+  registerFileSchema,
+  sniffFileType,
+  uploadPathPattern,
+  uploadUrlSchema,
+  type FilePurpose,
+  type FilePurposeRule,
+  type FileType,
+  type ListFilesQuery,
+  type RegisterFileInput,
+  type UploadUrlInput,
+} from "./files";
+export {
   addressLines,
   amountInWords,
   formatAmount,

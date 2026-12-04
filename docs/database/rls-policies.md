@@ -30,27 +30,27 @@ All are in `app_private`, security definer, and set-based. Use them as `tenant_i
 
 ## public
 
-| Table                                                 | Read (authenticated)                                    | Write (authenticated)                                                |
-| ----------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------- |
-| `tenants`                                             | members                                                 | functions only                                                       |
-| `tenant_settings`                                     | members                                                 | update: `business_admin.settings.update`                             |
-| `tenant_branding`                                     | members                                                 | update: `business_admin.settings.update`                             |
-| `tenant_branches`                                     | members                                                 | insert: `branch.create` · update: `branch.update` (not `is_default`) |
-| `profiles`                                            | own row                                                 | update own row (name, phone, avatar, locale, timezone)               |
-| `tenant_users`, `tenant_user_branches`                | own memberships, or all with `business_admin.user.view` | functions only                                                       |
-| `invitations`                                         | `business_admin.user.view` (no `token_hash`)            | functions only                                                       |
-| `onboarding_progress`                                 | members                                                 | functions only                                                       |
-| `roles`                                               | own roles, or all with `role.view` / `user.view`        | functions only                                                       |
-| `role_permissions`                                    | own roles, or all with `role.view`                      | functions only                                                       |
-| `user_roles`                                          | own, or all with `user.view`                            | functions only                                                       |
-| `subscriptions`                                       | members (status drives access)                          | functions only                                                       |
-| `subscription_items`, `subscription_events`           | `business_admin.subscription.view`                      | functions / triggers                                                 |
-| `tenant_modules`                                      | members                                                 | update: `business_admin.module.manage`                               |
-| `tenant_entitlements`                                 | members                                                 | `recompute_entitlements()` only                                      |
-| `tenant_limit_overrides`, `usage_counters`            | `business_admin.subscription.view`                      | functions only                                                       |
-| `tenant_domains`, `document_sequences`                | `business_admin.settings.view`                          | functions only                                                       |
-| `files`                                               | members (tenant files), own user files                  | insert into own tenant / own `users/<id>/`, as uploader              |
-| `outbox_events`, `webhook_events`, `idempotency_keys` | — (service only)                                        | — (service only)                                                     |
+| Table                                                 | Read (authenticated)                                                                                                                              | Write (authenticated)                                                        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `tenants`                                             | members                                                                                                                                           | functions only                                                               |
+| `tenant_settings`                                     | members                                                                                                                                           | update: `business_admin.settings.update`                                     |
+| `tenant_branding`                                     | members                                                                                                                                           | update: `business_admin.settings.update`                                     |
+| `tenant_branches`                                     | members                                                                                                                                           | insert: `branch.create` · update: `branch.update` (not `is_default`)         |
+| `profiles`                                            | own row                                                                                                                                           | update own row (name, phone, avatar, locale, timezone)                       |
+| `tenant_users`, `tenant_user_branches`                | own memberships, or all with `business_admin.user.view`                                                                                           | functions only                                                               |
+| `invitations`                                         | `business_admin.user.view` (no `token_hash`)                                                                                                      | functions only                                                               |
+| `onboarding_progress`                                 | members                                                                                                                                           | functions only                                                               |
+| `roles`                                               | own roles, or all with `role.view` / `user.view`                                                                                                  | functions only                                                               |
+| `role_permissions`                                    | own roles, or all with `role.view`                                                                                                                | functions only                                                               |
+| `user_roles`                                          | own, or all with `user.view`                                                                                                                      | functions only                                                               |
+| `subscriptions`                                       | members (status drives access)                                                                                                                    | functions only                                                               |
+| `subscription_items`, `subscription_events`           | `business_admin.subscription.view`                                                                                                                | functions / triggers                                                         |
+| `tenant_modules`                                      | members                                                                                                                                           | update: `business_admin.module.manage`                                       |
+| `tenant_entitlements`                                 | members                                                                                                                                           | `recompute_entitlements()` only                                              |
+| `tenant_limit_overrides`, `usage_counters`            | `business_admin.subscription.view`                                                                                                                | functions only                                                               |
+| `tenant_domains`, `document_sequences`                | `business_admin.settings.view`                                                                                                                    | functions only                                                               |
+| `files`                                               | by record type (`app_private.readable_file_scopes()`): branding images every member; customer documents with `core.customer.view`; own user files | `register_file()` / `set_branding_file()` / `remove_file()` only (Task 6.11) |
+| `outbox_events`, `webhook_events`, `idempotency_keys` | — (service only)                                                                                                                                  | — (service only)                                                             |
 
 ## platform
 
@@ -72,12 +72,12 @@ All platform writes go through platform-admin functions (Phase 4) or the catalog
 
 ## storage
 
-| Bucket         | Path                                         | Access                                                      |
-| -------------- | -------------------------------------------- | ----------------------------------------------------------- |
-| `tenant-files` | `{tenant_id}/{module}/{entity}/{uuid}.{ext}` | members of that tenant: read, upload, overwrite (no delete) |
-| `user-files`   | `users/{user_id}/…` (avatars, images ≤ 5 MB) | the owner only                                              |
+| Bucket         | Path                                         | Access                                                                                                                                                                                                                                 |
+| -------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant-files` | `{tenant_id}/{module}/{entity}/{uuid}.{ext}` | with the session: members read, upload and overwrite only `{tenant_id}/branding/…`. Everything else: uploads through signed upload URLs for a path `prepare_file_upload()` chose, reads through server-made signed URLs (service role) |
+| `user-files`   | `users/{user_id}/…` (avatars, images ≤ 5 MB) | the owner only                                                                                                                                                                                                                         |
 
-Both buckets are private. Downloads use short-lived signed URLs created by the server.
+Both buckets are private. Downloads use short-lived signed URLs (5 minutes) created by the server after it checked who may see the record.
 
 ## Adding a table
 

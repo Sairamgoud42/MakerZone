@@ -399,7 +399,7 @@ Data comes from `subscription_overview()`, because plans and prices live in the 
 
 **How an image gets there:**
 
-1. The browser uploads the image straight to the private `tenant-files` bucket at `{tenant_id}/branding/{kind}/{uuid}.{ext}`. The storage policy only lets members write to their own business's folder.
+1. The browser uploads the image straight to the private `tenant-files` bucket at `{tenant_id}/branding/{kind}/{uuid}.{ext}`. The storage policy only lets members write to their own business's branding folder (other uploads go through [signed upload URLs](#files)).
 2. `set_branding_file()` checks the permission and the path. It also checks the type and size that Storage recorded, not what the client claims:
    - logo: PNG, JPEG or WebP, up to 1 MB
    - favicon: PNG or ICO, up to 256 KB
@@ -613,6 +613,33 @@ Discounts (FR-CORE-09) are taken off **before tax**, so GST is charged on the di
 - if the invoice is saved but the payment is refused, the bill comes back with `paymentError` and the cashier records the payment from the invoice instead of billing again.
 
 The bill's state is a reducer in `src/modules/core/billing.ts` (client-safe, pure): lines, customer, discounts, and how they become the preview and `create_invoice` inputs, resolved the way the database resolves them (branch price, the service's tax rate and price basis, place of supply).
+
+## Files
+
+Files belong to a record and a purpose (FR-CORE-10). The first purpose is `customer_document`: a customer's ID proofs, consent forms or reports. It accepts PDF, PNG, JPEG or WebP up to 10 MB, upload and remove with `core.customer.update`, see with `core.customer.view`. The customer page has a **Documents** card. Code: `src/modules/core` (`files.ts`, `services/files.ts`), with the storage adapter in `src/services/storage`.
+
+| Endpoint                               | Does                                                                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/files/upload-url`        | `{ purpose, entityId, mime, size }` → `{ path, uploadUrl, token, bucket, maxBytes }`                                                |
+| `POST /api/v1/files`                   | `{ purpose, entityId, path, name }`: records the upload (201); 422 and the object is deleted when its content isn't an allowed type |
+| `GET /api/v1/files?purpose=&entityId=` | a record's files, newest first                                                                                                      |
+| `GET` / `DELETE /api/v1/files/{id}`    | details; remove (soft, 204)                                                                                                         |
+| `GET /api/v1/files/{id}/signed-url`    | `{ url, expiresAt }`: a 5-minute link; `?download=1` saves it under its name                                                        |
+| `GET /api/v1/files/{id}/content`       | redirects to a fresh signed URL (the app's View / Download links)                                                                   |
+
+**An upload:**
+
+1. **Prepare:** `prepare_file_upload()` checks the permission, that the record belongs to the business, the type and the size, and picks the path `{tenant}/{module}/{folder}/{record}/{uuid}.{ext}`. The server signs an upload URL for that path only (service role).
+2. **Send:** the browser sends the bytes straight to Storage (`uploadToSignedUrl`); they never pass through our server. Other clients `PUT` to `uploadUrl` with the file's `Content-Type` (and the `apikey` header).
+3. **Record:** the server checks the path belongs to this business and record, reads the first bytes and tells the real type from them (**MIME sniffing**: `%PDF-`, PNG, JPEG, `RIFF…WEBP`). A file whose content isn't an allowed type is deleted. `register_file()` then records it from the type and size Storage saw, never what the client claims, and audits `file.uploaded`.
+
+**Access:**
+
+- Members can't read or write tenant files with their own session, except the branding folder (logos). Everything else is uploaded through signed upload URLs and read through **5-minute signed URLs** the server makes after RLS has shown it may see the record.
+- `files` rows are readable per record type (`app_private.readable_file_scopes()`, set-based): branding images by every member, customer documents with `core.customer.view`. Rows are written only by `register_file()`, `set_branding_file()` and `remove_file()`.
+- Removing is a soft delete, audited as `file.deleted`. The storage object is removed by the cleanup job (§24). The plan's storage limit (`storage_bytes`) is counted and enforced with the usage counters (6.13). Image re-encoding (stripping metadata) is still to come.
+
+To add a purpose: a row in `app_private.file_purpose_rules()`, its record type in `file_entity_exists()` and `readable_file_scopes()`, and the same rule in `FILE_PURPOSE_RULES` (`src/modules/core/files.ts`).
 
 ## Active business and branch
 

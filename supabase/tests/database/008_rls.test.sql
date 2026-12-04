@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(34);
+select plan(35);
 
 -- ── Fixtures (as postgres) ─────────────────────────────────────────────────
 -- A owns T1 · S is staff in T1 · B owns T2 · X has no membership · P is a Super Admin.
@@ -117,11 +117,11 @@ select throws_ok(
      values ('00000000-0000-0000-0000-00000000f802', 'tenant-files',
              '00000000-0000-0000-0000-00000000f802/core/x.pdf', 'application/pdf', 10, '00000000-0000-0000-0000-000000000801') $$,
   '42501', null, 'A cannot register a file in T2');
-select lives_ok(
+select throws_ok(
   $$ insert into public.files (tenant_id, bucket, path, mime, size_bytes, uploaded_by)
      values ('00000000-0000-0000-0000-00000000f801', 'tenant-files',
              '00000000-0000-0000-0000-00000000f801/core/x.pdf', 'application/pdf', 10, '00000000-0000-0000-0000-000000000801') $$,
-  'A can register a file in T1');
+  '42501', null, 'files are recorded only through functions, even in T1 (Task 6.11)');
 select is((select count(*)::int from public.profiles), 1, 'A sees only their own profile');
 select is((select count(*)::int from platform.modules), 14, 'platform modules are readable by members');
 select results_eq($$ select key from platform.plans order by sort $$,
@@ -131,9 +131,12 @@ select is((select count(*)::int from platform.feature_flag_rules), 0, 'tenants n
 select throws_ok(
   $$ insert into storage.objects (bucket_id, name) values ('tenant-files', '00000000-0000-0000-0000-00000000f802/core/x.pdf') $$,
   '42501', null, 'A cannot upload into T2''s storage folder');
-select lives_ok(
+select throws_ok(
   $$ insert into storage.objects (bucket_id, name) values ('tenant-files', '00000000-0000-0000-0000-00000000f801/core/x.pdf') $$,
-  'A can upload into T1''s storage folder');
+  '42501', null, 'outside branding, uploads go through signed upload URLs only (Task 6.11)');
+select lives_ok(
+  $$ insert into storage.objects (bucket_id, name) values ('tenant-files', '00000000-0000-0000-0000-00000000f801/branding/logo/x.png') $$,
+  'A can upload into T1''s branding folder');
 
 -- ══ S: staff in T1 ═════════════════════════════════════════════════════════
 reset role;
