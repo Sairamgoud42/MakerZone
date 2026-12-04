@@ -6,3 +6,4 @@ export { REQUEST_ID_HEADER, resolveRequestId } from "./request-id";
 export { runAction } from "./action";
 export type { ActionError, ActionResult } from "./action-result";
 export { safeNextPath } from "./safe-redirect";
+export { downloadResponse, type Download } from "./download";

@@ -350,6 +350,69 @@ export type Database = {
           },
         ];
       };
+      import_jobs: {
+        Row: {
+          completed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          entity: string;
+          errors: NonNullable<Json>;
+          file_name: string | null;
+          id: string;
+          problem_count: number;
+          ready_count: number;
+          rows: Json | null;
+          rows_failed: number;
+          rows_succeeded: number;
+          rows_total: number;
+          status: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          entity: string;
+          errors?: NonNullable<Json>;
+          file_name?: string | null;
+          id?: string;
+          problem_count?: never;
+          ready_count?: never;
+          rows?: Json | null;
+          rows_failed?: number;
+          rows_succeeded?: number;
+          rows_total: number;
+          status?: string;
+          tenant_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          entity?: string;
+          errors?: NonNullable<Json>;
+          file_name?: string | null;
+          id?: string;
+          problem_count?: never;
+          ready_count?: never;
+          rows?: Json | null;
+          rows_failed?: number;
+          rows_succeeded?: number;
+          rows_total?: number;
+          status?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_jobs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       in_app_notifications: {
         Row: {
           body: string;
@@ -2527,6 +2590,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_import_job: { Args: { p_job_id: string }; Returns: undefined };
       cancel_invoice: {
         Args: { p_invoice_id: string; p_reason: string };
         Returns: undefined;
@@ -2535,6 +2599,7 @@ export type Database = {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;
       };
+      commit_import_job: { Args: { p_job_id: string }; Returns: Json };
       complete_notification: {
         Args: { p_id: string; p_in_app?: Json; p_provider_message_id?: string };
         Returns: undefined;
@@ -2545,6 +2610,7 @@ export type Database = {
       };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_customer: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_import_job: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
         Args: {
           p_all_branches: boolean;
@@ -2588,6 +2654,10 @@ export type Database = {
       fail_notification: {
         Args: { p_error: string; p_id: string; p_permanent?: boolean };
         Returns: string;
+      };
+      find_existing_keys: {
+        Args: { p_entity: string; p_tenant_id: string; p_values: Json };
+        Returns: Json;
       };
       grant_platform_admin: {
         Args: { p_email: string; p_role?: string };
@@ -2638,6 +2708,10 @@ export type Database = {
           p_user_id?: string;
         };
         Returns: string;
+      };
+      record_export: {
+        Args: { p_entity: string; p_format: string; p_rows: number; p_tenant_id: string };
+        Returns: undefined;
       };
       record_payments: {
         Args: { p_idempotency_key?: string; p_invoice_id: string; p_payments: Json };

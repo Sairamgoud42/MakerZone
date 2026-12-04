@@ -69,6 +69,8 @@ begin
   values (p_tenant, p_owner, 'Hi', 'Hello');
   -- Customers (6.1).
   insert into public.customers (tenant_id, full_name) values (p_tenant, 'Customer of ' || p_slug);
+  -- Imports (6.12).
+  insert into public.import_jobs (tenant_id, entity, rows_total) values (p_tenant, 'customers', 0);
   -- Staff (6.2).
   insert into public.staff (id, tenant_id, display_name) values (p_tenant, p_tenant, 'Staff of ' || p_slug);
   insert into public.staff_branches (tenant_id, staff_id, branch_id) values (p_tenant, p_tenant, v_branch);

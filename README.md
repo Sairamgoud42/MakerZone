@@ -641,6 +641,30 @@ Files belong to a record and a purpose (FR-CORE-10). The first purpose is `custo
 
 To add a purpose: a row in `app_private.file_purpose_rules()`, its record type in `file_entity_exists()` and `readable_file_scopes()`, and the same rule in `FILE_PURPOSE_RULES` (`src/modules/core/files.ts`).
 
+## Import and export
+
+`/import-export` ("Import & export" under Business; also linked from Customers and Services) brings customers and services in from Excel (.xlsx) or CSV, and exports them (§8.E v1). Code: `src/modules/core` (`imports.ts`, `services/imports.ts`, `services/exports.ts`), with the spreadsheet adapter in `src/services/spreadsheets` (exceljs, papaparse).
+
+| Endpoint                                              | Does                                                                                              | Permission                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `GET /api/v1/imports/templates/{customers\|services}` | `?format=xlsx\|csv`: the file to fill in (Excel adds notes on each column)                        | `core.import_export.view`                            |
+| `POST /api/v1/imports`                                | multipart `entity`, `file`: checks the file and stores the preview (201); nothing is imported yet | `core.import_export.create` + creating those records |
+| `GET /api/v1/imports`, `GET /api/v1/imports/{id}`     | history; one import's preview, problems and result                                                | `core.import_export.view`                            |
+| `POST /api/v1/imports/{id}/commit` / `/cancel`        | runs the ready rows (repeat-safe); drops a checked file                                           | `core.import_export.create`                          |
+| `GET /api/v1/imports/{id}/errors`                     | every problem as CSV: row, column, problem                                                        | `core.import_export.view`                            |
+| `GET /api/v1/exports/{customers\|services}`           | `?format=xlsx\|csv`: every record, in the template's columns; audited (`data.exported`)           | `core.import_export.export` + viewing those records  |
+
+**An import:**
+
+1. **Check:** the file is read by its content (an .xlsx is a zip, checked against zip bombs; a CSV is UTF-8, or Windows-1252 from older Excel). The header is matched to the template's columns by name, in any case, with common aliases ("Mobile" for Phone). Every row is checked with the **same schemas as the forms**. Duplicates are found within the file and among existing records: customers by phone, email and code, services by name. `create_import_job()` stores the ready rows and every problem; this is the preview.
+2. **Run:** `commit_import_job()` imports the ready rows in **one transaction with the result**. Each row goes through `create_customer()` / `create_service()`, so permissions, duplicates, the plan's customer limit and the audit trail all apply as for one record. A row the database refuses is undone alone and reported. The job ends `completed`, `partially_completed` or `failed`, and running it again returns the same result.
+3. **Fix:** download the problems (CSV), correct the file and import it again.
+
+- **Services:** categories are matched by name and created once if new. The tax rate is found by name or % among the active rates. Blank "Online booking" means yes; blank "Price includes tax" uses the business setting.
+- **Customers:** imported customers are marked "Imported". Dates may be YYYY-MM-DD or DD/MM/YYYY. "Agreed to offers" takes yes or no.
+- **Limits:** up to 1,000 rows and 4 MB per file (under the hosting limit for a request body). Larger files, saved field mapping and background processing come later (§8.E).
+- **Exports:** in the template's columns, so a file can be edited and imported again. CSV cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'` (CSV injection); the importer drops it again. Excel cells are always text or numbers, never formulas.
+
 ## Active business and branch
 
 A user can belong to several businesses and work in several branches (§3.3, §13.2).
