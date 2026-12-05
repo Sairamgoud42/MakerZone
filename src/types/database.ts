@@ -1580,6 +1580,65 @@ export type Database = {
           },
         ];
       };
+      staff_services: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          duration_override: number | null;
+          price_override: number | null;
+          service_id: string;
+          staff_id: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          duration_override?: number | null;
+          price_override?: number | null;
+          service_id: string;
+          staff_id: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          duration_override?: number | null;
+          price_override?: number | null;
+          service_id?: string;
+          staff_id?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_services_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "staff_services_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "staff_services_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       subscription_events: {
         Row: {
           actor_id: string | null;
@@ -2752,6 +2811,8 @@ export type Database = {
         Args: { p_member_id: string; p_status: string };
         Returns: undefined;
       };
+      set_service_staff: { Args: { p_service_id: string; p_staff: Json }; Returns: undefined };
+      set_staff_services: { Args: { p_services: Json; p_staff_id: string }; Returns: undefined };
       slug_availability: { Args: { p_slug: string }; Returns: string };
       subscription_overview: { Args: { p_tenant_id: string }; Returns: Json };
       update_branch: {

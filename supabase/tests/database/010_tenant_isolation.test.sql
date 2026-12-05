@@ -95,6 +95,8 @@ begin
   values (p_tenant, p_tenant, p_tenant, 'Haircut', 30, 300);
   insert into public.service_branches (tenant_id, service_id, branch_id, is_offered)
   values (p_tenant, p_tenant, v_branch, false);
+  -- Staff ↔ services (7.1).
+  insert into public.staff_services (tenant_id, staff_id, service_id) values (p_tenant, p_tenant, p_tenant);
 end;
 $$;
 

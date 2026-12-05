@@ -4,16 +4,99 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LinkTable, type LinkRow } from "@/app/(workspace)/_components/link-table";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAppError } from "@/lib/errors";
-import { getStaff } from "@/modules/core/server";
+import { listStaffServices } from "@/modules/appointments/server";
+import { priceAtBranch } from "@/modules/core";
+import {
+  getBusinessCurrency,
+  getStaff,
+  listServiceCategories,
+  listServices,
+  type StaffMember,
+} from "@/modules/core/server";
+import type { RequestContext } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { branchChoices, loginChoices } from "../_lib/choices";
+import { saveStaffServicesAction } from "../actions";
 import { StaffForm } from "../staff-form";
 import { StaffStatus } from "./staff-status";
 
 export const metadata: Metadata = { title: "Staff member" };
+
+/** The services this person performs (Task 7.1), when appointments is on. */
+async function StaffServices({
+  ctx,
+  staff,
+  branchNames,
+  canEdit,
+}: {
+  ctx: RequestContext;
+  staff: StaffMember;
+  branchNames: Map<string, string>;
+  canEdit: boolean;
+}) {
+  const [services, categories, links, currency] = await Promise.all([
+    listServices(ctx.client, ctx.tenant.id),
+    listServiceCategories(ctx.client, ctx.tenant.id),
+    listStaffServices(ctx.client, ctx.tenant.id, staff.id),
+    getBusinessCurrency(ctx.client, ctx.tenant.id),
+  ]);
+  const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
+  // One branch: show that branch's price, and say if it doesn't offer the service.
+  const onlyBranch = staff.branchIds.length === 1 ? staff.branchIds[0] : null;
+  const rows: LinkRow[] = services.map((s) => {
+    const branchPrice = onlyBranch ? priceAtBranch(s, onlyBranch) : s.price;
+    const notOffered =
+      onlyBranch && branchPrice === null
+        ? `not offered at ${branchNames.get(onlyBranch) ?? "their branch"}`
+        : null;
+    return {
+      id: s.id,
+      label: s.name,
+      detail:
+        [s.categoryId ? categoryNames.get(s.categoryId) : null, notOffered]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+      defaultDuration: s.durationMin,
+      defaultPrice: branchPrice ?? s.price,
+    };
+  });
+  const initial = links.map((l) => ({
+    id: l.serviceId,
+    durationOverride: l.durationOverride,
+    priceOverride: l.priceOverride,
+  }));
+  const version = initial.map((l) => `${l.id}:${l.durationOverride}:${l.priceOverride}`).join();
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Services</h2>
+        </CardTitle>
+        <CardDescription>
+          {staff.isActive
+            ? "What they can be booked for. Give a duration or price only where theirs differs."
+            : "Former staff can't be booked. Reactivate them to change their services."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <LinkTable
+          key={version}
+          rows={rows}
+          initial={initial}
+          currency={currency}
+          disabled={!canEdit || !staff.isActive}
+          noun="services"
+          onSave={saveStaffServicesAction.bind(null, staff.id)}
+        />
+      </CardContent>
+    </Card>
+  );
+}
 
 async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) {
   const { id } = await params;
@@ -40,6 +123,8 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
   const canEdit = active && inScope && ctx.permissions.has("core.staff.update");
   const canChangeStatus = active && inScope && ctx.permissions.has("core.staff.delete");
   const created = (await searchParams).created === "1";
+  const showServices =
+    ctx.enabledModules.has("appointments") && ctx.permissions.has("core.service.view");
 
   return (
     <>
@@ -58,7 +143,8 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
       </div>
       {created && (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
-          Staff member added. Working hours and services come with appointments.
+          Staff member added.
+          {showServices && " Choose the services they perform below."}
         </p>
       )}
       {!canEdit && active && ctx.permissions.has("core.staff.update") && (
@@ -77,6 +163,14 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
           <StaffForm staff={staff} branches={branches} logins={logins} disabled={!canEdit} />
         </CardContent>
       </Card>
+      {showServices && (
+        <StaffServices
+          ctx={ctx}
+          staff={staff}
+          branchNames={new Map(branches.map((b) => [b.id, b.name]))}
+          canEdit={canEdit}
+        />
+      )}
     </>
   );
 }

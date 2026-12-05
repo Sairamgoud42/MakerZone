@@ -427,7 +427,7 @@ One `customers` table per business (FR-CORE-01), shared by appointments, billing
 
 ## Staff
 
-Staff profiles (FR-CORE-02) are the working, bookable people: stylists, doctors, therapists. A profile may link to a MakerZone login (`tenant_user_id`), but not everyone logs in. Each profile works at one or more branches (`staff_branches`). Code: `src/modules/core`. Pages: `/staff`, `/staff/new` and `/staff/{id}`. Working hours, breaks, leave and the services each person performs come with appointments (Phase 7).
+Staff profiles (FR-CORE-02) are the working, bookable people: stylists, doctors, therapists. A profile may link to a MakerZone login (`tenant_user_id`), but not everyone logs in. Each profile works at one or more branches (`staff_branches`). Code: `src/modules/core`. Pages: `/staff`, `/staff/new` and `/staff/{id}`. The services each person performs: see [Staff and services](#staff-and-services). Working hours, breaks and leave come with appointments (Phase 7).
 
 | Endpoint                                       | Does                                                        |
 | ---------------------------------------------- | ----------------------------------------------------------- |
@@ -466,6 +466,23 @@ One catalogue per business (FR-CORE-03), shared by appointments, billing and the
   - The catalogue itself (categories, services) needs `core.service.create` / `update` / `delete` and access to all branches.
   - `branches` alone (`PATCH` with only `branches`) needs `core.service.update` in each branch listed. That is how branch managers set availability and price at their own branch.
 - **Removing:** soft (`deleted_at`). Appointments and invoices keep pointing at removed services. Changes are audited (`service.*`, `service_category.*`).
+
+## Staff and services
+
+Which staff perform which services (FR-APT-01, FR-APT-02), each optionally with their own duration and price. Needs the Appointments module. Code: `src/modules/appointments` (`staff-services.ts`, `services/staff-services.ts`). Pages: a **Services** card on `/staff/{id}` and a **Performed by** card on `/services/{id}` (one shared table: tick, and fill in a duration or price only where it differs).
+
+| Endpoint                                  | Does                                                          |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| `GET` / `PUT /api/v1/staff/{id}/services` | the services a staff member performs; `PUT` replaces the list |
+| `GET` / `PUT /api/v1/services/{id}/staff` | the staff who perform a service; `PUT` replaces the list      |
+
+- **Body:** `{ "services": [{ "serviceId", "durationOverride"?, "priceOverride"? }] }` (or `staff` / `staffId`). A blank or missing override means the service's own duration and the service's price at the branch. At most 1000 items, each listed once. `PUT` answers 204.
+- **What a booking uses:** `serviceTerms(service, link, branchId)`: the staff member's duration and price where set, else the service's duration and branch price. Null when the branch doesn't offer the service, whatever the overrides.
+- **Who changes it:** `core.staff.update`, in an active business.
+  - From the staff side, the caller must manage every branch the staff member works at (`require_branch_scope`), as for editing their profile.
+  - From the service side, only the rows that change are checked. A branch manager can add or remove their own staff and leaves everyone else as they were; the page shows other branches' staff locked.
+- **Rules:** services must be live services of the business; staff must be of the business. Former staff can't be given services, but can be taken off them; deactivating someone keeps their list for when they come back. Removing a service takes it off everyone's list (trigger `staff_services_drop_removed`).
+- **Storage:** `staff_services` (key: tenant, staff, service), read by every member through RLS. Written only by `set_staff_services` / `set_service_staff`, which lock the staff rows involved (so the two can't interleave), change only what differs and audit `staff.services_changed` / `service.staff_changed`.
 
 ## Tax and the GST engine
 
