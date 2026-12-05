@@ -125,8 +125,11 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
-    const password = `pw-${admin.email}`;
-    await adminClient().auth.admin.updateUserById(admin.id, { password });
+    // Letters and digits always (config.jsonc: letters_digits, 10+): the email alone
+    // has no digit when the run id (a base-36 timestamp) happens to be all letters.
+    const password = `pw-${admin.email}-Aa1!`;
+    const updated = await adminClient().auth.admin.updateUserById(admin.id, { password });
+    expect(updated.error).toBeNull();
     const signedIn = await browser.auth.signInWithPassword({ email: admin.email, password });
     expect(signedIn.error).toBeNull();
 
