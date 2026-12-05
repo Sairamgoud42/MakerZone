@@ -53,6 +53,13 @@ const INVITATION_ERRORS: DatabaseErrorOptions = {
       "This invitation is for another email address. Sign in with that address.",
     ),
     MZ010: custom("FORBIDDEN", "Confirm your email address first."),
+    // Inviting or joining would go over the plan's active users (Task 6.13).
+    MZ016: () =>
+      new AppError("QUOTA_EXCEEDED", {
+        message:
+          "This business has no free user places on its plan. The owner can upgrade, or deactivate someone first.",
+        details: { metric: "users" },
+      }),
     MZ011: custom(
       "VALIDATION_FAILED",
       "Choose a role and all branches or at least one branch.",

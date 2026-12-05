@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AlertTriangle, CircleCheck, Clock } from "lucide-react";
 import { Suspense } from "react";
 
-import { UsageMeter } from "@/components/shared/usage-meter";
+import { UsageMeter, formatUsage } from "@/components/shared/usage-meter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
 import { effectiveSubscriptionStatus } from "@/modules/tenants";
@@ -201,7 +201,7 @@ async function Subscription() {
                   <td className="px-4 py-3">
                     {limit.hard === null && limit.soft === null ? (
                       <span className="text-sm">
-                        {limit.used.toLocaleString("en-IN")}{" "}
+                        {formatUsage(limit.used, limit.unit)}{" "}
                         <span className="text-muted-foreground">· no limit</span>
                       </span>
                     ) : (

@@ -18,6 +18,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { AppError } from "@/lib/errors";
+import { formatBytes } from "@/lib/format-bytes";
 import { toAppErrorFromDatabase, type DatabaseErrorOptions } from "@/lib/supabase/errors";
 import {
   DOWNLOAD_URL_SECONDS,
@@ -50,6 +51,17 @@ const ERRORS: DatabaseErrorOptions = {
     "22023": (e) => new AppError("VALIDATION_FAILED", { message: sentence(e.message), cause: e }),
     P0002: (e) => new AppError("NOT_FOUND", { message: sentence(e.message), cause: e }),
     MZ005: () => new AppError("FORBIDDEN", { message: "This business is not active." }),
+    // The plan's file storage is full (prepare_file_upload, or the files trigger).
+    MZ016: (e) => {
+      const limit = Number(/"limit"\s*:\s*(\d+)/.exec(e.details ?? "")?.[1]);
+      return new AppError("QUOTA_EXCEEDED", {
+        message: Number.isFinite(limit)
+          ? `Your plan allows ${formatBytes(limit)} of file storage. Remove files you no longer need, or upgrade.`
+          : "Your plan's file storage is full. Remove files you no longer need, or upgrade.",
+        details: { metric: "storage_bytes", ...(Number.isFinite(limit) ? { limit } : {}) },
+        cause: e,
+      });
+    },
   },
 };
 const fileError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
@@ -201,7 +213,12 @@ export async function registerUpload(
       ...(input.name ? { name: input.name } : {}),
     },
   });
-  if (error) throw fileError(error);
+  if (error) {
+    // Over the storage limit by the time it was recorded (another upload got
+    // there first): the bytes would sit in storage uncounted, so they go.
+    if (error.code === "MZ016") await removeObjects(TENANT_BUCKET, [input.path]);
+    throw fileError(error);
+  }
   return toFile(await fileRow(client, tenantId, id));
 }
 

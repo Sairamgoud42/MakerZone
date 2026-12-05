@@ -166,6 +166,27 @@ describe("registerUpload", () => {
     await rejectsWith(register(client()), (e) => e.code === "NOT_FOUND");
   });
 
+  it("deletes an upload that no longer fits the plan's storage", async () => {
+    const c = client({
+      rpc: {
+        data: null,
+        error: {
+          code: "MZ016",
+          message: "your plan allows 1 GB of file storage",
+          details: '{"metric" : "storage_bytes", "limit" : 1073741824, "used" : 1073000000}',
+        },
+      },
+    });
+    await rejectsWith(
+      register(c),
+      (e) =>
+        e.code === "QUOTA_EXCEEDED" &&
+        e.message ===
+          "Your plan allows 1 GB of file storage. Remove files you no longer need, or upgrade.",
+    );
+    expect(removeObjects).toHaveBeenCalledWith("tenant-files", [PATH]);
+  });
+
   it.each([
     ["HTML named .pdf", new TextEncoder().encode("<html><script>alert(1)")],
     ["a PNG named .pdf", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],

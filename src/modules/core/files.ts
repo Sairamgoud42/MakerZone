@@ -7,6 +7,7 @@
  */
 import { z } from "zod";
 
+import { formatBytes } from "@/lib/format-bytes";
 import type { PermissionKey } from "@/modules/registry";
 
 export const FILE_PURPOSES = ["customer_document"] as const;
@@ -75,18 +76,7 @@ export function sniffFileType(head: Uint8Array): FileType | null {
   return null;
 }
 
-/** 2048 → "2 KB", 10485760 → "10 MB", 1536000 → "1.5 MB". */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${Number(value.toFixed(value < 10 ? 1 : 0))} ${units[unit]}`;
-}
+export { formatBytes };
 
 /** Why a picked file can't be uploaded for this purpose, or null. */
 export function fileProblem(

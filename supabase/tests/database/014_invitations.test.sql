@@ -57,6 +57,12 @@ select t1, '00000000-0000-0000-0000-00000000c403'::uuid, bm_role from fx
 union all
 select t1, '00000000-0000-0000-0000-00000000c404'::uuid, staff_role from fx;
 
+-- Owner, M and S fill the starter plan's 3 users; inviting is held to the
+-- plan since Task 6.13 (tested in 047), so T1 gets room here.
+insert into public.tenant_limit_overrides (tenant_id, metric_key, hard_limit, reason)
+select t1, 'users', 10, 'invitation tests' from fx;
+do $$ begin perform app_private.recompute_entitlements((select t1 from fx)); end $$;
+
 -- ── Privileges ─────────────────────────────────────────────────────────────
 select function_privs_are('public', 'create_invitation',
   array['uuid', 'text', 'uuid[]', 'uuid[]', 'boolean', 'text'], 'anon', array[]::text[], 'anon cannot invite');
