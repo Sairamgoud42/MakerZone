@@ -9,6 +9,8 @@ import { z } from "zod";
 
 import { AppError } from "@/lib/errors";
 import { runAction, type ActionResult } from "@/lib/http";
+import { serviceStaffSchema } from "@/modules/appointments";
+import { setServiceStaff } from "@/modules/appointments/server";
 import {
   categoryNameSchema,
   createServiceSchema,
@@ -90,6 +92,28 @@ export async function deleteServiceAction(id: string): Promise<ActionResult> {
   if (!result.ok) return result;
   refresh();
   redirect("/services?deleted=1");
+}
+
+/** The link table's rows: { id, durationOverride, priceOverride }. */
+const drafts = z.array(
+  z.object({ id: z.string(), durationOverride: z.unknown(), priceOverride: z.unknown() }),
+);
+
+/**
+ * Who performs the service (Task 7.1). Rows the caller can't change are sent
+ * back as they were; the database only checks branch scope on rows that change.
+ */
+export async function saveServiceStaffAction(id: string, values: unknown): Promise<ActionResult> {
+  return runAction("services.staff", async () => {
+    const ctx = await getActionContext();
+    const input = serviceStaffSchema.parse({
+      staff: drafts.parse(values).map(({ id: staffId, ...rest }) => ({ staffId, ...rest })),
+    });
+    requireAccess(ctx, { module: "appointments", permission: "core.staff.update" });
+    await setServiceStaff(ctx.client, uuid.parse(id), input);
+    refresh();
+    return undefined;
+  });
 }
 
 // ── Categories ─────────────────────────────────────────────────────────────

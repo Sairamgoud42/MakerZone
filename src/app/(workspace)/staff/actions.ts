@@ -7,11 +7,18 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { runAction, type ActionResult } from "@/lib/http";
+import { staffServicesSchema } from "@/modules/appointments";
+import { setStaffServices } from "@/modules/appointments/server";
 import { createStaffSchema, updateStaffSchema } from "@/modules/core";
 import { createStaff, getStaff, updateStaff } from "@/modules/core/server";
 import { getActionContext, requireAccess } from "@/modules/tenants/server";
 
 const staffId = z.uuid();
+
+/** The link table's rows: { id, durationOverride, priceOverride }. */
+const drafts = z.array(
+  z.object({ id: z.string(), durationOverride: z.unknown(), priceOverride: z.unknown() }),
+);
 
 export async function createStaffAction(values: unknown): Promise<ActionResult> {
   const result = await runAction("staff.create", async () => {
@@ -44,6 +51,20 @@ export async function setStaffActiveAction(id: string, active: boolean): Promise
     requireAccess(ctx, { module: "core", permission: "core.staff.delete" });
     const staff = await getStaff(ctx.client, ctx.tenant.id, staffId.parse(id));
     await updateStaff(ctx.client, staff.id, { isActive: z.boolean().parse(active) });
+    refresh();
+    return undefined;
+  });
+}
+
+/** The services this person performs, with their own duration / price (Task 7.1). */
+export async function saveStaffServicesAction(id: string, values: unknown): Promise<ActionResult> {
+  return runAction("staff.services", async () => {
+    const ctx = await getActionContext();
+    const input = staffServicesSchema.parse({
+      services: drafts.parse(values).map(({ id: serviceId, ...rest }) => ({ serviceId, ...rest })),
+    });
+    requireAccess(ctx, { module: "appointments", permission: "core.staff.update" });
+    await setStaffServices(ctx.client, staffId.parse(id), input);
     refresh();
     return undefined;
   });
