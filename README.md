@@ -422,7 +422,7 @@ One `customers` table per business (FR-CORE-01), shared by appointments, billing
 - **Phone numbers:** stored as E.164. Typed numbers are normalised by `normalisePhone`: a 10-digit number (or one with a leading `0` or `91`) is Indian (+91).
 - **Duplicates:** a live customer's phone, email and code are unique within the business. A duplicate gets `409 CONFLICT` with `details.duplicate { id, name, field }`, and the form offers to open that customer.
 - **Deleting:** soft (`deleted_at`). The customer disappears from lists and search, their phone and email become free, and history that points at them keeps working.
-- **Usage:** the `customers` gauge is counted live, and `create_customer` enforces the plan's hard limit (MZ016).
+- **Usage:** the `customers` gauge is counted live, and `create_customer` enforces the plan's hard limit (MZ016); see [Usage and plan limits](#usage-and-plan-limits).
 - **Writes:** only through `create_customer` / `update_customer` / `delete_customer`, which are audited (`customer.created` / `updated` / `deleted`).
 
 ## Staff
@@ -763,6 +763,22 @@ export const POST = route(async (request) => {
 
 - **Not the only check:** the guard is the app's check. RLS and the database functions check membership, permissions and limits again on every query.
 - **`GET /api/v1/me/context`** returns the same snapshot, so clients can show or hide features.
+
+### Usage and plan limits
+
+`app_private.current_usage()` counts what the plan limits, live, for the guard, the subscription page, Super Admin's entitlements and usage alerts (Task 6.13):
+
+| Metric          | Counted as                            | Held to the hard limit by (database)                                                                                  |
+| --------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `users`         | active members                        | `create_invitation`, `accept_invitation`, reactivating a member (`check_user_limit`, MZ016)                           |
+| `branches`      | active branches                       | `create_branch`, reactivating one (`check_branch_limit`, MZ012)                                                       |
+| `customers`     | live customers                        | `create_customer` (also each row of an import) (MZ016)                                                                |
+| `storage_bytes` | the size of the business's live files | `prepare_file_upload` (before any bytes are sent) and a trigger on `public.files` whenever a file is recorded (MZ016) |
+
+- **Invitations:** pending ones don't count; an invitation accepted when the business is full is refused and stays open for later.
+- **Storage:** the trigger takes the business's row lock, so two uploads at once can't both fit in the last space; an upload refused when recorded is deleted from storage. Removed files stop counting at once (their objects go with the cleanup job). `POST /api/v1/files/upload-url` passes the file's size to the guard (`quota: { metric: "storage_bytes", add: size }`) and returns `warnings` at the soft limit.
+- **Messages** say the limit in its own words: "Your plan allows 1 GB of file storage", "3 users", "1,000 customers" (`describeLimit`).
+- Other metrics (messages, appointments, transactions per month) are read from `usage_counters` until their modules count them.
 - **Audit:** `auditService.record(ctx, { action: "customer.exported", entityType: "customer", changes })` (`@/modules/audit/server`) writes through `write_audit_log()`. The actor is always the signed-in user, and sensitive keys are redacted. Database functions also write their own audit rows.
 
 ## Notifications

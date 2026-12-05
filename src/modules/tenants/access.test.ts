@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkAccess,
+  describeLimit,
   effectiveSubscriptionStatus,
   limitFor,
   type AccessRequirement,
@@ -214,6 +215,29 @@ describe("checkAccess", () => {
     });
   });
 
+  it("checks file storage by the size of the upload, and says it in GB", () => {
+    const s = snapshot({
+      entitlements: {
+        business_admin: {
+          features: {},
+          limits: { storage_bytes: { soft: 800 * 1024 * 1024, hard: 1024 ** 3 } },
+        },
+        appointments: { features: {}, limits: {} },
+      },
+      usage: { storage_bytes: 900 * 1024 * 1024 },
+    });
+    const upload = (add: number) => ({ ...create, quota: { metric: "storage_bytes", add } });
+    expect(checkAccess(s, upload(10 * 1024 * 1024), NOW).warnings).toEqual([
+      { metric: "storage_bytes", used: 910 * 1024 * 1024, soft: 800 * 1024 * 1024 },
+    ]);
+    expect(() => checkAccess(s, upload(200 * 1024 * 1024), NOW)).toThrow(
+      expect.objectContaining({
+        code: "QUOTA_EXCEEDED",
+        message: "Your plan allows 1 GB of file storage. Upgrade to add more.",
+      }),
+    );
+  });
+
   it("checks in order: subscription before permission", () => {
     const s = snapshot({ subscription: null, permissions: new Set() });
     expect(code(() => checkAccess(s, view, NOW))).toBe("SUBSCRIPTION_INACTIVE");
@@ -230,6 +254,18 @@ describe("effectiveSubscriptionStatus", () => {
     [{ status: "past_due" }, "past_due"],
   ] as const)("%o → %s", (over, expected) => {
     expect(effectiveSubscriptionStatus({ ...base, ...over }, NOW)).toBe(expected);
+  });
+});
+
+describe("describeLimit", () => {
+  it("says a limit in its metric's words and unit", () => {
+    expect(describeLimit("users", 3)).toBe("3 users");
+    expect(describeLimit("customers", 25_000)).toBe("25,000 customers");
+    expect(describeLimit("storage_bytes", 5 * 1024 ** 3)).toBe("5 GB of file storage");
+    expect(describeLimit("transaction_value_per_month", 100_000)).toBe(
+      "₹1,00,000 of transaction value per month",
+    );
+    expect(describeLimit("unknown_thing", 2)).toBe("2 unknown thing");
   });
 });
 

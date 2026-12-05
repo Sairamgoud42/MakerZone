@@ -82,6 +82,7 @@ describe("createInvitation", () => {
     ],
     [{ code: "MZ006", message: "member" }, "CONFLICT"],
     [{ code: "MZ007", message: "owner" }, "VALIDATION_FAILED"],
+    [{ code: "MZ016", message: "your plan allows 3 active users" }, "QUOTA_EXCEEDED"],
     [{ code: "42501", message: "nope" }, "FORBIDDEN"],
     [{ code: "28000", message: "sign in" }, "UNAUTHENTICATED"],
   ])("maps %o to %s", async (dbError, code) => {
@@ -137,6 +138,7 @@ describe("previewInvitation / acceptInvitation", () => {
     ["MZ009", "FORBIDDEN"],
     ["MZ004", "CONFLICT"],
     ["MZ008", "CONFLICT"],
+    ["MZ016", "QUOTA_EXCEEDED"],
     ["P0002", "NOT_FOUND"],
   ])("maps accept error %s to %s", async (sqlstate, code) => {
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: sqlstate, message: "x" } });

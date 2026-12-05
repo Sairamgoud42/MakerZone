@@ -16,12 +16,15 @@
  * checks membership and permissions again on every query.
  */
 import { AppError } from "@/lib/errors";
+import { formatBytes } from "@/lib/format-bytes";
 import {
+  MODULE_KEYS,
   getModule,
   type FeatureKey,
   type ModuleKey,
   type PermissionAction,
   type PermissionKey,
+  type UsageMetric,
 } from "@/modules/registry";
 
 export const SUBSCRIPTION_STATUSES = [
@@ -125,6 +128,24 @@ export function effectiveSubscriptionStatus(
 }
 
 /** The strictest hard and soft limit for a metric across the tenant's entitlements. */
+/** A usage metric's name and unit, from the module registry. */
+function usageMetric(key: string): UsageMetric | undefined {
+  for (const moduleKey of MODULE_KEYS) {
+    const found = getModule(moduleKey).usageMetrics.find((m) => m.key === key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** A limit as people read it: "3 users", "1,000 customers", "1 GB of file storage". */
+export function describeLimit(metric: string, limit: number): string {
+  const info = usageMetric(metric);
+  const name = (info?.name ?? metric.replaceAll("_", " ")).toLowerCase();
+  if (info?.unit === "bytes") return `${formatBytes(limit)} of ${name}`;
+  if (info?.unit === "inr") return `₹${limit.toLocaleString("en-IN")} of ${name}`;
+  return `${limit.toLocaleString("en-IN")} ${name}`;
+}
+
 export function limitFor(snapshot: AccessSnapshot, metric: string): Limit {
   const lowest = (values: (number | null | undefined)[]) => {
     const set = values.filter((v): v is number => typeof v === "number");
@@ -209,7 +230,7 @@ export function checkAccess(
     const { soft, hard } = limitFor(snapshot, metric);
     if (hard !== null && used + add > hard) {
       throw new AppError("QUOTA_EXCEEDED", {
-        message: `Your plan allows ${hard} ${metric.replaceAll("_", " ")}. Upgrade to add more.`,
+        message: `Your plan allows ${describeLimit(metric, hard)}. Upgrade to add more.`,
         details: { metric, limit: hard, used },
       });
     }
