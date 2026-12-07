@@ -9,6 +9,203 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      appointment_services: {
+        Row: {
+          appointment_id: string;
+          blocked_end: string;
+          blocked_start: string;
+          buffer_after_min: number;
+          buffer_before_min: number;
+          created_at: string;
+          end_at: string;
+          id: string;
+          is_active: boolean;
+          position: number;
+          price: number;
+          resource_id: string | null;
+          service_id: string;
+          staff_id: string;
+          start_at: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          appointment_id: string;
+          blocked_end: string;
+          blocked_start: string;
+          buffer_after_min?: number;
+          buffer_before_min?: number;
+          created_at?: string;
+          end_at: string;
+          id?: string;
+          is_active?: boolean;
+          position: number;
+          price: number;
+          resource_id?: string | null;
+          service_id: string;
+          staff_id: string;
+          start_at: string;
+          tenant_id: string;
+        };
+        Update: {
+          appointment_id?: string;
+          blocked_end?: string;
+          blocked_start?: string;
+          buffer_after_min?: number;
+          buffer_before_min?: number;
+          created_at?: string;
+          end_at?: string;
+          id?: string;
+          is_active?: boolean;
+          position?: number;
+          price?: number;
+          resource_id?: string | null;
+          service_id?: string;
+          staff_id?: string;
+          start_at?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_services_appointment_fkey";
+            columns: ["tenant_id", "appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_services_resource_fkey";
+            columns: ["tenant_id", "resource_id"];
+            isOneToOne: false;
+            referencedRelation: "resources";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_services_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_services_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_services_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      appointments: {
+        Row: {
+          booking_policy_id: string | null;
+          branch_id: string;
+          cancelled_reason: string | null;
+          created_at: string;
+          created_by: string | null;
+          customer_id: string;
+          end_at: string;
+          id: string;
+          idempotency_key: string | null;
+          notes: string | null;
+          primary_staff_id: string;
+          reschedule_count: number;
+          source: string;
+          start_at: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          booking_policy_id?: string | null;
+          branch_id: string;
+          cancelled_reason?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id: string;
+          end_at: string;
+          id?: string;
+          idempotency_key?: string | null;
+          notes?: string | null;
+          primary_staff_id: string;
+          reschedule_count?: number;
+          source?: string;
+          start_at: string;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          version?: number;
+        };
+        Update: {
+          booking_policy_id?: string | null;
+          branch_id?: string;
+          cancelled_reason?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id?: string;
+          end_at?: string;
+          id?: string;
+          idempotency_key?: string | null;
+          notes?: string | null;
+          primary_staff_id?: string;
+          reschedule_count?: number;
+          source?: string;
+          start_at?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointments_booking_policy_fkey";
+            columns: ["tenant_id", "booking_policy_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_policies";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointments_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointments_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointments_primary_staff_fkey";
+            columns: ["tenant_id", "primary_staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       booking_policies: {
         Row: {
           branch_id: string | null;
@@ -3091,6 +3288,10 @@ export type Database = {
       complete_onboarding_step: {
         Args: { p_status?: string; p_step: string; p_tenant_id: string };
         Returns: Json;
+      };
+      create_appointment: {
+        Args: { p_appointment: Json; p_tenant_id: string };
+        Returns: string;
       };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_customer: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
