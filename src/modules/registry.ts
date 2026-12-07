@@ -279,6 +279,7 @@ const registry: Registry = {
     usageMetrics: [perMonth("appointments_per_month", "Appointments per month")],
     navTitle: "Appointments",
     nav: [
+      { label: "Calendar", href: "/calendar", permission: "appointments.appointment.view" },
       { label: "Find a time", href: "/availability", permission: "appointments.appointment.view" },
       {
         label: "Booking rules",

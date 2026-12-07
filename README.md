@@ -584,13 +584,16 @@ When a service can start at a branch on a day, for one staff member or anyone (F
 
 ## Appointments
 
-Booking a customer in for one or more services (FR-APT-08 – FR-APT-10, §24.4 `appointments`, `appointment_services`). Needs the Appointments module. Code: `src/modules/appointments` (`appointments.ts`, `services/appointments.ts`) and migration `20261207120000_appointments`. The calendar (7.7) and status changes (7.8) come next.
+Booking a customer in for one or more services (FR-APT-08 – FR-APT-10, §24.4 `appointments`, `appointment_services`). Needs the Appointments module. Code: `src/modules/appointments` (`appointments.ts`, `services/appointments.ts`) and migrations `20261207120000_appointments` and `20261207130000_reschedule_appointment`. Status changes (7.8) come next.
 
 | Endpoint                                                                    | Does                                                                                                        |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/appointments?from=&to=&branchId=&staffId=&customerId=&status=` | those overlapping `[from, to)` (instants with their offset, at most 62 days), by start, with their services |
 | `POST /api/v1/appointments`                                                 | `{ branchId, customerId, startAt, services: [{ serviceId, staffId? }], notes?, idempotencyKey? }`; 201      |
 | `GET /api/v1/appointments/{id}`                                             | one, with its services (404 outside the branches the caller sees)                                           |
+| `POST /api/v1/appointments/{id}/reschedule`                                 | `{ startAt, version, lineId?, staffId? }`: moves it; the appointment, moved                                 |
+
+Each appointment comes with `customer: { name, phone }` (null when the caller can't see customers) and its `version`.
 
 - **An appointment:** a customer, a branch and 1–10 services, one after another. The first starts at `startAt` (an instant with its offset, e.g. `2030-01-07T10:00:00+05:30`). Each next one starts when the one before is over, after the buffer after it and its own buffer before. Each service is a line with its staff member, the room or machine it takes, its times, its price (the staff member's, else the branch's, else the service's) and its blocked time (buffers included). The appointment spans the first start to the last end. It is created `booked`, from the desk (`source: staff`), and keeps the booking rules' version in force (`bookingPolicyId`; null: the built-in rules) for the cut-offs in 7.8.
 - **Never trusting the client's time (FR-APT-08):** `create_appointment` checks every line with the slot engine's rules: someone who performs the service at the branch (the one asked for, or the first free by name), their free time less what is booked, a free room when the service needs one. A time that isn't free answers `409 SLOT_UNAVAILABLE` ("Service 1: Asha is not free then."). Staff may book any start time (not only the grid), from now (5 minutes' grace) to two years ahead; the booking portal (7.11) will add the online rules.
@@ -598,6 +601,17 @@ Booking a customer in for one or more services (FR-APT-08 – FR-APT-10, §24.4 
 - **Retries:** send `idempotencyKey`; the same key returns the appointment the first request made (201 again), even when the two arrive together (an advisory lock per key).
 - **Cancelled and no-show** appointments free their time: the lines' `is_active` follows the status (trigger `appointment_services_follow_status`).
 - **Who:** `appointments.appointment.create` in the branch books (Owner, Admin, Branch Manager, Staff); `appointments.appointment.view` in the branch reads (also the Accountant). Booking is audited (`appointment.created`). Appointments are never deleted.
+- **Moving (`reschedule_appointment`):** the whole appointment moves to `startAt`. Its services stay in order, one after another, and each is checked again like a new booking. The appointment's own current time doesn't count, so it can move by a few minutes. `lineId` + `staffId` gives one service to someone else (someone who performs it there). Prices stay as booked. Only `booked` and `confirmed` appointments move, from now to two years ahead. Each move raises `version` and `rescheduleCount` and is audited (`appointment.rescheduled`, from and to). Landing where it already is changes nothing. Errors: a taken time is `409 SLOT_UNAVAILABLE`; a stale `version` (someone else moved it since it was read) is `409 CONFLICT`, so reload. Needs `appointments.appointment.update` in the branch (Owner, Admin, Branch Manager, Staff). The customers' cut-offs and move limits are for the booking portal (7.8, 7.11).
+
+## Calendar
+
+The **Calendar** page (`/calendar`, FR-APT-11) shows a branch's appointments on the branch's clock, whatever the browser's time zone. It needs `appointments.appointment.view`. Code: `src/app/(workspace)/calendar` and the time arithmetic in `src/modules/appointments/calendar.ts`.
+
+- **Day:** a column for each staff member who takes bookings at the branch. Their working hours are white; the rest of the day is shaded. Each service sits in the column of the person doing it.
+- **Week:** a column for each day, one block per appointment. You can filter it to one staff member.
+- **Move:** drag a block to another time, snapped to the branch's slot interval. In the day view you can also drag it to another person's column. The block moves at once and goes back, with a message, if the database refuses (taken time, or someone else moved it first). An appointment's details have a **Move** form that does the same from the keyboard.
+- **Book:** click free time, or **New appointment**, to book there. You find or add the customer, pick the services (one after another) and who does each ("Anyone free"), and set the day, time and notes. Each booking dialog sends its own idempotency key. Booking needs `appointments.appointment.create` and access to customers.
+- The appointments are fetched with TanStack Query (`["appointments", tenant, branch, from, to]`). The day, view and branch are kept in the address (`?date=&view=&branchId=`).
 
 ## Tax and the GST engine
 

@@ -5,6 +5,7 @@ import {
   appointmentTotal,
   createAppointmentSchema,
   listAppointmentsQuerySchema,
+  rescheduleAppointmentSchema,
   type AppointmentLine,
 } from "./appointments";
 
@@ -146,5 +147,56 @@ describe("appointmentTotal and appointmentMinutes", () => {
     expect(
       appointmentMinutes({ startAt: "2027-01-04T10:00:00+05:30", endAt: "2027-01-04T05:45:00Z" }),
     ).toBe(75);
+  });
+});
+
+describe("rescheduleAppointmentSchema", () => {
+  const LINE = "c56a4180-65aa-42ec-a945-5fd21dec0538";
+
+  it("takes the new start and the version read, and maybe who now does a service", () => {
+    expect(
+      rescheduleAppointmentSchema.parse({ startAt: "2027-01-04T05:30:00.000Z", version: 2 }),
+    ).toEqual({ startAt: "2027-01-04T05:30:00.000Z", version: 2 });
+    expect(
+      rescheduleAppointmentSchema.safeParse({
+        startAt: "2027-01-04T11:00:00+05:30",
+        version: 2,
+        lineId: LINE,
+        staffId: ASHA,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("refuses a start without its offset, a missing version, half a staff change or more", () => {
+    expect(
+      messages(rescheduleAppointmentSchema.safeParse({ startAt: "2027-01-04T11:00:00" })),
+    ).toEqual([
+      "startAt: Give the start as a date and time with its offset.",
+      "version: Send the version you read.",
+    ]);
+    expect(
+      messages(
+        rescheduleAppointmentSchema.safeParse({
+          startAt: "2027-01-04T11:00:00+05:30",
+          version: 2,
+          lineId: LINE,
+        }),
+      ),
+    ).toEqual([
+      "staffId: To change who does a service, send both the service and the staff member.",
+    ]);
+    expect(
+      rescheduleAppointmentSchema.safeParse({
+        startAt: "2027-01-04T11:00:00+05:30",
+        version: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      rescheduleAppointmentSchema.safeParse({
+        startAt: "2027-01-04T11:00:00+05:30",
+        version: 2,
+        notes: "x",
+      }).success,
+    ).toBe(false);
   });
 });
