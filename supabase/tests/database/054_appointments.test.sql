@@ -312,8 +312,8 @@ reset role;
 
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005404'); end $$;
 select lives_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '13:00', array['cut'], array['ravi'])) $$,
-  'staff book too');
+  $$ select pg_temp.book(pg_temp.booking('main', '13:30', array['cut'], array['ravi'])) $$,
+  'staff book too (after Ravi''s 12:30 and its 10 minutes)');
 reset role;
 
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005405'); end $$;

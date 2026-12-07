@@ -162,11 +162,20 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
   });
 
   it("refuses a time that is taken: 409 SLOT_UNAVAILABLE", async () => {
-    const res = await book({ startAt: at("09:30") });
-    expect(res.status).toBe(409);
-    expect(res.json.error).toMatchObject({
+    const asked = await book({
+      startAt: at("09:30"),
+      services: [{ serviceId: massage, staffId: asha }],
+    });
+    expect(asked.status).toBe(409);
+    expect(asked.json.error).toMatchObject({
       code: "SLOT_UNAVAILABLE",
       message: "Service 1: Asha is not free then.",
+    });
+    const anyone = await book({ startAt: at("09:30") });
+    expect(anyone.status).toBe(409);
+    expect(anyone.json.error).toMatchObject({
+      code: "SLOT_UNAVAILABLE",
+      message: "Service 1: nobody is free for Massage then.",
     });
   });
 
