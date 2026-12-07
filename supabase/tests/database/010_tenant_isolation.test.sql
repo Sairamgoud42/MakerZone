@@ -105,6 +105,10 @@ begin
   insert into public.staff_leaves (tenant_id, staff_id, start_at, end_at, leave_type)
   values (p_tenant, p_tenant, '2026-12-24 00:00', '2026-12-25 00:00', 'casual');
   insert into public.holidays (tenant_id, holiday_date, name) values (p_tenant, '2027-01-26', 'Republic Day');
+  -- Rooms and equipment (7.3).
+  insert into public.resources (id, tenant_id, branch_id, name, resource_type)
+  values (p_tenant, p_tenant, v_branch, 'Room 1', 'room');
+  insert into public.service_resources (tenant_id, service_id, resource_id) values (p_tenant, p_tenant, p_tenant);
 end;
 $$;
 

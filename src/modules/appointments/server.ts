@@ -23,3 +23,10 @@ export {
   listHolidays,
   updateHoliday,
 } from "./services/holidays";
+export {
+  createResource,
+  deleteResource,
+  getResource,
+  listResources,
+  updateResource,
+} from "./services/resources";

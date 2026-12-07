@@ -61,3 +61,16 @@ export {
   type ListHolidaysQuery,
   type UpdateHolidayInput,
 } from "./holidays";
+export {
+  RESOURCE_TYPES,
+  RESOURCE_TYPE_LABEL,
+  listResourcesQuerySchema,
+  resourceSchema,
+  resourcesForBooking,
+  updateResourceSchema,
+  type ListResourcesQuery,
+  type Resource,
+  type ResourceInput,
+  type ResourceType,
+  type UpdateResourceInput,
+} from "./resources";
