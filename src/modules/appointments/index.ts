@@ -87,3 +87,20 @@ export {
   type BookingPolicyRules,
 } from "./booking-policies";
 export { groupSlotsByTime, slotTime, slotsQuerySchema, type Slot, type SlotsQuery } from "./slots";
+export {
+  APPOINTMENT_SOURCES,
+  APPOINTMENT_STATUSES,
+  APPOINTMENT_STATUS_LABEL,
+  MAX_APPOINTMENT_RANGE_DAYS,
+  MAX_APPOINTMENT_SERVICES,
+  appointmentMinutes,
+  appointmentTotal,
+  createAppointmentSchema,
+  listAppointmentsQuerySchema,
+  type Appointment,
+  type AppointmentLine,
+  type AppointmentSource,
+  type AppointmentStatus,
+  type CreateAppointmentInput,
+  type ListAppointmentsQuery,
+} from "./appointments";

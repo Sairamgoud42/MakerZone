@@ -1,0 +1,237 @@
+/**
+ * Task 7.6: booking through the real API and PostgREST, including two
+ * requests for the same time at once. (The rules, buffers, rooms, roles and
+ * the exclusion constraints themselves are covered by pgTAP 054.)
+ *
+ *   Tara owns "Fern": Asha does massages at Main on Mondays 09:00–12:00;
+ *   Priya is a customer. Uma owns another business.
+ */
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import { GET as getAppointment } from "@/app/api/v1/appointments/[id]/route";
+import { GET as listAppointments, POST as postAppointment } from "@/app/api/v1/appointments/route";
+import { GET as getAvailability } from "@/app/api/v1/availability/route";
+import { POST as postCustomer } from "@/app/api/v1/customers/route";
+import { PUT as putServiceStaff } from "@/app/api/v1/services/[id]/staff/route";
+import { POST as postService } from "@/app/api/v1/services/route";
+import { PUT as putSchedule } from "@/app/api/v1/staff/[id]/schedules/route";
+import { POST as postStaff } from "@/app/api/v1/staff/route";
+import { slotTime, type Appointment, type Slot } from "@/modules/appointments";
+
+import {
+  INTEGRATION,
+  adminClient,
+  call,
+  createUser,
+  slug,
+  userClient,
+  type TestUser,
+} from "./support";
+
+vi.mock("next/server", async (original) => ({
+  ...(await original<typeof import("next/server")>()),
+  after: vi.fn(),
+}));
+
+/** A Monday, ahead whenever this runs. */
+const MONDAY = "2030-01-07";
+const at = (time: string) => `${MONDAY}T${time}:00+05:30`;
+
+describe.skipIf(!INTEGRATION)("appointments", () => {
+  let tara: TestUser, uma: TestUser;
+  let fern: string, umas: string;
+  let main: string;
+  let asha: string, massage: string, priya: string;
+
+  const provision = async (user: TestUser, name: string) => {
+    const created = await userClient(user.token).rpc("provision_tenant", {
+      p_slug: slug(name.toLowerCase()),
+      p_legal_name: name,
+      p_display_name: name,
+      p_business_type: "salon",
+    });
+    if (created.error) throw created.error;
+    const branch = await adminClient()
+      .from("tenant_branches")
+      .select("id")
+      .eq("tenant_id", created.data)
+      .eq("is_default", true)
+      .single();
+    if (branch.error) throw branch.error;
+    return { tenantId: created.data, branchId: branch.data.id };
+  };
+  const as = (user: TestUser = tara, tenantId = fern) => ({ token: user.token, tenantId });
+  const created = async (res: Awaited<ReturnType<typeof call>>) => {
+    expect(res.status).toBe(201);
+    return res.json.id as string;
+  };
+
+  beforeAll(async () => {
+    [tara, uma] = await Promise.all([createUser("tara"), createUser("uma")]);
+    const [f, u] = await Promise.all([provision(tara, "Fern"), provision(uma, "Umas")]);
+    fern = f.tenantId;
+    umas = u.tenantId;
+    main = f.branchId;
+    const zone = await adminClient()
+      .from("tenant_branches")
+      .update({ timezone: null })
+      .eq("id", main);
+    if (zone.error) throw zone.error;
+
+    [asha, massage, priya] = await Promise.all([
+      created(
+        await call(postStaff, "/api/v1/staff", {
+          ...as(),
+          method: "POST",
+          body: { displayName: "Asha", branchIds: [main] },
+        }),
+      ),
+      created(
+        await call(postService, "/api/v1/services", {
+          ...as(),
+          method: "POST",
+          body: { name: "Massage", durationMin: "60", price: "1500" },
+        }),
+      ),
+      created(
+        await call(postCustomer, "/api/v1/customers", {
+          ...as(),
+          method: "POST",
+          body: { fullName: "Priya" },
+        }),
+      ),
+    ]);
+    const linked = await call(putServiceStaff, `/api/v1/services/${massage}/staff`, {
+      ...as(),
+      method: "PUT",
+      params: { id: massage },
+      body: { staff: [{ staffId: asha }] },
+    });
+    expect(linked.status).toBe(204);
+    const hours = await call(putSchedule, `/api/v1/staff/${asha}/schedules`, {
+      ...as(),
+      method: "PUT",
+      params: { id: asha },
+      body: {
+        hours: [{ weekday: "mon", branchId: main, start: "09:00", end: "12:00" }],
+        breaks: [],
+      },
+    });
+    expect(hours.status).toBe(204);
+  });
+
+  const book = (body: Record<string, unknown>, user?: TestUser, tenantId?: string) =>
+    call(postAppointment, "/api/v1/appointments", {
+      ...as(user, tenantId),
+      method: "POST",
+      body: { branchId: main, customerId: priya, services: [{ serviceId: massage }], ...body },
+    });
+
+  let first: Appointment;
+
+  it("books a time, and a retry with the same key returns the same appointment", async () => {
+    const res = await book({ startAt: at("09:00"), idempotencyKey: "fern-0900" });
+    expect(res.status).toBe(201);
+    first = res.json as unknown as Appointment;
+    expect(first).toMatchObject({
+      branchId: main,
+      customerId: priya,
+      primaryStaffId: asha,
+      status: "booked",
+      source: "staff",
+      bookingPolicyId: null,
+    });
+    expect(new Date(first.startAt).toISOString()).toBe("2030-01-07T03:30:00.000Z");
+    expect(new Date(first.endAt).toISOString()).toBe("2030-01-07T04:30:00.000Z");
+    expect(first.lines).toHaveLength(1);
+    expect(first.lines[0]).toMatchObject({
+      position: 1,
+      staffId: asha,
+      price: 1500,
+      isActive: true,
+    });
+
+    const again = await book({ startAt: at("09:00"), idempotencyKey: "fern-0900" });
+    expect(again.status).toBe(201);
+    expect(again.json.id).toBe(first.id);
+  });
+
+  it("refuses a time that is taken: 409 SLOT_UNAVAILABLE", async () => {
+    const res = await book({ startAt: at("09:30") });
+    expect(res.status).toBe(409);
+    expect(res.json.error).toMatchObject({
+      code: "SLOT_UNAVAILABLE",
+      message: "Service 1: Asha is not free then.",
+    });
+  });
+
+  it("lets exactly one of two requests for the same time through", async () => {
+    const results = await Promise.all([
+      book({ startAt: at("10:00"), idempotencyKey: "fern-1000-a" }),
+      book({ startAt: at("10:00"), idempotencyKey: "fern-1000-b" }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(results.find((r) => r.status === 409)?.json.error).toMatchObject({
+      code: "SLOT_UNAVAILABLE",
+    });
+  });
+
+  it("takes booked time out of the free times", async () => {
+    const res = await call(
+      getAvailability,
+      `/api/v1/availability?${new URLSearchParams({ branchId: main, serviceId: massage, date: MONDAY })}`,
+      as(),
+    );
+    expect(res.status).toBe(200);
+    expect((res.json.data as Slot[]).map((s) => slotTime(s.localStart))).toEqual(["11:00"]);
+  });
+
+  it("lists and reads appointments", async () => {
+    const list = await call(
+      listAppointments,
+      `/api/v1/appointments?${new URLSearchParams({ from: at("00:00"), to: `${MONDAY}T23:59:00+05:30`, branchId: main })}`,
+      as(),
+    );
+    expect(list.status).toBe(200);
+    const data = list.json.data as Appointment[];
+    expect(data.map((a) => new Date(a.startAt).toISOString())).toEqual([
+      "2030-01-07T03:30:00.000Z",
+      "2030-01-07T04:30:00.000Z",
+    ]);
+    const one = await call(getAppointment, `/api/v1/appointments/${first.id}`, {
+      ...as(),
+      params: { id: first.id },
+    });
+    expect(one.status).toBe(200);
+    expect(one.json.id).toBe(first.id);
+    const missing = crypto.randomUUID();
+    const none = await call(getAppointment, `/api/v1/appointments/${missing}`, {
+      ...as(),
+      params: { id: missing },
+    });
+    expect(none.status).toBe(404);
+  });
+
+  it("checks the request", async () => {
+    const noOffset = await book({ startAt: `${MONDAY}T11:00:00` });
+    expect(noOffset.status).toBe(422);
+    const noServices = await book({ startAt: at("11:00"), services: [] });
+    expect(noServices.status).toBe(422);
+    const past = await book({ startAt: "2020-01-06T11:00:00+05:30" });
+    expect(past.status).toBe(422);
+    expect(past.json.error).toMatchObject({
+      code: "VALIDATION_FAILED",
+      message: "That time has passed.",
+    });
+  });
+
+  it("is for the business's own people", async () => {
+    expect((await book({ startAt: at("11:00") }, uma)).status).toBe(403);
+    expect((await book({ startAt: at("11:00") }, uma, umas)).status).toBe(403);
+    const read = await call(getAppointment, `/api/v1/appointments/${first.id}`, {
+      ...as(uma, umas),
+      params: { id: first.id },
+    });
+    expect(read.status).toBe(404);
+  });
+});

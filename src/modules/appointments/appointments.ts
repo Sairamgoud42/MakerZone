@@ -1,0 +1,146 @@
+/**
+ * Appointments (FR-APT-08 – FR-APT-10, Task 7.6). Client-safe. Booking is
+ * done by the database (create_appointment): it checks each service's time
+ * with the slot engine's rules, and exclusion constraints refuse a double
+ * booking even when two arrive at once. These schemas only check the shape.
+ */
+import { z } from "zod";
+
+export const APPOINTMENT_STATUSES = [
+  "booked",
+  "confirmed",
+  "checked_in",
+  "in_progress",
+  "completed",
+  "cancelled",
+  "no_show",
+] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+export const APPOINTMENT_STATUS_LABEL: Record<AppointmentStatus, string> = {
+  booked: "Booked",
+  confirmed: "Confirmed",
+  checked_in: "Checked in",
+  in_progress: "In progress",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  no_show: "No-show",
+};
+
+export const APPOINTMENT_SOURCES = ["staff", "online"] as const;
+export type AppointmentSource = (typeof APPOINTMENT_SOURCES)[number];
+
+/** At most this many services in one appointment. */
+export const MAX_APPOINTMENT_SERVICES = 10;
+
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
+/** An instant with its offset: "2027-01-04T10:00:00+05:30" or "…Z". */
+const instant = (error: string) => z.iso.datetime({ offset: true, error });
+
+/** POST /api/v1/appointments (staff-side booking). */
+export const createAppointmentSchema = z
+  .object({
+    branchId: z.uuid({ error: "Choose a branch." }),
+    customerId: z.uuid({ error: "Choose a customer." }),
+    startAt: instant("Give the start as a date and time with its offset."),
+    /** One after another: each starts when the one before (and its buffers) is over. */
+    services: z
+      .array(
+        z
+          .object({
+            serviceId: z.uuid({ error: "Choose a service." }),
+            /** Missing: the first one free, by name. */
+            staffId: z.preprocess(
+              blankToUndefined,
+              z.uuid({ error: "Choose a staff member." }).optional(),
+            ),
+          })
+          .strict(),
+      )
+      .min(1, { error: "Add a service." })
+      .max(MAX_APPOINTMENT_SERVICES, {
+        error: `At most ${MAX_APPOINTMENT_SERVICES} services in one appointment.`,
+      }),
+    notes: z.preprocess(
+      blankToUndefined,
+      z.string().trim().max(1000, { error: "Keep notes to 1000 characters." }).optional(),
+    ),
+    /** The same key returns the appointment the first request made. */
+    idempotencyKey: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
+export type CreateAppointmentInput = z.infer<typeof createAppointmentSchema>;
+
+/** The longest span GET /api/v1/appointments covers at once. */
+export const MAX_APPOINTMENT_RANGE_DAYS = 62;
+
+/** GET /api/v1/appointments: those overlapping [from, to). */
+export const listAppointmentsQuerySchema = z
+  .object({
+    from: instant("Give from as a date and time with its offset."),
+    to: instant("Give to as a date and time with its offset."),
+    branchId: z.preprocess(blankToUndefined, z.uuid({ error: "Choose a branch." }).optional()),
+    staffId: z.preprocess(blankToUndefined, z.uuid({ error: "Choose a staff member." }).optional()),
+    customerId: z.preprocess(blankToUndefined, z.uuid({ error: "Choose a customer." }).optional()),
+    status: z.preprocess(
+      blankToUndefined,
+      z.enum(APPOINTMENT_STATUSES, { error: "Choose a status." }).optional(),
+    ),
+  })
+  .refine((q) => Date.parse(q.to) > Date.parse(q.from), {
+    error: "End after the start.",
+    path: ["to"],
+  })
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= MAX_APPOINTMENT_RANGE_DAYS * 86_400_000, {
+    error: `At most ${MAX_APPOINTMENT_RANGE_DAYS} days at a time.`,
+    path: ["to"],
+  });
+export type ListAppointmentsQuery = z.infer<typeof listAppointmentsQuerySchema>;
+
+/** One service of an appointment. */
+export interface AppointmentLine {
+  id: string;
+  position: number;
+  serviceId: string;
+  staffId: string;
+  resourceId: string | null;
+  /** The service itself (instants). */
+  startAt: string;
+  endAt: string;
+  bufferBeforeMin: number;
+  bufferAfterMin: number;
+  /** Kept free around it: start − buffer before to end + buffer after. */
+  blockedStart: string;
+  blockedEnd: string;
+  price: number;
+  /** False while the appointment is cancelled or a no-show. */
+  isActive: boolean;
+}
+
+export interface Appointment {
+  id: string;
+  branchId: string;
+  customerId: string;
+  primaryStaffId: string;
+  /** The first service's start to the last one's end. */
+  startAt: string;
+  endAt: string;
+  status: AppointmentStatus;
+  source: AppointmentSource;
+  notes: string | null;
+  /** The booking rules' version it was booked under; null: the built-in rules. */
+  bookingPolicyId: string | null;
+  rescheduleCount: number;
+  cancelledReason: string | null;
+  version: number;
+  createdAt: string;
+  lines: AppointmentLine[];
+}
+
+/** The appointment's total price. */
+export const appointmentTotal = (appointment: Pick<Appointment, "lines">) =>
+  Math.round(appointment.lines.reduce((sum, l) => sum + l.price, 0) * 100) / 100;
+
+/** Minutes from its first start to its last end. */
+export const appointmentMinutes = (appointment: Pick<Appointment, "startAt" | "endAt">) =>
+  Math.round((Date.parse(appointment.endAt) - Date.parse(appointment.startAt)) / 60_000);

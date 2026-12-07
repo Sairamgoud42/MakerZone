@@ -572,15 +572,32 @@ When a service can start at a branch on a day, for one staff member or anyone (F
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/availability?branchId=&serviceId=&date=&staffId=&online=` | `{ data: [{ startAt, endAt, localStart, staffId, resourceId }], timeZone }` by start time; without `staffId`, one entry for each person free |
 
-- **Free time:** the person's working hours at that branch that weekday, less recurring and one-off breaks, **approved** leave (requested leave blocks nothing) and holidays (business-wide or the branch's; full or part day). Then, from 7.6, less what is already booked.
+- **Free time:** the person's working hours at that branch that weekday, less recurring and one-off breaks, **approved** leave (requested leave blocks nothing) and holidays (business-wide or the branch's; full or part day), less what is already booked (at any branch, buffers included).
 - **A start time fits** when the whole blocked time, from the buffer before to the buffer after (`buffer_before_min`, `buffer_after_min`), falls in that free time. Buffers can't run past the working hours. The length is the person's own (`duration_override`) or the service's. `endAt` is the end of the service, not of the buffer.
 - **Who:** active, bookable staff who work at the branch and perform the service. Not where the service is turned off for the branch (`service_branches.is_offered`).
-- **Rooms and equipment:** if the service needs one at that branch, a slot needs one free too; it takes the first by name (`resourceId`). If all of them are out of use, there are no slots.
+- **Rooms and equipment:** if the service needs one at that branch, a slot needs one free (not booked) too; it takes the first by name (`resourceId`). If all of them are out of use, there are no slots.
 - **The grid:** start times every `slotIntervalMin` minutes of the booking rules, counted from local midnight (09:00, 09:15, …).
 - **Time zones:** schedules, leave and holidays are wall-clock times. They are turned into instants with the branch's time zone (its own, else the business's, else Asia/Kolkata). `date` and `localStart` are wall-clock at the branch; `startAt` and `endAt` are instants. On the day clocks go forward, start times that don't exist (02:00–02:59 in New York) are skipped. On the day they go back, each start time is offered once, as the later (standard-time) one. A service always takes its real length.
 - **Now:** staff see start times from now on. `online=true` shows what the booking portal (7.11) will show: online-bookable services only, from `minAdvanceMin` after now to `maxAdvanceDays` ahead.
 - **Who reads them:** `appointments.appointment.view` in the branch (Owner, Admin, Branch Manager and Staff).
-- **Storage:** none. `available_slots(tenant, branch, service, date, staff?, online?)` (jsonb) checks permission and calls `app_private.find_slots(…, now)`. The parts: `staff_free_time` (wall-clock), `ranges_in_zone`, `branch_time_zone`. Until 7.6, `staff_booked_time` and `resource_booked_time` return nothing booked.
+- **Storage:** none. `available_slots(tenant, branch, service, date, staff?, online?)` (jsonb) checks permission and calls `app_private.find_slots(…, now)`. The parts, shared with booking: `bookable_staff`, `staff_open_time` (`staff_free_time` in wall-clock time, through `ranges_in_zone` and `branch_time_zone`, less `staff_booked_time`), `service_needs_resource` and `free_resource` (`resource_booked_time`).
+
+## Appointments
+
+Booking a customer in for one or more services (FR-APT-08 – FR-APT-10, §24.4 `appointments`, `appointment_services`). Needs the Appointments module. Code: `src/modules/appointments` (`appointments.ts`, `services/appointments.ts`) and migration `20261207120000_appointments`. The calendar (7.7) and status changes (7.8) come next.
+
+| Endpoint                                                                    | Does                                                                                                        |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/appointments?from=&to=&branchId=&staffId=&customerId=&status=` | those overlapping `[from, to)` (instants with their offset, at most 62 days), by start, with their services |
+| `POST /api/v1/appointments`                                                 | `{ branchId, customerId, startAt, services: [{ serviceId, staffId? }], notes?, idempotencyKey? }`; 201      |
+| `GET /api/v1/appointments/{id}`                                             | one, with its services (404 outside the branches the caller sees)                                           |
+
+- **An appointment:** a customer, a branch and 1–10 services, one after another. The first starts at `startAt` (an instant with its offset, e.g. `2030-01-07T10:00:00+05:30`). Each next one starts when the one before is over, after the buffer after it and its own buffer before. Each service is a line with its staff member, the room or machine it takes, its times, its price (the staff member's, else the branch's, else the service's) and its blocked time (buffers included). The appointment spans the first start to the last end. It is created `booked`, from the desk (`source: staff`), and keeps the booking rules' version in force (`bookingPolicyId`; null: the built-in rules) for the cut-offs in 7.8.
+- **Never trusting the client's time (FR-APT-08):** `create_appointment` checks every line with the slot engine's rules: someone who performs the service at the branch (the one asked for, or the first free by name), their free time less what is booked, a free room when the service needs one. A time that isn't free answers `409 SLOT_UNAVAILABLE` ("Service 1: Asha is not free then."). Staff may book any start time (not only the grid), from now (5 minutes' grace) to two years ahead; the booking portal (7.11) will add the online rules.
+- **Double booking (FR-APT-09):** exclusion constraints on `appointment_services` refuse overlapping blocked time for a staff member (at any branch) and for a room or machine, while the line is active. Two requests for the same time at once: one is booked, the other gets `409 SLOT_UNAVAILABLE`, whoever writes the rows.
+- **Retries:** send `idempotencyKey`; the same key returns the appointment the first request made (201 again), even when the two arrive together (an advisory lock per key).
+- **Cancelled and no-show** appointments free their time: the lines' `is_active` follows the status (trigger `appointment_services_follow_status`).
+- **Who:** `appointments.appointment.create` in the branch books (Owner, Admin, Branch Manager, Staff); `appointments.appointment.view` in the branch reads (also the Accountant). Booking is audited (`appointment.created`). Appointments are never deleted.
 
 ## Tax and the GST engine
 

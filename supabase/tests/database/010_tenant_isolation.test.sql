@@ -113,6 +113,13 @@ begin
   insert into public.booking_policies (tenant_id, version, min_advance_min, max_advance_days, cancel_cutoff_hours,
                                        reschedule_cutoff_hours, max_reschedules, slot_interval_min)
   values (p_tenant, 1, 60, 60, 24, 24, 2, 15);
+  -- Appointments (7.6).
+  insert into public.appointments (id, tenant_id, branch_id, customer_id, primary_staff_id, start_at, end_at)
+  select p_tenant, p_tenant, v_branch, c.id, p_tenant, '2027-01-04 04:30+00', '2027-01-04 05:00+00'
+  from public.customers c where c.tenant_id = p_tenant limit 1;
+  insert into public.appointment_services (tenant_id, appointment_id, position, service_id, staff_id, start_at,
+                                           end_at, price)
+  values (p_tenant, p_tenant, 1, p_tenant, p_tenant, '2027-01-04 04:30+00', '2027-01-04 05:00+00', 300);
 end;
 $$;
 
