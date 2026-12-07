@@ -7,7 +7,14 @@ import { z } from "zod";
 import { LinkTable, type LinkRow } from "@/app/(workspace)/_components/link-table";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAppError } from "@/lib/errors";
-import { listStaffServices } from "@/modules/appointments/server";
+import { canDecideLeave, todayIn } from "@/modules/appointments";
+import {
+  getBusinessTimeZone,
+  getSchedule,
+  listBreaks,
+  listLeave,
+  listStaffServices,
+} from "@/modules/appointments/server";
 import { priceAtBranch } from "@/modules/core";
 import {
   getBusinessCurrency,
@@ -16,15 +23,114 @@ import {
   listServices,
   type StaffMember,
 } from "@/modules/core/server";
-import type { RequestContext } from "@/modules/tenants/server";
+import { listBranches, type RequestContext } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { branchChoices, loginChoices } from "../_lib/choices";
-import { saveStaffServicesAction } from "../actions";
+import {
+  addBreakAction,
+  removeBreakAction,
+  requestLeaveAction,
+  saveScheduleAction,
+  saveStaffServicesAction,
+  setLeaveStatusAction,
+} from "../actions";
 import { StaffForm } from "../staff-form";
 import { StaffStatus } from "./staff-status";
+import { TimeOff } from "./time-off";
+import { WeeklySchedule } from "./weekly-schedule";
 
 export const metadata: Metadata = { title: "Staff member" };
+
+/** Working hours, breaks and leave (Task 7.2), when appointments is on. */
+async function StaffAvailability({
+  ctx,
+  staff,
+  canEdit,
+  inScope,
+}: {
+  ctx: RequestContext;
+  staff: StaffMember;
+  canEdit: boolean;
+  inScope: boolean;
+}) {
+  const showLeave = ctx.permissions.has("core.staff_leave.view");
+  const timeZone = await getBusinessTimeZone(ctx.client, ctx.tenant.id);
+  const today = todayIn(timeZone);
+  const [schedule, branches, breaks, leave] = await Promise.all([
+    getSchedule(ctx.client, ctx.tenant.id, staff.id),
+    listBranches(ctx.client, ctx.tenant.id),
+    listBreaks(ctx.client, ctx.tenant.id, staff.id, { from: today }),
+    showLeave
+      ? listLeave(ctx.client, ctx.tenant.id, {
+          staffId: staff.id,
+          status: ["requested", "approved"],
+          from: today,
+        })
+      : Promise.resolve([]),
+  ]);
+  const theirBranches = branches
+    .filter((b) => staff.branchIds.includes(b.id))
+    .map((b) => ({ id: b.id, name: b.name, hours: b.workingHours }));
+  const active = ctx.tenant.status === "active";
+  const editable = canEdit && staff.isActive;
+  const isOwn = staff.tenantUserId !== null && staff.tenantUserId === ctx.membership.id;
+  const canDecide = active && canDecideLeave(ctx, staff);
+  const canRequest =
+    active &&
+    staff.isActive &&
+    ctx.permissions.has("core.staff_leave.create") &&
+    (isOwn || inScope);
+  const version = JSON.stringify(schedule);
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Working hours</h2>
+          </CardTitle>
+          <CardDescription>
+            When they can be booked each week. Times are the branch&apos;s local time.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WeeklySchedule
+            key={version}
+            branches={theirBranches}
+            initial={schedule}
+            disabled={!editable}
+            onSave={saveScheduleAction.bind(null, staff.id)}
+          />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Time off</h2>
+          </CardTitle>
+          <CardDescription>Leave and one-off blocked hours, from today.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <TimeOff
+            staffId={staff.id}
+            today={today}
+            showLeave={showLeave}
+            leave={leave.map((l) => ({ leave: l, canDecide, isOwn }))}
+            breaks={breaks}
+            canRequest={canRequest}
+            canApprove={canDecide}
+            canEditBreaks={editable}
+            requestLeave={requestLeaveAction}
+            setLeaveStatus={setLeaveStatusAction}
+            addBreak={addBreakAction}
+            removeBreak={removeBreakAction}
+          />
+        </CardContent>
+      </Card>
+    </>
+  );
+}
 
 /** The services this person performs (Task 7.1), when appointments is on. */
 async function StaffServices({
@@ -144,7 +250,7 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
       {created && (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
           Staff member added.
-          {showServices && " Choose the services they perform below."}
+          {ctx.enabledModules.has("appointments") && " Set their working hours and services below."}
         </p>
       )}
       {!canEdit && active && ctx.permissions.has("core.staff.update") && (
@@ -170,6 +276,9 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
           branchNames={new Map(branches.map((b) => [b.id, b.name]))}
           canEdit={canEdit}
         />
+      )}
+      {ctx.enabledModules.has("appointments") && (
+        <StaffAvailability ctx={ctx} staff={staff} canEdit={canEdit} inScope={inScope} />
       )}
     </>
   );

@@ -7,33 +7,12 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { AppError } from "@/lib/errors";
-import { toAppErrorFromDatabase, type DatabaseErrorOptions } from "@/lib/supabase/errors";
 import type { Database, Json } from "@/types/database";
 
 import type { ServiceStaffInput, StaffServiceLink, StaffServicesInput } from "../staff-services";
+import { appointmentsError as linkError } from "./errors";
 
 type Client = SupabaseClient<Database>;
-
-const sentence = (message: string) =>
-  `${message.charAt(0).toUpperCase()}${message.slice(1)}${/[.!?]$/.test(message) ? "" : "."}`;
-
-const ERRORS: DatabaseErrorOptions = {
-  codes: {
-    "22023": (e) => new AppError("VALIDATION_FAILED", { message: sentence(e.message), cause: e }),
-    P0002: (e) => new AppError("NOT_FOUND", { message: sentence(e.message), cause: e }),
-    "42501": (e) =>
-      new AppError("FORBIDDEN", {
-        message: /own branches/.test(e.message)
-          ? "You can only change staff who work at your branches."
-          : undefined,
-        cause: e,
-      }),
-    MZ005: () => new AppError("FORBIDDEN", { message: "This business is not active." }),
-  },
-};
-const linkError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
-  toAppErrorFromDatabase(error, ERRORS);
 
 const COLUMNS = "staff_id, service_id, duration_override, price_override";
 

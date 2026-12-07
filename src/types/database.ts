@@ -305,6 +305,67 @@ export type Database = {
           },
         ];
       };
+      holidays: {
+        Row: {
+          branch_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          end_time: string | null;
+          holiday_date: string;
+          id: string;
+          is_full_day: boolean;
+          name: string;
+          start_time: string | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          end_time?: string | null;
+          holiday_date: string;
+          id?: string;
+          is_full_day?: boolean;
+          name: string;
+          start_time?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          branch_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          end_time?: string | null;
+          holiday_date?: string;
+          id?: string;
+          is_full_day?: boolean;
+          name?: string;
+          start_time?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "holidays_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "holidays_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       idempotency_keys: {
         Row: {
           created_at: string;
@@ -1543,6 +1604,58 @@ export type Database = {
           },
         ];
       };
+      staff_availability: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          created_by: string | null;
+          end_time: string;
+          id: string;
+          staff_id: string;
+          start_time: string;
+          tenant_id: string;
+          weekday: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          end_time: string;
+          id?: string;
+          staff_id: string;
+          start_time: string;
+          tenant_id: string;
+          weekday: number;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          end_time?: string;
+          id?: string;
+          staff_id?: string;
+          start_time?: string;
+          tenant_id?: string;
+          weekday?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_availability_staff_branch_fkey";
+            columns: ["tenant_id", "staff_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "staff_branches";
+            referencedColumns: ["tenant_id", "staff_id", "branch_id"];
+          },
+          {
+            foreignKeyName: "staff_availability_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       staff_branches: {
         Row: {
           branch_id: string;
@@ -1577,6 +1690,131 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "staff";
             referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      staff_breaks: {
+        Row: {
+          break_date: string | null;
+          break_type: string;
+          created_at: string;
+          created_by: string | null;
+          end_time: string;
+          id: string;
+          reason: string | null;
+          staff_id: string;
+          start_time: string;
+          tenant_id: string;
+          weekday: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          break_date?: string | null;
+          break_type: string;
+          created_at?: string;
+          created_by?: string | null;
+          end_time: string;
+          id?: string;
+          reason?: string | null;
+          staff_id: string;
+          start_time: string;
+          tenant_id: string;
+          weekday?: number | null;
+        };
+        Update: {
+          break_date?: string | null;
+          break_type?: string;
+          created_at?: string;
+          created_by?: string | null;
+          end_time?: string;
+          id?: string;
+          reason?: string | null;
+          staff_id?: string;
+          start_time?: string;
+          tenant_id?: string;
+          weekday?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_breaks_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "staff_breaks_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      staff_leaves: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          end_at: string;
+          id: string;
+          leave_type: string;
+          note: string | null;
+          requested_by: string | null;
+          staff_id: string;
+          start_at: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          end_at: string;
+          id?: string;
+          leave_type: string;
+          note?: string | null;
+          requested_by?: string | null;
+          staff_id: string;
+          start_at: string;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          end_at?: string;
+          id?: string;
+          leave_type?: string;
+          note?: string | null;
+          requested_by?: string | null;
+          staff_id?: string;
+          start_at?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "staff_leaves_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "staff_leaves_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -2669,6 +2907,7 @@ export type Database = {
       };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_customer: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_holiday: { Args: { p_holiday: Json; p_tenant_id: string }; Returns: string };
       create_import_job: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
         Args: {
@@ -2688,10 +2927,13 @@ export type Database = {
         Returns: string;
       };
       create_staff: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_staff_break: { Args: { p_break: Json; p_staff_id: string }; Returns: string };
       create_tax_rate: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
+      delete_holiday: { Args: { p_holiday_id: string }; Returns: undefined };
       delete_service: { Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
+      delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
       document_numbering: {
         Args: { p_doc_type?: string; p_tenant_id: string };
         Returns: Json;
@@ -2782,6 +3024,7 @@ export type Database = {
         Returns: undefined;
       };
       remove_file: { Args: { p_file_id: string }; Returns: undefined };
+      request_staff_leave: { Args: { p_leave: Json; p_staff_id: string }; Returns: string };
       resend_invitation: {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;
@@ -2812,6 +3055,14 @@ export type Database = {
         Returns: undefined;
       };
       set_service_staff: { Args: { p_service_id: string; p_staff: Json }; Returns: undefined };
+      set_staff_leave_status: {
+        Args: { p_leave_id: string; p_note?: string; p_status: string };
+        Returns: undefined;
+      };
+      set_staff_schedule: {
+        Args: { p_breaks: Json; p_hours: Json; p_staff_id: string };
+        Returns: undefined;
+      };
       set_staff_services: { Args: { p_services: Json; p_staff_id: string }; Returns: undefined };
       slug_availability: { Args: { p_slug: string }; Returns: string };
       subscription_overview: { Args: { p_tenant_id: string }; Returns: Json };
@@ -2827,6 +3078,7 @@ export type Database = {
         Args: { p_changes: Json; p_tenant_id: string };
         Returns: undefined;
       };
+      update_holiday: { Args: { p_changes: Json; p_holiday_id: string }; Returns: undefined };
       update_member_access: {
         Args: {
           p_all_branches: boolean;

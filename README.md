@@ -427,7 +427,7 @@ One `customers` table per business (FR-CORE-01), shared by appointments, billing
 
 ## Staff
 
-Staff profiles (FR-CORE-02) are the working, bookable people: stylists, doctors, therapists. A profile may link to a MakerZone login (`tenant_user_id`), but not everyone logs in. Each profile works at one or more branches (`staff_branches`). Code: `src/modules/core`. Pages: `/staff`, `/staff/new` and `/staff/{id}`. The services each person performs: see [Staff and services](#staff-and-services). Working hours, breaks and leave come with appointments (Phase 7).
+Staff profiles (FR-CORE-02) are the working, bookable people: stylists, doctors, therapists. A profile may link to a MakerZone login (`tenant_user_id`), but not everyone logs in. Each profile works at one or more branches (`staff_branches`). Code: `src/modules/core`. Pages: `/staff`, `/staff/new` and `/staff/{id}`. The services each person performs: see [Staff and services](#staff-and-services). Working hours, breaks and leave: see [Working hours, leave and holidays](#working-hours-leave-and-holidays).
 
 | Endpoint                                       | Does                                                        |
 | ---------------------------------------------- | ----------------------------------------------------------- |
@@ -483,6 +483,44 @@ Which staff perform which services (FR-APT-01, FR-APT-02), each optionally with 
   - From the service side, only the rows that change are checked. A branch manager can add or remove their own staff and leaves everyone else as they were; the page shows other branches' staff locked.
 - **Rules:** services must be live services of the business; staff must be of the business. Former staff can't be given services, but can be taken off them; deactivating someone keeps their list for when they come back. Removing a service takes it off everyone's list (trigger `staff_services_drop_removed`).
 - **Storage:** `staff_services` (key: tenant, staff, service), read by every member through RLS. Written only by `set_staff_services` / `set_service_staff`, which lock the staff rows involved (so the two can't interleave), change only what differs and audit `staff.services_changed` / `service.staff_changed`.
+
+## Working hours, leave and holidays
+
+When each person works, and when the business is closed (FR-APT-03 to FR-APT-06). The slot engine (7.5) reads all of it. Needs the Appointments module. Code: `src/modules/appointments` (`schedule.ts`, `leave.ts`, `holidays.ts` and their `services/`). Pages:
+
+- `/staff/{id}`: a **Working hours** card (the week, with "Use branch opening hours") and a **Time off** card (leave, and one-off blocked times).
+- `/staff/leave`: requests awaiting approval and upcoming leave, linked from **Leave** on `/staff`.
+- `/holidays`: under **Appointments** in the sidebar.
+
+| Endpoint                                            | Does                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------- |
+| `GET` / `PUT /api/v1/staff/{id}/schedules`          | the weekly shifts and recurring breaks; `PUT` replaces both      |
+| `GET /api/v1/staff/{id}/breaks?from=`               | one-off breaks by date                                           |
+| `POST /api/v1/staff/{id}/breaks`                    | block a time: `{ date, start, end, reason? }`                    |
+| `DELETE /api/v1/staff/{id}/breaks/{breakId}`        | remove a one-off break                                           |
+| `GET` / `POST /api/v1/staff/{id}/leaves`            | a person's leave (`?status=&from=&to=`); request or record leave |
+| `PATCH /api/v1/staff/{id}/leaves/{leaveId}`         | `{ status: "approved" \| "rejected" \| "cancelled", note? }`     |
+| `GET /api/v1/staff-leaves?status=&from=&to=`        | leave across the business, e.g. `status=requested`               |
+| `GET` / `POST /api/v1/holidays?from=&to=&branchId=` | holidays by date; add one                                        |
+| `GET` / `PATCH` / `DELETE /api/v1/holidays/{id}`    | read; edit any field; remove                                     |
+
+- **Times:** local wall-clock times in the business's time zone, never UTC. Weekdays are `"mon"` … `"sun"` (stored as 0 = Sunday), times `"09:30"`, dates `"2026-12-24"`.
+- **Working hours:** `{ "hours": [{ "weekday", "branchId", "start", "end" }], "breaks": [{ "weekday", "start", "end" }] }`. A person can split a day between branches they work at. Shifts must not overlap (whatever the branch), nor breaks; at most 4 of each a day. Leaving a branch drops its shifts. Changing them needs `core.staff.update` and every branch the person works at, as for editing their profile. Former staff can't be given hours.
+- **One-off breaks:** a blocked time on one date (a bank visit, training). They must not overlap another one-off break that day.
+- **Leave:** whole days (`startDate`, `endDate`) or part of a day (`startTime` on the first day, `endTime` on the last). Stored as `[start, end)`, so whole days end at the next midnight. Types: casual, sick, earned, unpaid, other. At most a year at a time; open leave (requested or approved) never overlaps (409; exclusion constraint `staff_leaves_no_overlap`).
+- **Who does what with leave (`core.staff_leave.*`):**
+
+  | Role           | Sees      | Requests                    | Approves / rejects                       |
+  | -------------- | --------- | --------------------------- | ---------------------------------------- |
+  | Owner, Admin   | everyone  | anyone (approved at once)   | anyone's, their own too                  |
+  | Branch manager | everyone  | their branches' staff, own  | their branches' staff; **not their own** |
+  | Staff          | their own | their own (awaits approval) | nothing                                  |
+  | Accountant     | everyone  | nothing                     | nothing                                  |
+
+  Leave recorded by someone who could approve it is approved at once. Approvers can cancel requested or approved leave; anyone can withdraw their own request. A decided request stays decided ("This leave is already rejected."). Every step is audited (`staff_leave.requested` / `approved` / `rejected` / `cancelled`).
+
+- **Holidays:** a date and a name, for every branch (`branchId` null) or one branch; closed all day, or `isFullDay: false` with the closed hours. One per date for the same branches (409). They need `appointments.booking_policy.view` to read and `.manage` to change (Owner and Admin; Branch managers read). A business-wide holiday needs all branches.
+- **Storage:** `staff_availability` (key on staff + branch, so hours go when someone leaves a branch), `staff_breaks` (`recurring` with a weekday, or `one_off` with a date), `staff_leaves` (`timestamp` without time zone) and `holidays`. Hours, breaks and holidays are read by every member (the calendar needs them); leave by those with `core.staff_leave.view`. Written only by `set_staff_schedule`, `create_staff_break` / `delete_staff_break`, `request_staff_leave` / `set_staff_leave_status` and `create_holiday` / `update_holiday` / `delete_holiday`, which audit (`staff.schedule_changed`, `staff.break_added` / `break_removed`, `holiday.*`). Overlapping shifts are also refused by the exclusion constraint `staff_availability_no_overlap`.
 
 ## Tax and the GST engine
 
