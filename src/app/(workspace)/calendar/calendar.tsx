@@ -18,11 +18,13 @@ import {
   mergeSpans,
   minutesLabel,
   previewMove,
+  STATUS_ACTIONS,
   snapMinutes,
   spanOnDay,
   toLocal,
   weekDates,
   type Appointment,
+  type TargetStatus,
   type Span,
 } from "@/modules/appointments";
 
@@ -148,6 +150,24 @@ export function Calendar({
         toast.success(`Moved to ${dayLabel(at.date)} at ${minutesLabel(at.minutes)}.`);
       }
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["appointments", tenantId] }),
+  });
+
+  // Confirm, check in, start, complete, cancel, no-show (from the details).
+  const changeStatus = useMutation({
+    mutationFn: (c: { appointment: Appointment; status: TargetStatus; reason?: string }) =>
+      apiFetch<Appointment>(
+        `/api/v1/appointments/${c.appointment.id}/${STATUS_ACTIONS[c.status]}`,
+        {
+          method: "POST",
+          headers,
+          json: { version: c.appointment.version, ...(c.reason ? { reason: c.reason } : {}) },
+        },
+      ),
+    onSuccess: (updated) =>
+      queryClient.setQueryData<Appointment[]>(queryKey, (list) =>
+        list?.map((a) => (a.id === updated.id ? updated : a)),
+      ),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["appointments", tenantId] }),
   });
 
@@ -441,7 +461,11 @@ export function Calendar({
           staffName={staffName}
           serviceName={serviceName}
           currency={currency}
-          canMove={can.update}
+          tenantId={tenantId}
+          canUpdate={can.update}
+          onStatus={(status, reason) =>
+            changeStatus.mutateAsync({ appointment: opened, status, reason })
+          }
           onMove={(m) =>
             reschedule.mutateAsync({ ...m, appointment: opened, queryKey, via: "form" })
           }

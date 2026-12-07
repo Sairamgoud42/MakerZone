@@ -1,14 +1,19 @@
 /**
- * Tasks 7.6–7.7: booking and moving through the real API and PostgREST,
+ * Tasks 7.6–7.8: booking, moving and status changes through the real API and PostgREST,
  * including two requests for the same time at once. (The rules, buffers,
  * rooms, roles and the exclusion constraints themselves are covered by pgTAP
- * 054 and 055.)
+ * 054–056.)
  *
  *   Tara owns "Fern": Asha does massages at Main on Mondays 09:00–12:00;
  *   Priya is a customer. Uma owns another business.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { POST as postCancel } from "@/app/api/v1/appointments/[id]/cancel/route";
+import { POST as postCheckIn } from "@/app/api/v1/appointments/[id]/check-in/route";
+import { POST as postComplete } from "@/app/api/v1/appointments/[id]/complete/route";
+import { POST as postConfirm } from "@/app/api/v1/appointments/[id]/confirm/route";
+import { GET as getHistory } from "@/app/api/v1/appointments/[id]/history/route";
 import { POST as postReschedule } from "@/app/api/v1/appointments/[id]/reschedule/route";
 import { GET as getAppointment } from "@/app/api/v1/appointments/[id]/route";
 import { GET as listAppointments, POST as postAppointment } from "@/app/api/v1/appointments/route";
@@ -18,7 +23,12 @@ import { PUT as putServiceStaff } from "@/app/api/v1/services/[id]/staff/route";
 import { POST as postService } from "@/app/api/v1/services/route";
 import { PUT as putSchedule } from "@/app/api/v1/staff/[id]/schedules/route";
 import { POST as postStaff } from "@/app/api/v1/staff/route";
-import { slotTime, type Appointment, type Slot } from "@/modules/appointments";
+import {
+  slotTime,
+  type Appointment,
+  type AppointmentStatusChange,
+  type Slot,
+} from "@/modules/appointments";
 
 import {
   INTEGRATION,
@@ -300,6 +310,90 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
     expect(past.json.error).toMatchObject({ message: "That time has passed." });
     const missing = crypto.randomUUID();
     expect((await move(missing, { startAt: at("09:00"), version: 1 })).status).toBe(404);
+  });
+
+  // Task 7.8: status changes and their history.
+  const STATUS_ROUTES = {
+    confirm: postConfirm,
+    "check-in": postCheckIn,
+    complete: postComplete,
+    cancel: postCancel,
+  } as const;
+  const change = (
+    id: string,
+    action: keyof typeof STATUS_ROUTES,
+    body: Record<string, unknown>,
+    user?: TestUser,
+    tenantId?: string,
+  ) =>
+    call(STATUS_ROUTES[action], `/api/v1/appointments/${id}/${action}`, {
+      ...as(user, tenantId),
+      method: "POST",
+      params: { id },
+      body,
+    });
+
+  it("confirms, cancels with a reason, and keeps the history", async () => {
+    const booked = await book({ startAt: at("09:00") });
+    expect(booked.status).toBe(201);
+    const appointment = booked.json as unknown as Appointment;
+
+    const confirmed = await change(appointment.id, "confirm", { version: appointment.version });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.json).toMatchObject({ status: "confirmed", version: appointment.version + 1 });
+
+    const early = await change(appointment.id, "check-in", { version: appointment.version + 1 });
+    expect(early.status).toBe(409);
+    expect(early.json.error).toMatchObject({
+      code: "CONFLICT",
+      message: "That can be done from the day of the appointment.",
+    });
+
+    const cancelled = await change(appointment.id, "cancel", {
+      version: appointment.version + 1,
+      reason: "Unwell",
+    });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.json).toMatchObject({ status: "cancelled", cancelledReason: "Unwell" });
+
+    const final = await change(appointment.id, "complete", { version: appointment.version + 2 });
+    expect(final.status).toBe(409);
+    expect(final.json.error).toMatchObject({
+      code: "CONFLICT",
+      message: "This appointment is cancelled, so it can't be completed.",
+    });
+
+    const history = await call(getHistory, `/api/v1/appointments/${appointment.id}/history`, {
+      ...as(),
+      params: { id: appointment.id },
+    });
+    expect(history.status).toBe(200);
+    const entries = history.json.data as AppointmentStatusChange[];
+    expect(entries.map((h) => [h.fromStatus, h.toStatus])).toEqual([
+      [null, "booked"],
+      ["booked", "confirmed"],
+      ["confirmed", "cancelled"],
+    ]);
+    expect(entries[2]).toMatchObject({ reason: "Unwell", late: false });
+
+    // Its time is free again.
+    expect((await book({ startAt: at("09:00") })).status).toBe(201);
+  });
+
+  it("checks status changes", async () => {
+    expect((await change(first.id, "confirm", {})).status).toBe(422);
+    expect((await change(first.id, "confirm", { version: 2, status: "completed" })).status).toBe(
+      422,
+    );
+    const missing = crypto.randomUUID();
+    expect((await change(missing, "confirm", { version: 1 })).status).toBe(404);
+    expect((await change(first.id, "confirm", { version: 2 }, uma)).status).toBe(403);
+    expect((await change(first.id, "confirm", { version: 2 }, uma, umas)).status).toBe(404);
+    const theirs = await call(getHistory, `/api/v1/appointments/${first.id}/history`, {
+      ...as(uma, umas),
+      params: { id: first.id },
+    });
+    expect(theirs.status).toBe(404);
   });
 
   it("is moved only by the business's own people", async () => {

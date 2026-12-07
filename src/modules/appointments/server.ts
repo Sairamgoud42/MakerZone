@@ -40,7 +40,9 @@ export { findSlots, getBranchTimeZone } from "./services/slots";
 export {
   createAppointment,
   getAppointment,
+  listAppointmentHistory,
   listAppointments,
   rescheduleAppointment,
+  setAppointmentStatus,
 } from "./services/appointments";
 export { listWorkingHours, type WorkingHours } from "./services/calendar";

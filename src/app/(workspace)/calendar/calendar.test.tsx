@@ -9,7 +9,12 @@ import { toast } from "sonner";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, apiFetch } from "@/lib/query";
-import { previewMove, type Appointment } from "@/modules/appointments";
+import {
+  previewMove,
+  type Appointment,
+  type AppointmentStatus,
+  type AppointmentStatusChange,
+} from "@/modules/appointments";
 
 import { Calendar, type CalendarProps } from "./calendar";
 
@@ -99,7 +104,35 @@ beforeAll(() => {
   }
 });
 
+// The API's state: the appointment as stored, and its history.
+let current: Appointment;
+let history: AppointmentStatusChange[];
+let statusChange: (
+  status: AppointmentStatus,
+  json: { version: number; reason?: string },
+) => unknown;
+
+const STATUS_OF: Record<string, AppointmentStatus> = {
+  confirm: "confirmed",
+  "check-in": "checked_in",
+  start: "in_progress",
+  complete: "completed",
+  cancel: "cancelled",
+  "no-show": "no_show",
+};
+
 beforeEach(() => {
+  current = appointment;
+  history = [
+    {
+      fromStatus: null,
+      toStatus: "booked",
+      changedBy: "Asha",
+      reason: null,
+      late: false,
+      changedAt: "2026-12-01T03:30:00Z",
+    },
+  ];
   reschedule = (json) => ({
     ...previewMove(
       appointment,
@@ -108,10 +141,34 @@ beforeEach(() => {
     ),
     version: 3,
   });
+  statusChange = (status, json) => {
+    history = [
+      ...history,
+      {
+        fromStatus: current.status,
+        toStatus: status,
+        changedBy: "Meera",
+        reason: json.reason ?? null,
+        late: false,
+        changedAt: "2027-01-04T04:00:00Z",
+      },
+    ];
+    current = {
+      ...current,
+      status,
+      version: current.version + 1,
+      cancelledReason: status === "cancelled" ? (json.reason ?? null) : current.cancelledReason,
+    };
+    return current;
+  };
   vi.mocked(apiFetch).mockImplementation(async (url, init) => {
-    if (String(url).startsWith("/api/v1/appointments?")) return { data: [appointment] } as never;
-    if (String(url).endsWith("/reschedule")) return reschedule(init?.json as never) as never;
-    throw new Error(`unexpected ${String(url)}`);
+    const path = String(url);
+    if (path.startsWith("/api/v1/appointments?")) return { data: [current] } as never;
+    if (path.endsWith("/reschedule")) return reschedule(init?.json as never) as never;
+    if (path.endsWith("/history")) return { data: history } as never;
+    const action = path.split("/").at(-1) ?? "";
+    if (STATUS_OF[action]) return statusChange(STATUS_OF[action], init?.json as never) as never;
+    throw new Error(`unexpected ${path}`);
   });
 });
 
@@ -249,5 +306,71 @@ describe("Calendar", () => {
     fireEvent.click(block);
     const dialog = await screen.findByRole("dialog", { name: "Priya" });
     expect(within(dialog).queryByRole("button", { name: "Move" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Check in" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Cancel appointment" })).toBeNull();
+    expect(await within(dialog).findByText("Booked")).toBeTruthy();
+  });
+
+  it("checks a customer in from the details, and the history shows it", async () => {
+    renderCalendar();
+    fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
+    const dialog = await screen.findByRole("dialog", { name: "Priya" });
+    const log = within(within(dialog).getByRole("region", { name: "History" }));
+    expect((await log.findByText("Booked")).closest("li")?.textContent).toMatch(/Asha/);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Check in" }));
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith("/api/v1/appointments/a-1/check-in", {
+        method: "POST",
+        headers: HEADERS,
+        json: { version: 2 },
+      }),
+    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Checked in."));
+    expect(await within(dialog).findByRole("button", { name: "Start" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Complete" })).toBeTruthy();
+    expect((await log.findByText("Checked in")).closest("li")?.textContent).toMatch(/Meera/);
+  });
+
+  it("cancels with a reason, and then offers nothing more", async () => {
+    renderCalendar();
+    fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
+    const dialog = await screen.findByRole("dialog", { name: "Priya" });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel appointment" }));
+    fireEvent.change(within(dialog).getByLabelText(/Why is it cancelled/), {
+      target: { value: "Unwell" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel appointment" }));
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith("/api/v1/appointments/a-1/cancel", {
+        method: "POST",
+        headers: HEADERS,
+        json: { version: 2, reason: "Unwell" },
+      }),
+    );
+    expect(await within(dialog).findByText("Cancelled: Unwell")).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Check in" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Move" })).toBeNull();
+    expect(await within(dialog).findByText("“Unwell”")).toBeTruthy();
+  });
+
+  it("shows why a status change is refused", async () => {
+    statusChange = () => {
+      throw new ApiError(409, {
+        code: "CONFLICT",
+        message: "That can be done from the day of the appointment.",
+      });
+    };
+    renderCalendar();
+    fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
+    const dialog = await screen.findByRole("dialog", { name: "Priya" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Check in" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "That can be done from the day of the appointment.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Check in" })).toBeTruthy();
   });
 });
