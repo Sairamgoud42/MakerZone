@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -27,11 +28,12 @@ import {
   minutesLabel,
   toLocal,
   type Appointment,
+  type AppointmentInvoice,
   type AppointmentStatus,
   type AppointmentStatusChange,
   type TargetStatus,
 } from "@/modules/appointments";
-import { formatMoney } from "@/modules/core";
+import { INVOICE_STATUS_LABELS, formatMoney } from "@/modules/core";
 
 import { SELECT } from "./booking-dialog";
 import { problem } from "./problem";
@@ -54,8 +56,14 @@ interface Props {
   currency: string;
   /** May move it and change its status (appointments.appointment.update). */
   canUpdate: boolean;
+  /** May bill it (core.invoice.create and appointments.appointment.update). */
+  canBill: boolean;
+  /** May see invoices (core.invoice.view): shows the one it has. */
+  canViewInvoices: boolean;
   onMove: (move: MoveRequest) => Promise<unknown>;
   onStatus: (status: TargetStatus, reason?: string) => Promise<unknown>;
+  /** Bills it (and so completes it). */
+  onBill: () => Promise<{ invoice: AppointmentInvoice }>;
   onClose: () => void;
 }
 
@@ -80,7 +88,7 @@ const DONE: Record<TargetStatus, string> = {
 };
 
 /**
- * An appointment's details: its status changes, its history, and a form to
+ * An appointment's details: its status changes, billing, its history, and a form to
  * move it (the keyboard way to drag).
  */
 export function AppointmentDialog({
@@ -92,8 +100,11 @@ export function AppointmentDialog({
   serviceName,
   currency,
   canUpdate,
+  canBill,
+  canViewInvoices,
   onMove,
   onStatus,
+  onBill,
   onClose,
 }: Props) {
   const tz = branch.timeZone;
@@ -148,6 +159,14 @@ export function AppointmentDialog({
         )}
 
         {canUpdate && <StatusActions key={a.version} appointment={a} onStatus={onStatus} />}
+        <Billing
+          tenantId={tenantId}
+          appointment={a}
+          currency={currency}
+          canBill={canBill}
+          canViewInvoices={canViewInvoices}
+          onBill={onBill}
+        />
         <History tenantId={tenantId} appointment={a} timeZone={tz} />
 
         {movable ? (
@@ -369,6 +388,100 @@ function StatusActions({
       {change.error && (
         <p role="alert" className="text-destructive">
           {problem(change.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Not billed: cancelled appointments and no-shows. */
+const BILLABLE: readonly AppointmentStatus[] = [
+  "booked",
+  "confirmed",
+  "checked_in",
+  "in_progress",
+  "completed",
+];
+
+/** Its invoice; or billing it in one step, which completes it too. */
+function Billing({
+  tenantId,
+  appointment: a,
+  currency,
+  canBill,
+  canViewInvoices,
+  onBill,
+}: Pick<Props, "tenantId" | "currency" | "canBill" | "canViewInvoices" | "onBill"> & {
+  appointment: Appointment;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const existing = useQuery({
+    queryKey: ["appointment-invoice", tenantId, a.id, a.version],
+    queryFn: ({ signal }) =>
+      apiFetch<{ data: AppointmentInvoice | null }>(`/api/v1/appointments/${a.id}/invoice`, {
+        signal,
+        headers: { "x-tenant-id": tenantId },
+      }).then((r) => r.data),
+    enabled: canViewInvoices,
+  });
+  const bill = useMutation({
+    mutationFn: onBill,
+    onSuccess: (r) => {
+      setConfirming(false);
+      toast.success(`Billed: ${r.invoice.invoiceNumber}.`);
+    },
+  });
+  const invoice = bill.data?.invoice ?? existing.data;
+
+  if (invoice) {
+    return (
+      <section
+        aria-label="Invoice"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
+      >
+        <span>
+          Billed: <span className="font-medium">{invoice.invoiceNumber}</span> ·{" "}
+          <span className="tabular-nums">{formatMoney(invoice.grandTotal, currency)}</span> ·{" "}
+          {INVOICE_STATUS_LABELS[invoice.status]}
+        </span>
+        <Button asChild size="sm" variant="outline">
+          <Link href={`/invoices/${invoice.id}`}>Open invoice</Link>
+        </Button>
+      </section>
+    );
+  }
+  if (!canBill || !BILLABLE.includes(a.status) || (canViewInvoices && existing.isPending)) {
+    return null;
+  }
+
+  return (
+    <section aria-label="Billing" className="flex flex-col gap-2">
+      {confirming ? (
+        <div className="flex flex-col gap-2 rounded-lg border p-3">
+          <p>
+            Bill {a.lines.length === 1 ? "this service" : `these ${a.lines.length} services`} at the
+            prices above
+            {a.status === "completed" ? "?" : ", and mark the appointment completed?"}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+              Not yet
+            </Button>
+            <Button type="button" size="sm" disabled={bill.isPending} onClick={() => bill.mutate()}>
+              {bill.isPending ? "Billing…" : "Create invoice"}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <Button type="button" size="sm" onClick={() => setConfirming(true)}>
+            Bill
+          </Button>
+        </div>
+      )}
+      {bill.error && (
+        <p role="alert" className="text-destructive">
+          {problem(bill.error)}
         </p>
       )}
     </section>

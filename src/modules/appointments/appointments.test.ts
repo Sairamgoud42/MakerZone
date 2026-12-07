@@ -8,6 +8,7 @@ import {
   appointmentStatusChangeSchema,
   appointmentTotal,
   createAppointmentSchema,
+  invoiceAppointmentSchema,
   listAppointmentsQuerySchema,
   rescheduleAppointmentSchema,
   type AppointmentLine,
@@ -248,5 +249,37 @@ describe("status changes", () => {
     expect(
       appointmentStatusChangeSchema.safeParse({ version: 3, status: "completed" }).success,
     ).toBe(false);
+  });
+});
+
+describe("invoiceAppointmentSchema", () => {
+  it("needs the version read; a bill discount, approval code and notes are optional", () => {
+    expect(invoiceAppointmentSchema.parse({ version: 4 })).toEqual({ version: 4 });
+    expect(
+      invoiceAppointmentSchema.parse({
+        version: 4,
+        discount: { percent: "10" },
+        discountApprovalCode: " 482913 ",
+        notes: "  Regular  ",
+      }),
+    ).toEqual({
+      version: 4,
+      discount: { percent: 10 },
+      discountApprovalCode: "482913",
+      notes: "Regular",
+    });
+    expect(
+      invoiceAppointmentSchema.parse({ version: 4, notes: " ", discountApprovalCode: "" }),
+    ).toEqual({ version: 4 });
+    expect(messages(invoiceAppointmentSchema.safeParse({ notes: "x".repeat(1001) }))).toEqual([
+      "version: Send the version you read.",
+      "notes: Keep notes to 1000 characters.",
+    ]);
+    expect(
+      invoiceAppointmentSchema.safeParse({ version: 4, discount: { amount: 50, percent: 5 } })
+        .success,
+    ).toBe(false);
+    // The lines come from the appointment, not the request.
+    expect(invoiceAppointmentSchema.safeParse({ version: 4, lines: [] }).success).toBe(false);
   });
 });

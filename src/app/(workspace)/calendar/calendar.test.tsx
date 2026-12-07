@@ -5,6 +5,7 @@
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,7 @@ import { ApiError, apiFetch } from "@/lib/query";
 import {
   previewMove,
   type Appointment,
+  type AppointmentInvoice,
   type AppointmentStatus,
   type AppointmentStatusChange,
 } from "@/modules/appointments";
@@ -23,6 +25,13 @@ vi.mock("@/lib/query", async (original) => ({
   apiFetch: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 const MAIN = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const ASHA = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
@@ -53,7 +62,14 @@ const props: CalendarProps = {
     { id: RAVI, name: "Ravi", colour: null, branchIds: [MAIN], bookable: true },
   ],
   services: [{ id: HAIRCUT, name: "Haircut", durationMin: 30, price: 500, branches: [] }],
-  can: { create: true, update: true, searchCustomers: true, addCustomers: true },
+  can: {
+    create: true,
+    update: true,
+    searchCustomers: true,
+    addCustomers: true,
+    bill: true,
+    viewInvoices: true,
+  },
 };
 
 // Priya's haircut with Asha, 10:00–10:30 in Kolkata.
@@ -111,6 +127,9 @@ let statusChange: (
   status: AppointmentStatus,
   json: { version: number; reason?: string },
 ) => unknown;
+// Its invoice, and billing it.
+let billed: AppointmentInvoice | null;
+let billing: (json: { version: number }) => unknown;
 
 const STATUS_OF: Record<string, AppointmentStatus> = {
   confirm: "confirmed",
@@ -161,11 +180,20 @@ beforeEach(() => {
     };
     return current;
   };
+  billed = null;
+  billing = () => {
+    billed = { id: "i-1", invoiceNumber: "INV/2026-27/0001", status: "unpaid", grandTotal: 590 };
+    current = { ...current, status: "completed", version: current.version + 1 };
+    return { invoice: billed, appointment: current };
+  };
   vi.mocked(apiFetch).mockImplementation(async (url, init) => {
     const path = String(url);
     if (path.startsWith("/api/v1/appointments?")) return { data: [current] } as never;
     if (path.endsWith("/reschedule")) return reschedule(init?.json as never) as never;
     if (path.endsWith("/history")) return { data: history } as never;
+    if (path.endsWith("/invoice")) {
+      return (init?.method === "POST" ? billing(init.json as never) : { data: billed }) as never;
+    }
     const action = path.split("/").at(-1) ?? "";
     if (STATUS_OF[action]) return statusChange(STATUS_OF[action], init?.json as never) as never;
     throw new Error(`unexpected ${path}`);
@@ -297,7 +325,14 @@ describe("Calendar", () => {
 
   it("only shows appointments to those who can't change them", async () => {
     renderCalendar({
-      can: { create: false, update: false, searchCustomers: false, addCustomers: false },
+      can: {
+        create: false,
+        update: false,
+        searchCustomers: false,
+        addCustomers: false,
+        bill: false,
+        viewInvoices: false,
+      },
     });
     const block = await screen.findByRole("button", { name: PRIYA });
     expect(block.getAttribute("draggable")).toBe("false");
@@ -308,6 +343,7 @@ describe("Calendar", () => {
     expect(within(dialog).queryByRole("button", { name: "Move" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Check in" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Cancel appointment" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Bill" })).toBeNull();
     expect(await within(dialog).findByText("Booked")).toBeTruthy();
   });
 
@@ -372,5 +408,75 @@ describe("Calendar", () => {
       "That can be done from the day of the appointment.",
     );
     expect(within(dialog).getByRole("button", { name: "Check in" })).toBeTruthy();
+  });
+
+  it("bills it in one step after asking, then links to its invoice", async () => {
+    renderCalendar();
+    fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
+    const dialog = await screen.findByRole("dialog", { name: "Priya" });
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Bill" }));
+    expect(within(dialog).getByText(/mark the appointment completed\?$/)).toBeTruthy();
+    expect(apiFetch).not.toHaveBeenCalledWith(
+      "/api/v1/appointments/a-1/invoice",
+      expect.objectContaining({ method: "POST" }),
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create invoice" }));
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith("/api/v1/appointments/a-1/invoice", {
+        method: "POST",
+        headers: HEADERS,
+        json: { version: 2 },
+      }),
+    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Billed: INV/2026-27/0001."));
+    const invoice = await within(dialog).findByRole("region", { name: "Invoice" });
+    expect(invoice.textContent).toMatch(/INV\/2026-27\/0001.*590.*Unpaid/);
+    expect(within(invoice).getByRole("link", { name: "Open invoice" }).getAttribute("href")).toBe(
+      "/invoices/i-1",
+    );
+    // Completed with it: no more status changes, and not billed twice.
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: "Start" })).toBeNull());
+    expect(within(dialog).queryByRole("button", { name: "Check in" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Bill" })).toBeNull();
+  });
+
+  it("shows the invoice an appointment already has instead of billing it", async () => {
+    current = { ...appointment, status: "completed" };
+    billed = { id: "i-9", invoiceNumber: "INV/2026-27/0009", status: "paid", grandTotal: 590 };
+    renderCalendar();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "10:00 to 10:30, Priya, Haircut, Completed" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Priya" });
+
+    const invoice = await within(dialog).findByRole("region", { name: "Invoice" });
+    expect(invoice.textContent).toMatch(/INV\/2026-27\/0009.*Paid/);
+    expect(within(dialog).queryByRole("button", { name: "Bill" })).toBeNull();
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/api/v1/appointments/a-1/invoice",
+      expect.objectContaining({ headers: HEADERS }),
+    );
+  });
+
+  it("says why billing is refused, and keeps the appointment as it was", async () => {
+    billing = () => {
+      throw new ApiError(409, {
+        code: "CONFLICT",
+        message: "It can be billed from the day of the appointment.",
+      });
+    };
+    renderCalendar();
+    fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
+    const dialog = await screen.findByRole("dialog", { name: "Priya" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Bill" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create invoice" }));
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      "It can be billed from the day of the appointment.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Check in" })).toBeTruthy();
+    expect(within(dialog).queryByRole("region", { name: "Invoice" })).toBeNull();
   });
 });

@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 
+import { billDiscountSchema, type InvoiceStatus } from "@/modules/core";
+
 export const APPOINTMENT_STATUSES = [
   "booked",
   "confirmed",
@@ -164,6 +166,33 @@ export const appointmentStatusChangeSchema = z
   })
   .strict();
 export type AppointmentStatusChangeInput = z.infer<typeof appointmentStatusChangeSchema>;
+
+/**
+ * POST /api/v1/appointments/{id}/invoice (Task 7.9): bills its services at
+ * the prices booked and completes it. The version read; optionally a discount
+ * on the whole bill (with an approval code when it's above the business's
+ * limit) and notes for the invoice.
+ */
+export const invoiceAppointmentSchema = z
+  .object({
+    version: z.number({ error: "Send the version you read." }).int().min(1),
+    discount: billDiscountSchema.optional(),
+    discountApprovalCode: z.preprocess(blankToUndefined, z.string().trim().max(20).optional()),
+    notes: z.preprocess(
+      blankToUndefined,
+      z.string().trim().max(1000, { error: "Keep notes to 1000 characters." }).optional(),
+    ),
+  })
+  .strict();
+export type InvoiceAppointmentInput = z.infer<typeof invoiceAppointmentSchema>;
+
+/** An appointment's invoice (the one not cancelled). */
+export interface AppointmentInvoice {
+  id: string;
+  invoiceNumber: string;
+  status: InvoiceStatus;
+  grandTotal: number;
+}
 
 /** One entry of an appointment's history: the booking, then each change. */
 export interface AppointmentStatusChange {

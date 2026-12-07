@@ -1,8 +1,8 @@
 /**
- * Tasks 7.6–7.8: booking, moving and status changes through the real API and PostgREST,
+ * Tasks 7.6–7.9: booking, moving, status changes and billing through the real API and PostgREST,
  * including two requests for the same time at once. (The rules, buffers,
  * rooms, roles and the exclusion constraints themselves are covered by pgTAP
- * 054–056.)
+ * 054–057.)
  *
  *   Tara owns "Fern": Asha does massages at Main on Mondays 09:00–12:00;
  *   Priya is a customer. Uma owns another business.
@@ -14,11 +14,16 @@ import { POST as postCheckIn } from "@/app/api/v1/appointments/[id]/check-in/rou
 import { POST as postComplete } from "@/app/api/v1/appointments/[id]/complete/route";
 import { POST as postConfirm } from "@/app/api/v1/appointments/[id]/confirm/route";
 import { GET as getHistory } from "@/app/api/v1/appointments/[id]/history/route";
+import {
+  GET as getAppointmentInvoice,
+  POST as postAppointmentInvoice,
+} from "@/app/api/v1/appointments/[id]/invoice/route";
 import { POST as postReschedule } from "@/app/api/v1/appointments/[id]/reschedule/route";
 import { GET as getAppointment } from "@/app/api/v1/appointments/[id]/route";
 import { GET as listAppointments, POST as postAppointment } from "@/app/api/v1/appointments/route";
 import { GET as getAvailability } from "@/app/api/v1/availability/route";
 import { POST as postCustomer } from "@/app/api/v1/customers/route";
+import { GET as getInvoice } from "@/app/api/v1/invoices/[id]/route";
 import { PUT as putServiceStaff } from "@/app/api/v1/services/[id]/staff/route";
 import { POST as postService } from "@/app/api/v1/services/route";
 import { PUT as putSchedule } from "@/app/api/v1/staff/[id]/schedules/route";
@@ -26,6 +31,7 @@ import { POST as postStaff } from "@/app/api/v1/staff/route";
 import {
   slotTime,
   type Appointment,
+  type AppointmentInvoice,
   type AppointmentStatusChange,
   type Slot,
 } from "@/modules/appointments";
@@ -401,5 +407,116 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
     expect((await move(first.id, { startAt: at("09:00"), version: 2 }, uma, umas)).status).toBe(
       404,
     );
+  });
+
+  // Task 7.9: billing in one step.
+  const bill = (id: string, body: Record<string, unknown>, user?: TestUser, tenantId?: string) =>
+    call(postAppointmentInvoice, `/api/v1/appointments/${id}/invoice`, {
+      ...as(user, tenantId),
+      method: "POST",
+      params: { id },
+      body,
+    });
+  const invoiceOf = (id: string, user?: TestUser, tenantId?: string) =>
+    call(getAppointmentInvoice, `/api/v1/appointments/${id}/invoice`, {
+      ...as(user, tenantId),
+      params: { id },
+    });
+
+  /** Asha's massage for Priya an hour ago, written directly (bookings can't be made in the past). */
+  const anHourAgo = async () => {
+    const start = new Date(Date.now() - 3_600_000).toISOString();
+    const end = new Date().toISOString();
+    const appointment = await adminClient()
+      .from("appointments")
+      .insert({
+        tenant_id: fern,
+        branch_id: main,
+        customer_id: priya,
+        primary_staff_id: asha,
+        start_at: start,
+        end_at: end,
+        created_by: tara.id,
+      })
+      .select("id")
+      .single();
+    if (appointment.error) throw appointment.error;
+    const line = await adminClient().from("appointment_services").insert({
+      tenant_id: fern,
+      appointment_id: appointment.data.id,
+      position: 1,
+      service_id: massage,
+      staff_id: asha,
+      start_at: start,
+      end_at: end,
+      blocked_start: start,
+      blocked_end: end,
+      price: 1500,
+    });
+    if (line.error) throw line.error;
+    return appointment.data.id;
+  };
+
+  it("bills an appointment of today in one step, once, and completes it", async () => {
+    const id = await anHourAgo();
+    const before = await invoiceOf(id);
+    expect(before.status).toBe(200);
+    expect(before.json).toEqual({ data: null });
+
+    const billed = await bill(id, { version: 1 });
+    expect(billed.status).toBe(201);
+    const invoice = billed.json.invoice as AppointmentInvoice;
+    expect(invoice).toMatchObject({ status: "unpaid" });
+    expect(invoice.invoiceNumber).toBeTruthy();
+    expect(billed.json.appointment).toMatchObject({ id, status: "completed", version: 2 });
+
+    const full = await call(getInvoice, `/api/v1/invoices/${invoice.id}`, {
+      ...as(),
+      params: { id: invoice.id },
+    });
+    expect(full.status).toBe(200);
+    expect(full.json).toMatchObject({
+      invoiceNumber: invoice.invoiceNumber,
+      grandTotal: invoice.grandTotal,
+      branchId: main,
+      customerId: priya,
+      lines: [{ itemType: "service", itemId: massage, qty: 1, unitPrice: 1500, staffId: asha }],
+    });
+
+    // A second click, from the version it had: that invoice, not another.
+    const again = await bill(id, { version: 1 });
+    expect(again.status).toBe(200);
+    expect(again.json.invoice).toEqual(invoice);
+    expect((await invoiceOf(id)).json).toEqual({ data: invoice });
+
+    const history = await call(getHistory, `/api/v1/appointments/${id}/history`, {
+      ...as(),
+      params: { id },
+    });
+    expect(
+      (history.json.data as AppointmentStatusChange[]).map((h) => [h.fromStatus, h.toStatus]),
+    ).toEqual([
+      [null, "booked"],
+      ["booked", "completed"],
+    ]);
+  });
+
+  it("refuses to bill before the appointment's day, and checks the request", async () => {
+    // first: booked for MONDAY, at version 2 since it was moved.
+    const early = await bill(first.id, { version: 2 });
+    expect(early.status).toBe(409);
+    expect(early.json.error).toMatchObject({
+      code: "CONFLICT",
+      message: "It can be billed from the day of the appointment.",
+    });
+    expect((await invoiceOf(first.id)).json).toEqual({ data: null });
+
+    expect((await bill(first.id, {})).status).toBe(422);
+    expect((await bill(first.id, { version: 2, lines: [] })).status).toBe(422);
+    const missing = crypto.randomUUID();
+    expect((await bill(missing, { version: 1 })).status).toBe(404);
+    expect((await bill(first.id, { version: 2 }, uma)).status).toBe(403);
+    expect((await bill(first.id, { version: 2 }, uma, umas)).status).toBe(404);
+    expect((await invoiceOf(first.id, uma, umas)).status).toBe(404);
   });
 });

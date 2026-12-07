@@ -40,6 +40,8 @@ export { findSlots, getBranchTimeZone } from "./services/slots";
 export {
   createAppointment,
   getAppointment,
+  getAppointmentInvoice,
+  invoiceAppointment,
   listAppointmentHistory,
   listAppointments,
   rescheduleAppointment,

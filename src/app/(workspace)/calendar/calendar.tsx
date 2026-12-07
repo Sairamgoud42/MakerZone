@@ -24,6 +24,7 @@ import {
   toLocal,
   weekDates,
   type Appointment,
+  type AppointmentInvoice,
   type TargetStatus,
   type Span,
 } from "@/modules/appointments";
@@ -168,6 +169,25 @@ export function Calendar({
       queryClient.setQueryData<Appointment[]>(queryKey, (list) =>
         list?.map((a) => (a.id === updated.id ? updated : a)),
       ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["appointments", tenantId] }),
+  });
+
+  // Billing (from the details): its invoice, and the appointment completed.
+  const bill = useMutation({
+    mutationFn: (appointment: Appointment) =>
+      apiFetch<{ invoice: AppointmentInvoice; appointment: Appointment }>(
+        `/api/v1/appointments/${appointment.id}/invoice`,
+        { method: "POST", headers, json: { version: appointment.version } },
+      ),
+    onSuccess: ({ invoice, appointment }) => {
+      queryClient.setQueryData<Appointment[]>(queryKey, (list) =>
+        list?.map((a) => (a.id === appointment.id ? appointment : a)),
+      );
+      queryClient.setQueryData(
+        ["appointment-invoice", tenantId, appointment.id, appointment.version],
+        invoice,
+      );
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["appointments", tenantId] }),
   });
 
@@ -463,6 +483,9 @@ export function Calendar({
           currency={currency}
           tenantId={tenantId}
           canUpdate={can.update}
+          canBill={can.bill}
+          canViewInvoices={can.viewInvoices}
+          onBill={() => bill.mutateAsync(opened)}
           onStatus={(status, reason) =>
             changeStatus.mutateAsync({ appointment: opened, status, reason })
           }
