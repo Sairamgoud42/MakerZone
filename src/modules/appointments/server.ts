@@ -30,3 +30,9 @@ export {
   listResources,
   updateResource,
 } from "./services/resources";
+export {
+  clearBookingPolicy,
+  getBookingPolicy,
+  listBookingPolicies,
+  setBookingPolicy,
+} from "./services/booking-policies";

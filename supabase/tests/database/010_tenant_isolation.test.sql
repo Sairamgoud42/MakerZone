@@ -109,6 +109,10 @@ begin
   insert into public.resources (id, tenant_id, branch_id, name, resource_type)
   values (p_tenant, p_tenant, v_branch, 'Room 1', 'room');
   insert into public.service_resources (tenant_id, service_id, resource_id) values (p_tenant, p_tenant, p_tenant);
+  -- Booking rules (7.4).
+  insert into public.booking_policies (tenant_id, version, min_advance_min, max_advance_days, cancel_cutoff_hours,
+                                       reschedule_cutoff_hours, max_reschedules, slot_interval_min)
+  values (p_tenant, 1, 60, 60, 24, 24, 2, 15);
 end;
 $$;
 

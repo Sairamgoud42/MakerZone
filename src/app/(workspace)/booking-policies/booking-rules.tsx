@@ -1,0 +1,264 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { ActionResult } from "@/lib/http/action-result";
+import {
+  SLOT_INTERVALS,
+  describeBookingPolicy,
+  type BookingPolicy,
+  type BookingPolicyRules,
+} from "@/modules/appointments";
+
+const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
+
+type Form = Record<keyof BookingPolicyRules, string>;
+
+const toForm = (rules: BookingPolicyRules): Form => ({
+  minAdvanceMin: String(rules.minAdvanceMin),
+  maxAdvanceDays: String(rules.maxAdvanceDays),
+  cancelCutoffHours: String(rules.cancelCutoffHours),
+  rescheduleCutoffHours: String(rules.rescheduleCutoffHours),
+  maxReschedules: String(rules.maxReschedules),
+  slotIntervalMin: String(rules.slotIntervalMin),
+});
+
+const NUMBER_FIELDS: {
+  key: Exclude<keyof BookingPolicyRules, "slotIntervalMin">;
+  label: string;
+  unit: string;
+  max: number;
+}[] = [
+  { key: "minAdvanceMin", label: "Earliest online booking", unit: "minutes ahead", max: 43200 },
+  { key: "maxAdvanceDays", label: "Latest online booking", unit: "days ahead", max: 365 },
+  { key: "cancelCutoffHours", label: "Customers can cancel until", unit: "hours before", max: 720 },
+  {
+    key: "rescheduleCutoffHours",
+    label: "Customers can move a booking until",
+    unit: "hours before",
+    max: 720,
+  },
+  { key: "maxReschedules", label: "Moves allowed per booking", unit: "times", max: 20 },
+];
+
+function problemsOf(result: Extract<ActionResult, { ok: false }>): string {
+  const issues = result.error.issues ?? [];
+  return issues.length > 0 ? issues.map((i) => i.message).join(" ") : result.error.message;
+}
+
+/** The six rules as a form. */
+function RulesForm({
+  id,
+  initial,
+  pending,
+  submitLabel,
+  onSubmit,
+  children,
+}: {
+  id: string;
+  initial: BookingPolicyRules;
+  pending: boolean;
+  submitLabel: string;
+  onSubmit: (values: Form) => void;
+  children?: React.ReactNode;
+}) {
+  const [form, setForm] = useState<Form>(() => toForm(initial));
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit(form);
+      }}
+      className="flex flex-col gap-4"
+    >
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {NUMBER_FIELDS.map((f) => (
+          <div key={f.key} className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-${f.key}`}>{f.label}</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id={`${id}-${f.key}`}
+                type="number"
+                inputMode="numeric"
+                min={f.key === "maxAdvanceDays" ? 1 : 0}
+                max={f.max}
+                step={1}
+                required
+                className="w-28"
+                value={form[f.key]}
+                onChange={(e) => setForm((v) => ({ ...v, [f.key]: e.target.value }))}
+              />
+              <span className="text-sm text-muted-foreground">{f.unit}</span>
+            </div>
+          </div>
+        ))}
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-slotIntervalMin`}>Start times every</Label>
+          <select
+            id={`${id}-slotIntervalMin`}
+            className={`${SELECT} w-36`}
+            value={form.slotIntervalMin}
+            onChange={(e) => setForm((v) => ({ ...v, slotIntervalMin: e.target.value }))}
+          >
+            {SLOT_INTERVALS.map((n) => (
+              <option key={n} value={String(n)}>
+                {n} minutes
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : submitLabel}
+        </Button>
+        {children}
+      </div>
+    </form>
+  );
+}
+
+function Summary({ rules }: { rules: BookingPolicyRules }) {
+  return (
+    <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+      {describeBookingPolicy(rules).map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** The business's rules, then each branch: following them or with its own (Task 7.4). */
+export function BookingRules({
+  business,
+  canEditBusiness,
+  branches,
+  onSave,
+  onClear,
+}: {
+  business: BookingPolicy;
+  canEditBusiness: boolean;
+  branches: { id: string; name: string; own: BookingPolicy | null; canEdit: boolean }[];
+  onSave: (branchId: string | null, values: unknown) => Promise<ActionResult>;
+  onClear: (branchId: string) => Promise<ActionResult>;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [problem, setProblem] = useState<{ scope: string; message: string } | null>(null);
+  /** Branches whose own-rules form is open before they have any. */
+  const [opening, setOpening] = useState<string | null>(null);
+
+  const save = (branchId: string | null, values: Form) => {
+    const scope = branchId ?? "business";
+    setProblem(null);
+    startTransition(async () => {
+      const result = await onSave(branchId, values);
+      if (!result.ok) {
+        setProblem({ scope, message: problemsOf(result) });
+        return;
+      }
+      setOpening(null);
+      toast.success("Booking rules saved.");
+    });
+  };
+  const clear = (branchId: string) =>
+    startTransition(async () => {
+      const result = await onClear(branchId);
+      if (result.ok) toast.success("The branch follows the business's rules again.");
+      else toast.error(result.error.message);
+    });
+  const problemFor = (scope: string) =>
+    problem?.scope === scope ? (
+      <p role="alert" className="text-sm text-destructive">
+        {problem.message}
+      </p>
+    ) : null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>{branches.length > 1 ? "Every branch" : "Your rules"}</CardTitle>
+          <CardDescription>
+            {business.id === null
+              ? "The built-in rules, until you change them."
+              : `Version ${business.version}.`}
+            {branches.length > 1 && " A branch can have its own rules instead."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {canEditBusiness ? (
+            <RulesForm
+              key={`business-${business.version}`}
+              id="business"
+              initial={business}
+              pending={pending}
+              submitLabel="Save rules"
+              onSubmit={(values) => save(null, values)}
+            />
+          ) : (
+            <Summary rules={business} />
+          )}
+          {problemFor("business")}
+        </CardContent>
+      </Card>
+
+      {branches.length > 1 &&
+        branches.map((b) => (
+          <Card key={b.id}>
+            <CardHeader>
+              <CardTitle>{b.name}</CardTitle>
+              <CardDescription>
+                {b.own
+                  ? `Its own rules, version ${b.own.version}.`
+                  : "Follows the business's rules."}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {b.canEdit && (b.own || opening === b.id) ? (
+                <RulesForm
+                  key={`${b.id}-${b.own?.version ?? "new"}`}
+                  id={`branch-${b.id}`}
+                  initial={b.own ?? business}
+                  pending={pending}
+                  submitLabel={b.own ? "Save rules" : "Give it these rules"}
+                  onSubmit={(values) => save(b.id, values)}
+                >
+                  {b.own ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={pending}
+                      onClick={() => clear(b.id)}
+                    >
+                      Use the business&apos;s rules
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="ghost" onClick={() => setOpening(null)}>
+                      Cancel
+                    </Button>
+                  )}
+                </RulesForm>
+              ) : (
+                <>
+                  {b.own && <Summary rules={b.own} />}
+                  {b.canEdit && (
+                    <div>
+                      <Button type="button" variant="outline" onClick={() => setOpening(b.id)}>
+                        Set different rules
+                      </Button>
+                    </div>
+                  )}
+                </>
+              )}
+              {problemFor(b.id)}
+            </CardContent>
+          </Card>
+        ))}
+    </div>
+  );
+}
