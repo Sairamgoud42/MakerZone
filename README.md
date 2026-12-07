@@ -564,6 +564,24 @@ How far ahead customers can book online, and until when they can cancel or move 
 - **Where they apply:** online bookings and customers' own changes (slot engine 7.5, status flows 7.8, booking portal 7.11). Staff booking at the desk aren't held to the lead time or window. Deposits and refund rules come with FR-APT-16.
 - **Storage:** `booking_policies` (one current version per business or branch: `booking_policies_current_key`). Written only by `set_booking_policy(tenant, {...}, branch?)` and `clear_booking_policy(tenant, branch)`, which audit `booking_policy.changed` / `cleared`.
 
+## Free times (slot engine)
+
+When a service can start at a branch on a day, for one staff member or anyone (FR-APT-07). The engine is in the database, so the booking RPC (7.6) checks a requested time with the same rules and never trusts the time a client sends. Needs the Appointments module. Code: `src/modules/appointments` (`slots.ts`, `services/slots.ts`) and migration `20261207110000_slot_engine`. Page: `/availability` (**Find a time** under **Appointments** in the sidebar).
+
+| Endpoint                                                               | Does                                                                                                                                         |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/availability?branchId=&serviceId=&date=&staffId=&online=` | `{ data: [{ startAt, endAt, localStart, staffId, resourceId }], timeZone }` by start time; without `staffId`, one entry for each person free |
+
+- **Free time:** the person's working hours at that branch that weekday, less recurring and one-off breaks, **approved** leave (requested leave blocks nothing) and holidays (business-wide or the branch's; full or part day). Then, from 7.6, less what is already booked.
+- **A start time fits** when the whole blocked time, from the buffer before to the buffer after (`buffer_before_min`, `buffer_after_min`), falls in that free time. Buffers can't run past the working hours. The length is the person's own (`duration_override`) or the service's. `endAt` is the end of the service, not of the buffer.
+- **Who:** active, bookable staff who work at the branch and perform the service. Not where the service is turned off for the branch (`service_branches.is_offered`).
+- **Rooms and equipment:** if the service needs one at that branch, a slot needs one free too; it takes the first by name (`resourceId`). If all of them are out of use, there are no slots.
+- **The grid:** start times every `slotIntervalMin` minutes of the booking rules, counted from local midnight (09:00, 09:15, …).
+- **Time zones:** schedules, leave and holidays are wall-clock times. They are turned into instants with the branch's time zone (its own, else the business's, else Asia/Kolkata). `date` and `localStart` are wall-clock at the branch; `startAt` and `endAt` are instants. On the day clocks go forward, start times that don't exist (02:00–02:59 in New York) are skipped. On the day they go back, each start time is offered once, as the later (standard-time) one. A service always takes its real length.
+- **Now:** staff see start times from now on. `online=true` shows what the booking portal (7.11) will show: online-bookable services only, from `minAdvanceMin` after now to `maxAdvanceDays` ahead.
+- **Who reads them:** `appointments.appointment.view` in the branch (Owner, Admin, Branch Manager and Staff).
+- **Storage:** none. `available_slots(tenant, branch, service, date, staff?, online?)` (jsonb) checks permission and calls `app_private.find_slots(…, now)`. The parts: `staff_free_time` (wall-clock), `ranges_in_zone`, `branch_time_zone`. Until 7.6, `staff_booked_time` and `resource_booked_time` return nothing booked.
+
 ## Tax and the GST engine
 
 Tax configuration (FR-CORE-05, §8.H) lives at `/settings/tax`, under business settings permissions. Code: `src/modules/core` (`tax.ts`, `services/tax.ts`).

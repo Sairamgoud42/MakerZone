@@ -3049,6 +3049,17 @@ export type Database = {
         Returns: undefined;
       };
       admin_usage_alerts: { Args: { p_limit?: number }; Returns: Json };
+      available_slots: {
+        Args: {
+          p_branch_id: string;
+          p_date: string;
+          p_online?: boolean;
+          p_service_id: string;
+          p_staff_id?: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       calculate_tax: {
         Args: {
           p_branch_id: string;
