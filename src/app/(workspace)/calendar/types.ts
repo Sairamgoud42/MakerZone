@@ -33,4 +33,7 @@ export interface CalendarCan {
   update: boolean;
   searchCustomers: boolean;
   addCustomers: boolean;
+  /** Bill an appointment (appointments.appointment.update and core.invoice.create). */
+  bill: boolean;
+  viewInvoices: boolean;
 }

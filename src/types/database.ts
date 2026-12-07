@@ -3410,6 +3410,7 @@ export type Database = {
         Returns: string;
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
+      invoice_appointment: { Args: { p_appointment_id: string; p_data: Json }; Returns: Json };
       issue_discount_approval: {
         Args: { p_branch_id: string; p_max_percent?: number; p_tenant_id: string };
         Returns: Json;

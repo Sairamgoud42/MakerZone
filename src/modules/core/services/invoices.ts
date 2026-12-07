@@ -103,7 +103,8 @@ function discountApprovalError(e: Parameters<typeof toAppErrorFromDatabase>[0]):
   });
 }
 
-const invoiceError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
+/** Database errors of the invoice functions → AppError (also for invoices made elsewhere). */
+export const invoiceError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
   toAppErrorFromDatabase(error, ERRORS);
 
 const num = (value: number | string | null) => (value === null ? 0 : Number(value));

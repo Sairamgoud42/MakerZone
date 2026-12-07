@@ -40,6 +40,7 @@ export {
   cancelInvoice,
   createInvoice,
   getInvoice,
+  invoiceError,
   listInvoices,
   type Invoice,
   type InvoiceLine,

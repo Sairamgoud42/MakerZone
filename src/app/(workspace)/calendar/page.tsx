@@ -97,6 +97,8 @@ async function CalendarLoader({
         update: can("appointments.appointment.update"),
         searchCustomers: can("core.customer.view"),
         addCustomers: can("core.customer.create"),
+        bill: can("appointments.appointment.update") && can("core.invoice.create"),
+        viewInvoices: can("core.invoice.view"),
       }}
     />
   );

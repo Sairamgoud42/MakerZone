@@ -1,25 +1,29 @@
 /**
- * Appointments (Tasks 7.6–7.8). Read through RLS (appointments.appointment.view
+ * Appointments (Tasks 7.6–7.9). Read through RLS (appointments.appointment.view
  * in the appointment's branch); booked only by create_appointment, which needs
  * appointments.appointment.create in the branch, checks every service's time
  * with the slot engine's rules and audits appointment.created; moved by
  * reschedule_appointment and changed by set_appointment_status (update), which
- * keeps appointment_status_history.
+ * keeps appointment_status_history; billed by invoice_appointment.
  */
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { AppError } from "@/lib/errors";
+import type { InvoiceStatus } from "@/modules/core";
+import { invoiceError } from "@/modules/core/server";
 import type { Database } from "@/types/database";
 
 import type {
   Appointment,
+  AppointmentInvoice,
   AppointmentStatusChange,
   AppointmentStatusChangeInput,
   AppointmentSource,
   AppointmentStatus,
   CreateAppointmentInput,
+  InvoiceAppointmentInput,
   ListAppointmentsQuery,
   RescheduleAppointmentInput,
   TargetStatus,
@@ -201,6 +205,78 @@ export async function setAppointmentStatus(
     },
   });
   if (error) throw bookingError(error);
+}
+
+/**
+ * Its own refusals (stale version, cancelled, before its day) as the other
+ * appointment changes; the invoice's (a line, the discount and its approval)
+ * as POST /api/v1/invoices.
+ */
+const billingError = (error: Parameters<typeof appointmentsError>[0]) =>
+  ["MZ023", "MZ025", "P0002"].includes(error.code ?? "")
+    ? bookingError(error)
+    : invoiceError(error);
+
+/**
+ * Bills it in one step and completes it; its invoice and whether it is new
+ * (false: it was billed already, and that invoice comes back).
+ */
+export async function invoiceAppointment(
+  client: Client,
+  id: string,
+  input: InvoiceAppointmentInput,
+): Promise<{ created: boolean; invoice: AppointmentInvoice }> {
+  const { data, error } = await client.rpc("invoice_appointment", {
+    p_appointment_id: id,
+    p_data: {
+      version: input.version,
+      ...(input.discount ? { discount: input.discount } : {}),
+      ...(input.discountApprovalCode ? { discount_approval_code: input.discountApprovalCode } : {}),
+      ...(input.notes ? { notes: input.notes } : {}),
+    },
+  });
+  if (error) throw billingError(error);
+  const r = data as {
+    created: boolean;
+    id: string;
+    invoice_number: string;
+    status: InvoiceStatus;
+    grand_total: number | string;
+  };
+  return {
+    created: r.created,
+    invoice: {
+      id: r.id,
+      invoiceNumber: r.invoice_number,
+      status: r.status,
+      grandTotal: Number(r.grand_total),
+    },
+  };
+}
+
+/** Its invoice (not cancelled) where the caller can see invoices (RLS), else null. */
+export async function getAppointmentInvoice(
+  client: Client,
+  tenantId: string,
+  id: string,
+): Promise<AppointmentInvoice | null> {
+  const { data, error } = await client
+    .from("invoices")
+    .select("id, invoice_number, status, grand_total")
+    .eq("tenant_id", tenantId)
+    .eq("source_type", "appointment")
+    .eq("source_id", id)
+    .neq("status", "cancelled")
+    .maybeSingle();
+  if (error) throw invoiceError(error);
+  return data
+    ? {
+        id: data.id,
+        invoiceNumber: data.invoice_number,
+        status: data.status as InvoiceStatus,
+        grandTotal: Number(data.grand_total),
+      }
+    : null;
 }
 
 /** Its history, oldest first: the booking, then each change. */
