@@ -274,11 +274,16 @@ const registry: Registry = {
     optional: ["crm", "reporting"],
     permissions: permissionsOf("appointments", {
       appointment: "VCUDE",
-      booking_policy: "VM", // booking rules, holidays, rooms & equipment
+      booking_policy: "VM", // booking rules (policies), holidays, rooms & equipment
     }),
     usageMetrics: [perMonth("appointments_per_month", "Appointments per month")],
     navTitle: "Appointments",
     nav: [
+      {
+        label: "Booking rules",
+        href: "/booking-policies",
+        permission: "appointments.booking_policy.view",
+      },
       { label: "Holidays", href: "/holidays", permission: "appointments.booking_policy.view" },
       {
         label: "Rooms & equipment",

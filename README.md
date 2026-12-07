@@ -538,6 +538,32 @@ Rooms, chairs and machines that only one booking can use at a time (§24.4 `reso
 - **Removing:** soft (`deleted_at`), so appointments keep pointing at it, and its name is free again. Removing a service takes it off every resource (trigger `service_resources_drop_removed`).
 - **Storage:** `resources` and `service_resources` (key: tenant, service, resource). Written only by `create_resource` / `update_resource` / `delete_resource`, which lock the services they link and audit `resource.created` / `updated` / `deleted`.
 
+## Booking rules
+
+How far ahead customers can book online, and until when they can cancel or move a booking (FR-APT-12, §24.4 `booking_policies`). Needs the Appointments module. Code: `src/modules/appointments` (`booking-policies.ts`, `services/booking-policies.ts`). Page: `/booking-policies` (**Booking rules** under **Appointments** in the sidebar).
+
+| Endpoint                                              | Does                                                                       |
+| ----------------------------------------------------- | -------------------------------------------------------------------------- |
+| `GET /api/v1/booking-policies`                        | the business's rules, then each branch that has its own                    |
+| `GET /api/v1/booking-policies/{business \| branchId}` | the rules in force there                                                   |
+| `PUT /api/v1/booking-policies/{business \| branchId}` | change any rules (a new version); the rest stay as they are in force there |
+| `DELETE /api/v1/booking-policies/{branchId}`          | the branch follows the business's rules again (204)                        |
+
+| Rule                    | Means                                                       | Built-in |
+| ----------------------- | ----------------------------------------------------------- | -------- |
+| `minAdvanceMin`         | online bookings start at least this many minutes from now   | 60       |
+| `maxAdvanceDays`        | … and at most this many days ahead (1–365)                  | 60       |
+| `cancelCutoffHours`     | customers can cancel until this many hours before the start | 24       |
+| `rescheduleCutoffHours` | customers can move a booking until this many hours before   | 24       |
+| `maxReschedules`        | moves allowed per booking (0: never)                        | 2        |
+| `slotIntervalMin`       | start times offered every 5, 10, 15, 20, 30 or 60 minutes   | 15       |
+
+- **Where they come from:** a branch's own rules, else the business's, else the built-in ones (`BOOKING_POLICY_DEFAULTS`, the same as `app_private.default_booking_policy`). `effectiveBookingPolicy(policies, branchId)` and `app_private.effective_booking_policy(tenant, branch)` answer that.
+- **Versioned:** a change adds a version and marks the old one superseded; versions are never edited or deleted. Appointments (7.6) will point at the version they were booked under, so later changes don't move a customer's cut-off. Saving the same rules adds nothing.
+- **Who changes them:** `appointments.booking_policy.manage`: the business's rules need all branches; a branch's need that branch (Owner and Admin; an Admin limited to some branches sets theirs). Every member reads them.
+- **Where they apply:** online bookings and customers' own changes (slot engine 7.5, status flows 7.8, booking portal 7.11). Staff booking at the desk aren't held to the lead time or window. Deposits and refund rules come with FR-APT-16.
+- **Storage:** `booking_policies` (one current version per business or branch: `booking_policies_current_key`). Written only by `set_booking_policy(tenant, {...}, branch?)` and `clear_booking_policy(tenant, branch)`, which audit `booking_policy.changed` / `cleared`.
+
 ## Tax and the GST engine
 
 Tax configuration (FR-CORE-05, §8.H) lives at `/settings/tax`, under business settings permissions. Code: `src/modules/core` (`tax.ts`, `services/tax.ts`).

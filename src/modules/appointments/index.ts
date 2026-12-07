@@ -74,3 +74,15 @@ export {
   type ResourceType,
   type UpdateResourceInput,
 } from "./resources";
+export {
+  BOOKING_POLICY_DEFAULTS,
+  SLOT_INTERVALS,
+  bookingPolicySchema,
+  bookingPolicyScopeSchema,
+  describeBookingPolicy,
+  effectiveBookingPolicy,
+  formatMinutes,
+  type BookingPolicy,
+  type BookingPolicyInput,
+  type BookingPolicyRules,
+} from "./booking-policies";

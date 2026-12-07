@@ -1,0 +1,113 @@
+/**
+ * Booking policies (Task 7.4). Read through RLS (every member of the
+ * business); written only by set_booking_policy / clear_booking_policy, which
+ * check appointments.booking_policy.manage in the branch (all branches for the
+ * business's rules), add a version and audit.
+ */
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import type { Database } from "@/types/database";
+
+import {
+  effectiveBookingPolicy,
+  type BookingPolicy,
+  type BookingPolicyInput,
+} from "../booking-policies";
+import { appointmentsError } from "./errors";
+
+type Client = SupabaseClient<Database>;
+
+const COLUMNS =
+  "id, branch_id, version, min_advance_min, max_advance_days, cancel_cutoff_hours, reschedule_cutoff_hours, max_reschedules, slot_interval_min";
+
+type Row = Pick<
+  Database["public"]["Tables"]["booking_policies"]["Row"],
+  | "id"
+  | "branch_id"
+  | "version"
+  | "min_advance_min"
+  | "max_advance_days"
+  | "cancel_cutoff_hours"
+  | "reschedule_cutoff_hours"
+  | "max_reschedules"
+  | "slot_interval_min"
+>;
+
+const toPolicy = (r: Row): BookingPolicy => ({
+  id: r.id,
+  branchId: r.branch_id,
+  version: r.version,
+  minAdvanceMin: r.min_advance_min,
+  maxAdvanceDays: r.max_advance_days,
+  cancelCutoffHours: r.cancel_cutoff_hours,
+  rescheduleCutoffHours: r.reschedule_cutoff_hours,
+  maxReschedules: r.max_reschedules,
+  slotIntervalMin: r.slot_interval_min,
+});
+
+/**
+ * The rules in force: the business's first (the built-in ones when it has
+ * none), then each branch that has its own.
+ */
+export async function listBookingPolicies(
+  client: Client,
+  tenantId: string,
+): Promise<BookingPolicy[]> {
+  const { data, error } = await client
+    .from("booking_policies")
+    .select(COLUMNS)
+    .eq("tenant_id", tenantId)
+    .is("superseded_at", null)
+    .order("branch_id", { nullsFirst: true })
+    .limit(1000);
+  if (error) throw appointmentsError(error);
+  const policies = (data ?? []).map(toPolicy);
+  return [effectiveBookingPolicy(policies, null), ...policies.filter((p) => p.branchId !== null)];
+}
+
+/** The rules in force at a branch (null: the business's). */
+export async function getBookingPolicy(
+  client: Client,
+  tenantId: string,
+  branchId: string | null,
+): Promise<BookingPolicy> {
+  return effectiveBookingPolicy(await listBookingPolicies(client, tenantId), branchId);
+}
+
+/** Changes the given rules (a new version); the others stay as they are in force. */
+export async function setBookingPolicy(
+  client: Client,
+  tenantId: string,
+  branchId: string | null,
+  input: BookingPolicyInput,
+): Promise<BookingPolicy> {
+  const { error } = await client.rpc("set_booking_policy", {
+    p_tenant_id: tenantId,
+    p_branch_id: branchId ?? undefined,
+    p_policy: {
+      min_advance_min: input.minAdvanceMin,
+      max_advance_days: input.maxAdvanceDays,
+      cancel_cutoff_hours: input.cancelCutoffHours,
+      reschedule_cutoff_hours: input.rescheduleCutoffHours,
+      max_reschedules: input.maxReschedules,
+      slot_interval_min: input.slotIntervalMin,
+    },
+  });
+  if (error) throw appointmentsError(error);
+  return getBookingPolicy(client, tenantId, branchId);
+}
+
+/** The branch follows the business's rules again. */
+export async function clearBookingPolicy(
+  client: Client,
+  tenantId: string,
+  branchId: string,
+): Promise<void> {
+  const { error } = await client.rpc("clear_booking_policy", {
+    p_tenant_id: tenantId,
+    p_branch_id: branchId,
+  });
+  if (error) throw appointmentsError(error);
+}

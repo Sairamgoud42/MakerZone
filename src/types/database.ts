@@ -9,6 +9,73 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      booking_policies: {
+        Row: {
+          branch_id: string | null;
+          cancel_cutoff_hours: number;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          max_advance_days: number;
+          max_reschedules: number;
+          min_advance_min: number;
+          reschedule_cutoff_hours: number;
+          slot_interval_min: number;
+          superseded_at: string | null;
+          superseded_by: string | null;
+          tenant_id: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id?: string | null;
+          cancel_cutoff_hours: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          max_advance_days: number;
+          max_reschedules: number;
+          min_advance_min: number;
+          reschedule_cutoff_hours: number;
+          slot_interval_min: number;
+          superseded_at?: string | null;
+          superseded_by?: string | null;
+          tenant_id: string;
+          version: number;
+        };
+        Update: {
+          branch_id?: string | null;
+          cancel_cutoff_hours?: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          max_advance_days?: number;
+          max_reschedules?: number;
+          min_advance_min?: number;
+          reschedule_cutoff_hours?: number;
+          slot_interval_min?: number;
+          superseded_at?: string | null;
+          superseded_by?: string | null;
+          tenant_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_policies_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "booking_policies_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customers: {
         Row: {
           address: NonNullable<Json>;
@@ -3001,6 +3068,10 @@ export type Database = {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;
       };
+      clear_booking_policy: {
+        Args: { p_branch_id: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       commit_import_job: { Args: { p_job_id: string }; Returns: Json };
       complete_notification: {
         Args: { p_id: string; p_in_app?: Json; p_provider_message_id?: string };
@@ -3144,6 +3215,10 @@ export type Database = {
       search_customers: {
         Args: { p_limit?: number; p_offset?: number; p_query?: string; p_tenant_id: string };
         Returns: Json;
+      };
+      set_booking_policy: {
+        Args: { p_branch_id?: string; p_policy: Json; p_tenant_id: string };
+        Returns: string;
       };
       set_branding_file: {
         Args: { p_kind: string; p_path: string; p_tenant_id: string };
