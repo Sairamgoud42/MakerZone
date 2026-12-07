@@ -72,6 +72,12 @@ async function Staff({ searchParams }: { searchParams: PageProps<"/staff">["sear
           >
             {query.includeInactive ? "Hide former staff" : "Show former staff"}
           </Link>
+          {ctx.enabledModules.has("appointments") &&
+            ctx.permissions.has("core.staff_leave.view") && (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/staff/leave">Leave</Link>
+              </Button>
+            )}
           {canCreate && (
             <Button asChild size="sm">
               <Link href="/staff/new">Add staff member</Link>

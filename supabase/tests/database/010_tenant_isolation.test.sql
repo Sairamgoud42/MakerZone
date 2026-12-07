@@ -97,6 +97,14 @@ begin
   values (p_tenant, p_tenant, v_branch, false);
   -- Staff ↔ services (7.1).
   insert into public.staff_services (tenant_id, staff_id, service_id) values (p_tenant, p_tenant, p_tenant);
+  -- Working hours, breaks, leave and holidays (7.2).
+  insert into public.staff_availability (tenant_id, staff_id, branch_id, weekday, start_time, end_time)
+  values (p_tenant, p_tenant, v_branch, 1, '09:00', '17:00');
+  insert into public.staff_breaks (tenant_id, staff_id, break_type, weekday, start_time, end_time)
+  values (p_tenant, p_tenant, 'recurring', 1, '13:00', '14:00');
+  insert into public.staff_leaves (tenant_id, staff_id, start_at, end_at, leave_type)
+  values (p_tenant, p_tenant, '2026-12-24 00:00', '2026-12-25 00:00', 'casual');
+  insert into public.holidays (tenant_id, holiday_date, name) values (p_tenant, '2027-01-26', 'Republic Day');
 end;
 $$;
 
