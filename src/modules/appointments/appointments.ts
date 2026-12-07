@@ -97,6 +97,25 @@ export const listAppointmentsQuerySchema = z
   });
 export type ListAppointmentsQuery = z.infer<typeof listAppointmentsQuerySchema>;
 
+/**
+ * POST /api/v1/appointments/{id}/reschedule: the appointment's new start, the
+ * version read (a stale one is refused), and optionally the service dragged
+ * to another staff member.
+ */
+export const rescheduleAppointmentSchema = z
+  .object({
+    startAt: instant("Give the start as a date and time with its offset."),
+    version: z.number({ error: "Send the version you read." }).int().min(1),
+    lineId: z.uuid({ error: "Choose a service of this appointment." }).optional(),
+    staffId: z.uuid({ error: "Choose a staff member." }).optional(),
+  })
+  .strict()
+  .refine((v) => (v.lineId === undefined) === (v.staffId === undefined), {
+    error: "To change who does a service, send both the service and the staff member.",
+    path: ["staffId"],
+  });
+export type RescheduleAppointmentInput = z.infer<typeof rescheduleAppointmentSchema>;
+
 /** One service of an appointment. */
 export interface AppointmentLine {
   id: string;
@@ -121,6 +140,8 @@ export interface Appointment {
   id: string;
   branchId: string;
   customerId: string;
+  /** Null when the caller can't see customers. */
+  customer: { name: string; phone: string | null } | null;
   primaryStaffId: string;
   /** The first service's start to the last one's end. */
   startAt: string;

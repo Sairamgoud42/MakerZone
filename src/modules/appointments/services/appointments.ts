@@ -17,23 +17,34 @@ import type {
   AppointmentStatus,
   CreateAppointmentInput,
   ListAppointmentsQuery,
+  RescheduleAppointmentInput,
 } from "../appointments";
 import { appointmentsError, sentence } from "./errors";
 
 type Client = SupabaseClient<Database>;
 
-/** A time that isn't free, from the function (MZ022) or the exclusion constraints (23P01). */
+/**
+ * A time that isn't free, from the functions (MZ022) or the exclusion
+ * constraints (23P01); a move from a stale version (MZ023).
+ */
 const bookingError = (error: Parameters<typeof appointmentsError>[0]) =>
   appointmentsError(error, {
     codes: {
       MZ022: (e) => new AppError("SLOT_UNAVAILABLE", { message: sentence(e.message), cause: e }),
       "23P01": (e) => new AppError("SLOT_UNAVAILABLE", { cause: e }),
+      MZ023: (e) =>
+        new AppError("CONFLICT", {
+          message: "Someone else changed this appointment meanwhile. Reload it and try again.",
+          cause: e,
+        }),
     },
   });
 
+// The customer comes with it where the caller can see customers (RLS), else null.
 const COLUMNS =
   "id, branch_id, customer_id, primary_staff_id, start_at, end_at, status, source, notes, " +
   "booking_policy_id, reschedule_count, cancelled_reason, version, created_at, " +
+  "customers(full_name, phone_e164), " +
   "appointment_services(id, position, service_id, staff_id, resource_id, start_at, end_at, " +
   "buffer_before_min, buffer_after_min, blocked_start, blocked_end, price, is_active)";
 
@@ -43,6 +54,7 @@ type Row = Omit<
   AppointmentRow,
   "tenant_id" | "idempotency_key" | "created_by" | "updated_at" | "updated_by"
 > & {
+  customers: { full_name: string; phone_e164: string | null } | null;
   appointment_services: Omit<LineRow, "tenant_id" | "appointment_id" | "created_at">[];
 };
 
@@ -51,6 +63,7 @@ function toAppointment(r: Row): Appointment {
     id: r.id,
     branchId: r.branch_id,
     customerId: r.customer_id,
+    customer: r.customers ? { name: r.customers.full_name, phone: r.customers.phone_e164 } : null,
     primaryStaffId: r.primary_staff_id,
     startAt: r.start_at,
     endAt: r.end_at,
@@ -146,4 +159,21 @@ export async function createAppointment(
   });
   if (error) throw bookingError(error);
   return data;
+}
+
+/** Moves it (and maybe one service to another staff member); re-checked by the database. */
+export async function rescheduleAppointment(
+  client: Client,
+  id: string,
+  input: RescheduleAppointmentInput,
+): Promise<void> {
+  const { error } = await client.rpc("reschedule_appointment", {
+    p_appointment_id: id,
+    p_changes: {
+      start_at: input.startAt,
+      version: input.version,
+      ...(input.lineId ? { line_id: input.lineId, staff_id: input.staffId } : {}),
+    },
+  });
+  if (error) throw bookingError(error);
 }

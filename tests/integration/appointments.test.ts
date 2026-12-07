@@ -1,13 +1,15 @@
 /**
- * Task 7.6: booking through the real API and PostgREST, including two
- * requests for the same time at once. (The rules, buffers, rooms, roles and
- * the exclusion constraints themselves are covered by pgTAP 054.)
+ * Tasks 7.6–7.7: booking and moving through the real API and PostgREST,
+ * including two requests for the same time at once. (The rules, buffers,
+ * rooms, roles and the exclusion constraints themselves are covered by pgTAP
+ * 054 and 055.)
  *
  *   Tara owns "Fern": Asha does massages at Main on Mondays 09:00–12:00;
  *   Priya is a customer. Uma owns another business.
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { POST as postReschedule } from "@/app/api/v1/appointments/[id]/reschedule/route";
 import { GET as getAppointment } from "@/app/api/v1/appointments/[id]/route";
 import { GET as listAppointments, POST as postAppointment } from "@/app/api/v1/appointments/route";
 import { GET as getAvailability } from "@/app/api/v1/availability/route";
@@ -247,5 +249,63 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
       params: { id: first.id },
     });
     expect(read.status).toBe(404);
+  });
+
+  // Task 7.7: the calendar's drag and "Move". Asha is booked 09:00 and 10:00.
+  const move = (id: string, body: Record<string, unknown>, user?: TestUser, tenantId?: string) =>
+    call(postReschedule, `/api/v1/appointments/${id}/reschedule`, {
+      ...as(user, tenantId),
+      method: "POST",
+      params: { id },
+      body,
+    });
+
+  it("moves an appointment, re-checked, and refuses a stale version", async () => {
+    const moved = await move(first.id, { startAt: at("11:00"), version: first.version });
+    expect(moved.status).toBe(200);
+    const after = moved.json as unknown as Appointment;
+    expect(new Date(after.startAt).toISOString()).toBe(instant("11:00"));
+    expect(new Date(after.lines[0].startAt).toISOString()).toBe(instant("11:00"));
+    expect(after).toMatchObject({
+      version: first.version + 1,
+      rescheduleCount: 1,
+      customer: { name: "Priya", phone: null },
+    });
+
+    const stale = await move(first.id, { startAt: at("09:00"), version: first.version });
+    expect(stale.status).toBe(409);
+    expect(stale.json.error).toMatchObject({
+      code: "CONFLICT",
+      message: "Someone else changed this appointment meanwhile. Reload it and try again.",
+    });
+
+    const taken = await move(first.id, { startAt: at("10:30"), version: after.version });
+    expect(taken.status).toBe(409);
+    expect(taken.json.error).toMatchObject({
+      code: "SLOT_UNAVAILABLE",
+      message: "Service 1: Asha is not free then.",
+    });
+  });
+
+  it("checks the move", async () => {
+    expect((await move(first.id, { startAt: at("09:00") })).status).toBe(422);
+    const halfChange = await move(first.id, {
+      startAt: at("09:00"),
+      version: 2,
+      lineId: first.lines[0].id,
+    });
+    expect(halfChange.status).toBe(422);
+    const past = await move(first.id, { startAt: "2020-01-06T11:00:00+05:30", version: 2 });
+    expect(past.status).toBe(422);
+    expect(past.json.error).toMatchObject({ message: "That time has passed." });
+    const missing = crypto.randomUUID();
+    expect((await move(missing, { startAt: at("09:00"), version: 1 })).status).toBe(404);
+  });
+
+  it("is moved only by the business's own people", async () => {
+    expect((await move(first.id, { startAt: at("09:00"), version: 2 }, uma)).status).toBe(403);
+    expect((await move(first.id, { startAt: at("09:00"), version: 2 }, uma, umas)).status).toBe(
+      404,
+    );
   });
 });

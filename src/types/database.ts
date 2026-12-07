@@ -3415,6 +3415,10 @@ export type Database = {
       };
       remove_file: { Args: { p_file_id: string }; Returns: undefined };
       request_staff_leave: { Args: { p_leave: Json; p_staff_id: string }; Returns: string };
+      reschedule_appointment: {
+        Args: { p_appointment_id: string; p_changes: Json };
+        Returns: undefined;
+      };
       resend_invitation: {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;
