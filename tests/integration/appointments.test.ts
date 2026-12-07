@@ -33,9 +33,14 @@ vi.mock("next/server", async (original) => ({
   after: vi.fn(),
 }));
 
-/** A Monday, ahead whenever this runs. */
-const MONDAY = "2030-01-07";
+/** A Monday one to two weeks ahead (bookings can't be more than two years on). */
+const MONDAY = (() => {
+  const day = new Date(Date.now() + 8 * 86_400_000);
+  while (day.getUTCDay() !== 1) day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+})();
 const at = (time: string) => `${MONDAY}T${time}:00+05:30`;
+const instant = (time: string) => new Date(at(time)).toISOString();
 
 describe.skipIf(!INTEGRATION)("appointments", () => {
   let tara: TestUser, uma: TestUser;
@@ -141,8 +146,8 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
       source: "staff",
       bookingPolicyId: null,
     });
-    expect(new Date(first.startAt).toISOString()).toBe("2030-01-07T03:30:00.000Z");
-    expect(new Date(first.endAt).toISOString()).toBe("2030-01-07T04:30:00.000Z");
+    expect(new Date(first.startAt).toISOString()).toBe(instant("09:00"));
+    expect(new Date(first.endAt).toISOString()).toBe(instant("10:00"));
     expect(first.lines).toHaveLength(1);
     expect(first.lines[0]).toMatchObject({
       position: 1,
@@ -195,8 +200,8 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
     expect(list.status).toBe(200);
     const data = list.json.data as Appointment[];
     expect(data.map((a) => new Date(a.startAt).toISOString())).toEqual([
-      "2030-01-07T03:30:00.000Z",
-      "2030-01-07T04:30:00.000Z",
+      instant("09:00"),
+      instant("10:00"),
     ]);
     const one = await call(getAppointment, `/api/v1/appointments/${first.id}`, {
       ...as(),

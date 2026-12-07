@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(42);
+select plan(43);
 
 -- A owns T1 (Main and North, on Asia/Kolkata; closed Old) · M manages Main ·
 -- S is Staff at Main · C is the Accountant · B owns T2.
@@ -30,15 +30,30 @@ create function pg_temp.id(p_name text) returns uuid language sql stable as $$
 $$;
 grant execute on function pg_temp.id(text) to authenticated;
 
--- A booking for Priya: services in order, each with the staff member at the
--- same place in p_staff (null: anyone).
+-- The day booked: a Monday one to two weeks ahead (bookings can't be in the
+-- past, nor more than two years on), so the test never goes stale.
+create function pg_temp.day() returns date language sql stable as $$
+  select date_trunc('week', (now() at time zone 'Asia/Kolkata') + interval '14 days')::date
+$$;
+grant execute on function pg_temp.day() to authenticated;
+-- A time that day at Main, as an instant.
+create function pg_temp.ts(p_time text) returns timestamptz language sql stable as $$
+  select (pg_temp.day() + p_time::time) at time zone 'Asia/Kolkata'
+$$;
+grant execute on function pg_temp.ts(text) to authenticated;
+
+-- A booking for Priya at p_start ("HH:MI" that day, or a full timestamp as
+-- sent): services in order, each with the staff member at the same place in
+-- p_staff (null: anyone).
 create function pg_temp.booking(p_branch text, p_start text, p_services text[], p_staff text[] default null,
                                 p_key text default null)
 returns jsonb language sql stable as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'branch_id', pg_temp.id(p_branch),
     'customer_id', pg_temp.id('priya'),
-    'start_at', p_start,
+    'start_at', case when p_start ~ '^\d{2}:\d{2}$'
+                     then to_char(pg_temp.day(), 'YYYY-MM-DD') || 'T' || p_start || ':00+05:30'
+                     else p_start end,
     'services', (select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
                           'service_id', pg_temp.id(s.name), 'staff_id', pg_temp.id(p_staff[s.n::int])))
                         order by s.n)
@@ -143,20 +158,20 @@ select table_privs_are('public', 'appointments', 'authenticated', array['SELECT'
 select table_privs_are('public', 'appointment_services', 'authenticated', array['SELECT'],
   'and their lines');
 
--- ── Booking (2030-01-07 is a Monday) ───────────────────────────────────────
+-- ── Booking ──────────────────────────────────────────────────────────────────
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005401'); end $$;
-insert into ids select 'a1', pg_temp.book(pg_temp.booking('main', '2030-01-07T10:00:00+05:30', array['cut'],
+insert into ids select 'a1', pg_temp.book(pg_temp.booking('main', '10:00', array['cut'],
   array['asha']));
 select results_eq(
   $$ select status, source, primary_staff_id, start_at, end_at, booking_policy_id
      from public.appointments where id = pg_temp.id('a1') $$,
-  $$ values ('booked', 'staff', pg_temp.id('asha'), '2030-01-07 04:30+00'::timestamptz,
-             '2030-01-07 05:00+00'::timestamptz, null::uuid) $$,
+  $$ values ('booked', 'staff', pg_temp.id('asha'), pg_temp.ts('10:00'),
+             pg_temp.ts('10:30'), null::uuid) $$,
   'the owner books a cut with Asha at 10:00: booked, at the desk, under the built-in rules');
 select results_eq(
   $$ select blocked_start, blocked_end, price, resource_id, is_active
      from public.appointment_services where appointment_id = pg_temp.id('a1') $$,
-  $$ values ('2030-01-07 04:30+00'::timestamptz, '2030-01-07 05:10+00'::timestamptz, 500::numeric, null::uuid,
+  $$ values (pg_temp.ts('10:00'), pg_temp.ts('10:40'), 500::numeric, null::uuid,
              true) $$,
   'its line blocks the 10 minutes after and takes Asha''s price');
 select is(
@@ -164,91 +179,96 @@ select is(
      and entity_id = pg_temp.id('a1')::text),
   1, 'and is audited');
 
-insert into ids select 'a2', pg_temp.book(pg_temp.booking('main', '2030-01-07T11:00:00+05:30', array['cut'],
+insert into ids select 'a2', pg_temp.book(pg_temp.booking('main', '11:00', array['cut'],
   array['asha'], 'retry-1'));
-select is(pg_temp.book(pg_temp.booking('main', '2030-01-07T11:00:00+05:30', array['cut'], array['asha'],
+select is(pg_temp.book(pg_temp.booking('main', '11:00', array['cut'], array['asha'],
   'retry-1')), pg_temp.id('a2'), 'the same idempotency key returns the first appointment');
 select is((select count(*)::int from public.appointments where idempotency_key = 'retry-1'), 1,
   'and books nothing more');
 
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T10:15:00+05:30', array['cut'], array['asha'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '10:15', array['cut'], array['asha'])) $$,
   'MZ022', 'service 1: Asha is not free then', 'Asha is booked then');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T09:30:00+05:30', array['cut'], array['asha'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '09:30', array['cut'], array['asha'])) $$,
   'MZ022', null, 'nor when the 10 minutes after would run into her next booking');
 select lives_ok(
-  $$ insert into ids select 'a3', pg_temp.book(pg_temp.booking('main', '2030-01-07T09:20:00+05:30',
+  $$ insert into ids select 'a3', pg_temp.book(pg_temp.booking('main', '09:20',
        array['cut'], array['asha'])) $$,
   'back to back is fine');
-insert into ids select 'a4', pg_temp.book(pg_temp.booking('main', '2030-01-07T10:00:00+05:30', array['cut']));
+insert into ids select 'a4', pg_temp.book(pg_temp.booking('main', '10:00', array['cut']));
 select is((select primary_staff_id from public.appointments where id = pg_temp.id('a4')), pg_temp.id('ravi'),
   'anyone: the first one free, by name (Ravi, as Asha is busy)');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T10:00:00+05:30', array['cut'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '10:00', array['cut'])) $$,
   'MZ022', 'service 1: nobody is free for Cut then', 'until nobody is');
 
 -- Two services, one after another.
-insert into ids select 'a5', pg_temp.book(pg_temp.booking('main', '2030-01-07T14:00:00+05:30',
+insert into ids select 'a5', pg_temp.book(pg_temp.booking('main', '14:00',
   array['cut', 'colour'], array['asha', 'asha']));
 select is(pg_temp.lines(pg_temp.id('a5')), array['14:00-14:30 Asha', '14:45-15:45 Asha'],
   'the next service starts after the buffers between them');
 select results_eq(
   $$ select start_at, end_at from public.appointments where id = pg_temp.id('a5') $$,
-  $$ values ('2030-01-07 08:30+00'::timestamptz, '2030-01-07 10:15+00'::timestamptz) $$,
+  $$ values (pg_temp.ts('14:00'), pg_temp.ts('15:45')) $$,
   'the appointment spans both');
 
 -- Rooms.
-insert into ids select 'a6', pg_temp.book(pg_temp.booking('main', '2030-01-07T16:00:00+05:30', array['spa'],
+insert into ids select 'a6', pg_temp.book(pg_temp.booking('main', '16:00', array['spa'],
   array['asha']));
 select is((select resource_id from public.appointment_services where appointment_id = pg_temp.id('a6')),
   pg_temp.id('room_a'), 'a service that needs a room takes one that is free');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T16:00:00+05:30', array['spa'], array['ravi'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '16:00', array['spa'], array['ravi'])) $$,
   'MZ022', 'service 1: no room or equipment for Spa is free then', 'and waits when none is');
 
 -- ── What is refused ────────────────────────────────────────────────────────
 select throws_ok(
   $$ select public.create_appointment(pg_temp.id('t1'),
-       pg_temp.booking('main', '2030-01-07T12:00:00+05:30', array['cut']) || '{"status": "confirmed"}') $$,
+       pg_temp.booking('main', '12:00', array['cut']) || '{"status": "confirmed"}') $$,
   '22023', 'unknown field: status', 'known fields only');
 select throws_ok(
   $$ select public.create_appointment(pg_temp.id('t1'),
-       pg_temp.booking('main', '2030-01-07T12:00:00+05:30', array['cut']) || '{"services": []}') $$,
+       pg_temp.booking('main', '12:00', array['cut']) || '{"services": []}') $$,
   '22023', 'add a service', 'at least one service');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T12:00:00+05:30', array_fill('cut'::text, array[11]))) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '12:00', array_fill('cut'::text, array[11]))) $$,
   '22023', 'at most 10 services in one appointment', 'at most ten');
 select throws_ok(
   $$ select pg_temp.book(pg_temp.booking('main', '2020-01-06T12:00:00+05:30', array['cut'])) $$,
   '22023', 'that time has passed', 'not in the past');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T12:00:00', array['cut'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main',
+       to_char(now() + interval '3 years', 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"'), array['cut'])) $$,
+  '22023', 'book at most two years ahead', 'nor more than two years ahead');
+select throws_ok(
+  $$ select pg_temp.book(pg_temp.booking('main', to_char(pg_temp.day(), 'YYYY-MM-DD') || 'T12:00:00',
+       array['cut'])) $$,
   '22023', 'start: give a date and time with its offset, e.g. 2027-01-04T10:00:00+05:30',
   'a start with its offset, never a guess');
 select throws_ok(
   $$ select public.create_appointment(pg_temp.id('t1'),
-       pg_temp.booking('main', '2030-01-07T12:00:00+05:30', array['cut'])
+       pg_temp.booking('main', '12:00', array['cut'])
        || jsonb_build_object('customer_id', pg_temp.id('theirs'))) $$,
   '22023', 'choose a customer of this business', 'a customer of the business');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T12:00:00+05:30', array['peel'], array['asha'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '12:00', array['peel'], array['asha'])) $$,
   '22023', 'service 1: Peel is not offered at this branch', 'a service the branch offers');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T12:00:00+05:30', array['colour'], array['ravi'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '12:00', array['colour'], array['ravi'])) $$,
   '22023', 'service 1: that staff member does not take Colour at this branch', 'someone who performs it there');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('old', '2030-01-07T12:00:00+05:30', array['cut'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('old', '12:00', array['cut'])) $$,
   'P0002', 'branch not found', 'at an open branch');
-insert into ids select 'n1', pg_temp.book(pg_temp.booking('north', '2030-01-07T10:00:00+05:30', array['cut']));
+insert into ids select 'n1', pg_temp.book(pg_temp.booking('north', '10:00', array['cut']));
 reset role;
 
 -- Asha: 09:20 (a3), 10:00 (a1), 11:00 (a2), each with 10 minutes after.
 select is(
   array(select to_char(s.local_start, 'HH24:MI')
-        from app_private.find_slots(pg_temp.id('t1'), pg_temp.id('main'), pg_temp.id('cut'), '2030-01-07',
-                                    pg_temp.id('asha'), false, '2030-01-01 00:00+05:30') s
-        where s.local_start < '2030-01-07 12:00'),
+        from app_private.find_slots(pg_temp.id('t1'), pg_temp.id('main'), pg_temp.id('cut'), pg_temp.day(),
+                                    pg_temp.id('asha'), false, now()) s
+        where s.local_start < pg_temp.day() + time '12:00'),
   array['11:45'],
   'the slot engine leaves out booked time, buffers included');
 
@@ -257,30 +277,30 @@ select throws_ok(
   $$ insert into public.appointment_services (tenant_id, appointment_id, position, service_id, staff_id,
                                               start_at, end_at, price)
      values (pg_temp.id('t1'), pg_temp.id('a1'), 2, pg_temp.id('cut'), pg_temp.id('asha'),
-             '2030-01-07 04:45+00', '2030-01-07 05:15+00', 0) $$,
+             pg_temp.ts('10:15'), pg_temp.ts('10:45'), 0) $$,
   '23P01', null, 'overlapping time for a staff member, whoever writes it');
 select throws_ok(
   $$ insert into public.appointment_services (tenant_id, appointment_id, position, service_id, staff_id,
                                               resource_id, start_at, end_at, price)
      values (pg_temp.id('t1'), pg_temp.id('a4'), 2, pg_temp.id('spa'), pg_temp.id('ravi'), pg_temp.id('room_a'),
-             '2030-01-07 10:45+00', '2030-01-07 11:15+00', 0) $$,
+             pg_temp.ts('16:15'), pg_temp.ts('16:45'), 0) $$,
   '23P01', null, 'and for a room');
 update public.appointments set status = 'cancelled' where id = pg_temp.id('a1');
 select is((select bool_or(is_active) from public.appointment_services where appointment_id = pg_temp.id('a1')),
   false, 'cancelling frees its time');
 
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005401'); end $$;
-select isnt(pg_temp.book(pg_temp.booking('main', '2030-01-07T10:00:00+05:30', array['cut'], array['asha'])),
+select isnt(pg_temp.book(pg_temp.booking('main', '10:00', array['cut'], array['asha'])),
   null, 'so it can be booked again');
 reset role;
 
 -- ── Who books and who sees ─────────────────────────────────────────────────
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005403'); end $$;
 select lives_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T12:30:00+05:30', array['cut'], array['ravi'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '12:30', array['cut'], array['ravi'])) $$,
   'a branch manager books at their branch');
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('north', '2030-01-07T12:30:00+05:30', array['cut'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('north', '12:30', array['cut'])) $$,
   '42501', null, 'not at another');
 select is((select count(*)::int from public.appointments where branch_id = pg_temp.id('north')), 0,
   'nor see its appointments');
@@ -292,13 +312,13 @@ reset role;
 
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005404'); end $$;
 select lives_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T13:00:00+05:30', array['cut'], array['ravi'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '13:00', array['cut'], array['ravi'])) $$,
   'staff book too');
 reset role;
 
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005405'); end $$;
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T15:00:00+05:30', array['cut'], array['ravi'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '15:00', array['cut'], array['ravi'])) $$,
   '42501', null, 'the accountant cannot book');
 select ok((select count(*) from public.appointments where branch_id = pg_temp.id('north')) > 0,
   'but reads every branch''s appointments');
@@ -306,7 +326,7 @@ reset role;
 
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000005402'); end $$;
 select throws_ok(
-  $$ select pg_temp.book(pg_temp.booking('main', '2030-01-07T15:00:00+05:30', array['cut'])) $$,
+  $$ select pg_temp.book(pg_temp.booking('main', '15:00', array['cut'])) $$,
   '42501', null, 'another business cannot book');
 select is((select count(*)::int from public.appointments where tenant_id = pg_temp.id('t1')), 0,
   'nor see any');
