@@ -1,7 +1,8 @@
 /**
  * Booking policies (FR-APT-12, Task 7.4): how far ahead customers can book
  * online, until when they can cancel or move a booking, how often they can
- * move it, and how often start times are offered. Client-safe.
+ * move it, how often start times are offered, and when customers are
+ * emailed a reminder (FR-APT-15, Task 7.10). Client-safe.
  *
  * The business has one set of rules, and a branch may have its own instead.
  * Without any, the built-in BOOKING_POLICY_DEFAULTS apply. Every change is a
@@ -26,6 +27,8 @@ export interface BookingPolicyRules {
   maxReschedules: number;
   /** Start times every N minutes (one of SLOT_INTERVALS). */
   slotIntervalMin: number;
+  /** Customers with an email address get a reminder this many hours before the start (0: none). */
+  reminderHours: number;
 }
 
 /** The built-in rules. Keep in step with app_private.default_booking_policy. */
@@ -36,6 +39,7 @@ export const BOOKING_POLICY_DEFAULTS: Readonly<BookingPolicyRules> = {
   rescheduleCutoffHours: 24,
   maxReschedules: 2,
   slotIntervalMin: 15,
+  reminderHours: 24,
 };
 
 export interface BookingPolicy extends BookingPolicyRules {
@@ -71,6 +75,7 @@ export const bookingPolicySchema = z
       (v) => v === undefined || (SLOT_INTERVALS as readonly number[]).includes(v),
       { error: "Choose 5, 10, 15, 20, 30 or 60 minutes." },
     ),
+    reminderHours: wholeNumber(0, 168, "Use 0 to 168 hours (7 days)."),
   })
   .strict()
   .superRefine((p, ctx) => {
@@ -146,5 +151,8 @@ export function describeBookingPolicy(rules: BookingPolicyRules): string[] {
     `They can cancel ${cancel}.`,
     move,
     `Start times every ${formatMinutes(rules.slotIntervalMin)}.`,
+    rules.reminderHours === 0
+      ? "No reminder emails."
+      : `Customers get a reminder email ${formatMinutes(rules.reminderHours * 60)} before.`,
   ];
 }

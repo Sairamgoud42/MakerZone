@@ -120,6 +120,9 @@ begin
   insert into public.appointment_services (tenant_id, appointment_id, position, service_id, staff_id, start_at,
                                            end_at, price)
   values (p_tenant, p_tenant, 1, p_tenant, p_tenant, '2027-01-04 04:30+00', '2027-01-04 05:00+00', 300);
+  -- Reminders (7.10).
+  insert into public.appointment_reminders (tenant_id, appointment_id, hours_before, send_at)
+  values (p_tenant, p_tenant, 24, '2027-01-03 04:30+00');
 end;
 $$;
 

@@ -26,6 +26,7 @@ const toForm = (rules: BookingPolicyRules): Form => ({
   rescheduleCutoffHours: String(rules.rescheduleCutoffHours),
   maxReschedules: String(rules.maxReschedules),
   slotIntervalMin: String(rules.slotIntervalMin),
+  reminderHours: String(rules.reminderHours),
 });
 
 const NUMBER_FIELDS: {
@@ -44,6 +45,12 @@ const NUMBER_FIELDS: {
     max: 720,
   },
   { key: "maxReschedules", label: "Moves allowed per booking", unit: "times", max: 20 },
+  {
+    key: "reminderHours",
+    label: "Email customers a reminder",
+    unit: "hours before (0: none)",
+    max: 168,
+  },
 ];
 
 function problemsOf(result: Extract<ActionResult, { ok: false }>): string {
@@ -51,7 +58,7 @@ function problemsOf(result: Extract<ActionResult, { ok: false }>): string {
   return issues.length > 0 ? issues.map((i) => i.message).join(" ") : result.error.message;
 }
 
-/** The six rules as a form. */
+/** The seven rules as a form. */
 function RulesForm({
   id,
   initial,

@@ -54,8 +54,9 @@ export default function BookingPoliciesPage() {
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Booking rules</h1>
         <p className="text-sm text-muted-foreground">
-          How far ahead customers can book online, and until when they can cancel or move a booking.
-          A booking keeps the rules it was made under.
+          How far ahead customers can book online, until when they can cancel or move a booking, and
+          when they are emailed a reminder. A booking keeps the rules it was made under, except the
+          reminder: a new reminder time applies to upcoming bookings too.
         </p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>

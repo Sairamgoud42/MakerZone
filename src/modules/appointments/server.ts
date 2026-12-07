@@ -43,6 +43,7 @@ export {
   getAppointmentInvoice,
   invoiceAppointment,
   listAppointmentHistory,
+  listAppointmentReminders,
   listAppointments,
   rescheduleAppointment,
   setAppointmentStatus,

@@ -194,6 +194,20 @@ export interface AppointmentInvoice {
   grandTotal: number;
 }
 
+/** scheduled → sent, or failed; cancelled when the appointment changed (FR-APT-15). */
+export const REMINDER_STATUSES = ["scheduled", "sent", "failed", "cancelled"] as const;
+export type ReminderStatus = (typeof REMINDER_STATUSES)[number];
+
+/** A reminder email to the customer, reminderHours before the start (Task 7.10). */
+export interface AppointmentReminder {
+  id: string;
+  channel: "email";
+  hoursBefore: number;
+  sendAt: string;
+  status: ReminderStatus;
+  sentAt: string | null;
+}
+
 /** One entry of an appointment's history: the booking, then each change. */
 export interface AppointmentStatusChange {
   /** Null for the booking. */
