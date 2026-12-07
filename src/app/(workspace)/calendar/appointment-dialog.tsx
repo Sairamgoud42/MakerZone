@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -15,8 +15,11 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { apiFetch } from "@/lib/query";
 import {
   APPOINTMENT_STATUS_LABEL,
+  STATUS_ACTION_LABEL,
+  STATUS_CHANGES,
   appointmentTotal,
   dayLabel,
   fromLocal,
@@ -24,6 +27,9 @@ import {
   minutesLabel,
   toLocal,
   type Appointment,
+  type AppointmentStatus,
+  type AppointmentStatusChange,
+  type TargetStatus,
 } from "@/modules/appointments";
 import { formatMoney } from "@/modules/core";
 
@@ -38,6 +44,7 @@ export interface MoveRequest {
 }
 
 interface Props {
+  tenantId: string;
   appointment: Appointment;
   branch: CalendarBranch;
   /** Who takes bookings at the branch. */
@@ -45,31 +52,58 @@ interface Props {
   staffName: (id: string) => string;
   serviceName: (id: string) => string;
   currency: string;
-  canMove: boolean;
+  /** May move it and change its status (appointments.appointment.update). */
+  canUpdate: boolean;
   onMove: (move: MoveRequest) => Promise<unknown>;
+  onStatus: (status: TargetStatus, reason?: string) => Promise<unknown>;
   onClose: () => void;
 }
 
-/** An appointment's details, and a form to move it (the keyboard way to drag). */
+/** The status changes offered for each status; cancelling has its own button. */
+const ACTIONS: Record<AppointmentStatus, TargetStatus[]> = {
+  booked: ["confirmed", "checked_in", "no_show"],
+  confirmed: ["checked_in", "no_show"],
+  checked_in: ["in_progress", "completed"],
+  in_progress: ["completed"],
+  completed: [],
+  cancelled: [],
+  no_show: ["checked_in"],
+};
+
+const DONE: Record<TargetStatus, string> = {
+  confirmed: "Confirmed.",
+  checked_in: "Checked in.",
+  in_progress: "Started.",
+  completed: "Completed.",
+  cancelled: "Cancelled.",
+  no_show: "Marked as a no-show.",
+};
+
+/**
+ * An appointment's details: its status changes, its history, and a form to
+ * move it (the keyboard way to drag).
+ */
 export function AppointmentDialog({
+  tenantId,
   appointment: a,
   branch,
   staff,
   staffName,
   serviceName,
   currency,
-  canMove,
+  canUpdate,
   onMove,
+  onStatus,
   onClose,
 }: Props) {
   const tz = branch.timeZone;
   const start = toLocal(a.startAt, tz);
   const end = toLocal(a.endAt, tz);
-  const movable = canMove && (a.status === "booked" || a.status === "confirmed");
+  const movable = canUpdate && (a.status === "booked" || a.status === "confirmed");
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{a.customer?.name ?? "Appointment"}</DialogTitle>
           <DialogDescription>
@@ -109,6 +143,12 @@ export function AppointmentDialog({
             )}
           </div>
         )}
+        {a.status === "cancelled" && a.cancelledReason && (
+          <p className="text-muted-foreground">Cancelled: {a.cancelledReason}</p>
+        )}
+
+        {canUpdate && <StatusActions key={a.version} appointment={a} onStatus={onStatus} />}
+        <History tenantId={tenantId} appointment={a} timeZone={tz} />
 
         {movable ? (
           <MoveForm
@@ -248,5 +288,137 @@ function MoveForm({
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** The next steps for its status, and cancelling (with a reason) where allowed. */
+function StatusActions({
+  appointment: a,
+  onStatus,
+}: {
+  appointment: Appointment;
+  onStatus: Props["onStatus"];
+}) {
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
+  const change = useMutation({
+    mutationFn: (v: { status: TargetStatus; reason?: string }) => onStatus(v.status, v.reason),
+    onSuccess: (_, v) => toast.success(DONE[v.status]),
+  });
+  const actions = ACTIONS[a.status];
+  const cancellable = STATUS_CHANGES[a.status].includes("cancelled");
+  if (actions.length === 0 && !cancellable) return null;
+
+  return (
+    <section aria-label="Status" className="flex flex-col gap-2">
+      {cancelling ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!change.isPending) change.mutate({ status: "cancelled", reason });
+          }}
+          className="flex flex-col gap-2 rounded-lg border p-3"
+        >
+          <Label htmlFor="cancel-reason">Why is it cancelled? (optional)</Label>
+          <textarea
+            id="cancel-reason"
+            rows={2}
+            maxLength={500}
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            className="rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setCancelling(false)}>
+              Keep it
+            </Button>
+            <Button type="submit" variant="destructive" size="sm" disabled={change.isPending}>
+              {change.isPending ? "Cancelling…" : "Cancel appointment"}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {actions.map((s) => (
+            <Button
+              key={s}
+              type="button"
+              size="sm"
+              variant={s === "no_show" ? "outline" : "secondary"}
+              disabled={change.isPending}
+              onClick={() => change.mutate({ status: s })}
+            >
+              {STATUS_ACTION_LABEL[s]}
+            </Button>
+          ))}
+          {cancellable && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              disabled={change.isPending}
+              onClick={() => setCancelling(true)}
+            >
+              {STATUS_ACTION_LABEL.cancelled}
+            </Button>
+          )}
+        </div>
+      )}
+      {change.error && (
+        <p role="alert" className="text-destructive">
+          {problem(change.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The booking and each status change since, oldest first. */
+function History({
+  tenantId,
+  appointment: a,
+  timeZone,
+}: {
+  tenantId: string;
+  appointment: Appointment;
+  timeZone: string;
+}) {
+  const history = useQuery({
+    // A new version may bring a new entry.
+    queryKey: ["appointment-history", tenantId, a.id, a.version],
+    queryFn: ({ signal }) =>
+      apiFetch<{ data: AppointmentStatusChange[] }>(`/api/v1/appointments/${a.id}/history`, {
+        signal,
+        headers: { "x-tenant-id": tenantId },
+      }).then((r) => r.data),
+  });
+  const when = (instant: string) => {
+    const at = toLocal(instant, timeZone);
+    return `${dayLabel(at.date)} ${minutesLabel(at.minutes)}`;
+  };
+
+  return (
+    <section aria-label="History" className="flex flex-col gap-1">
+      <p className="font-medium">History</p>
+      {history.isPending ? (
+        <p className="text-muted-foreground">Loading…</p>
+      ) : history.isError ? (
+        <p className="text-destructive">{history.error.message}</p>
+      ) : (
+        <ol className="flex flex-col gap-1 text-muted-foreground">
+          {history.data.map((h) => (
+            <li key={`${h.changedAt}-${h.toStatus}`}>
+              <span className="text-foreground">{APPOINTMENT_STATUS_LABEL[h.toStatus]}</span> ·{" "}
+              {when(h.changedAt)}
+              {h.changedBy && ` · ${h.changedBy}`}
+              {h.late && " · late under the booking rules"}
+              {h.reason && <span className="block">“{h.reason}”</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

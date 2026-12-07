@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  APPOINTMENT_STATUSES,
+  STATUS_ACTIONS,
+  STATUS_CHANGES,
   appointmentMinutes,
+  appointmentStatusChangeSchema,
   appointmentTotal,
   createAppointmentSchema,
   listAppointmentsQuerySchema,
@@ -197,6 +201,52 @@ describe("rescheduleAppointmentSchema", () => {
         version: 2,
         notes: "x",
       }).success,
+    ).toBe(false);
+  });
+});
+
+describe("status changes", () => {
+  it("go forward, end in cancelled or a no-show, and stop at completed and cancelled", () => {
+    expect(STATUS_CHANGES.completed).toEqual([]);
+    expect(STATUS_CHANGES.cancelled).toEqual([]);
+    expect(STATUS_CHANGES.in_progress).toEqual(["completed"]);
+    expect(STATUS_CHANGES.no_show).toEqual(["checked_in"]);
+    expect(STATUS_CHANGES.in_progress).not.toContain("cancelled");
+    expect(STATUS_CHANGES.checked_in).not.toContain("no_show");
+    // Never back to booked, never to itself.
+    for (const status of APPOINTMENT_STATUSES) {
+      expect(STATUS_CHANGES[status]).not.toContain("booked");
+      expect(STATUS_CHANGES[status]).not.toContain(status);
+    }
+  });
+
+  it("each have an endpoint", () => {
+    const targets = new Set(APPOINTMENT_STATUSES.flatMap((s) => STATUS_CHANGES[s]));
+    expect([...targets].sort()).toEqual(Object.keys(STATUS_ACTIONS).sort());
+    expect(Object.values(STATUS_ACTIONS)).toEqual([
+      "confirm",
+      "check-in",
+      "start",
+      "complete",
+      "cancel",
+      "no-show",
+    ]);
+  });
+
+  it("send the version read and maybe why", () => {
+    expect(appointmentStatusChangeSchema.parse({ version: 3, reason: "  Unwell " })).toEqual({
+      version: 3,
+      reason: "Unwell",
+    });
+    expect(appointmentStatusChangeSchema.parse({ version: 3, reason: " " })).toEqual({
+      version: 3,
+    });
+    expect(messages(appointmentStatusChangeSchema.safeParse({ reason: "x".repeat(501) }))).toEqual([
+      "version: Send the version you read.",
+      "reason: Keep the reason to 500 characters.",
+    ]);
+    expect(
+      appointmentStatusChangeSchema.safeParse({ version: 3, status: "completed" }).success,
     ).toBe(false);
   });
 });

@@ -103,6 +103,61 @@ export type Database = {
           },
         ];
       };
+      appointment_status_history: {
+        Row: {
+          appointment_id: string;
+          changed_at: string;
+          changed_by: string | null;
+          changed_by_name: string | null;
+          from_status: string | null;
+          id: string;
+          late: boolean;
+          reason: string | null;
+          tenant_id: string;
+          to_status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          appointment_id: string;
+          changed_at?: string;
+          changed_by?: string | null;
+          changed_by_name?: string | null;
+          from_status?: string | null;
+          id?: string;
+          late?: boolean;
+          reason?: string | null;
+          tenant_id: string;
+          to_status: string;
+        };
+        Update: {
+          appointment_id?: string;
+          changed_at?: string;
+          changed_by?: string | null;
+          changed_by_name?: string | null;
+          from_status?: string | null;
+          id?: string;
+          late?: boolean;
+          reason?: string | null;
+          tenant_id?: string;
+          to_status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_status_history_appointment_fkey";
+            columns: ["tenant_id", "appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_status_history_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointments: {
         Row: {
           booking_policy_id: string | null;
@@ -3431,6 +3486,10 @@ export type Database = {
       search_customers: {
         Args: { p_limit?: number; p_offset?: number; p_query?: string; p_tenant_id: string };
         Returns: Json;
+      };
+      set_appointment_status: {
+        Args: { p_appointment_id: string; p_change: Json };
+        Returns: undefined;
       };
       set_booking_policy: {
         Args: { p_branch_id?: string; p_policy: Json; p_tenant_id: string };

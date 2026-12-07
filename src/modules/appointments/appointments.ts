@@ -116,6 +116,68 @@ export const rescheduleAppointmentSchema = z
   });
 export type RescheduleAppointmentInput = z.infer<typeof rescheduleAppointmentSchema>;
 
+/**
+ * Where each status can go (Task 7.8; set_appointment_status decides): on
+ * along booked → confirmed → checked in → in progress → completed, steps
+ * skippable; cancelled from booked, confirmed or checked in; a no-show from
+ * booked or confirmed, and checked in after all if they turn up.
+ */
+export const STATUS_CHANGES: Record<AppointmentStatus, readonly AppointmentStatus[]> = {
+  booked: ["confirmed", "checked_in", "in_progress", "completed", "cancelled", "no_show"],
+  confirmed: ["checked_in", "in_progress", "completed", "cancelled", "no_show"],
+  checked_in: ["in_progress", "completed", "cancelled"],
+  in_progress: ["completed"],
+  completed: [],
+  cancelled: [],
+  no_show: ["checked_in"],
+};
+
+/** The statuses a change leads to, each with its endpoint: POST /api/v1/appointments/{id}/{action}. */
+export const STATUS_ACTIONS = {
+  confirmed: "confirm",
+  checked_in: "check-in",
+  in_progress: "start",
+  completed: "complete",
+  cancelled: "cancel",
+  no_show: "no-show",
+} as const satisfies Partial<Record<AppointmentStatus, string>>;
+export type StatusAction = (typeof STATUS_ACTIONS)[keyof typeof STATUS_ACTIONS];
+export type TargetStatus = keyof typeof STATUS_ACTIONS;
+
+export const STATUS_ACTION_LABEL: Record<TargetStatus, string> = {
+  confirmed: "Confirm",
+  checked_in: "Check in",
+  in_progress: "Start",
+  completed: "Complete",
+  cancelled: "Cancel appointment",
+  no_show: "No-show",
+};
+
+/** The body of each status endpoint: the version read, and why (kept for a cancellation). */
+export const appointmentStatusChangeSchema = z
+  .object({
+    version: z.number({ error: "Send the version you read." }).int().min(1),
+    reason: z.preprocess(
+      blankToUndefined,
+      z.string().trim().max(500, { error: "Keep the reason to 500 characters." }).optional(),
+    ),
+  })
+  .strict();
+export type AppointmentStatusChangeInput = z.infer<typeof appointmentStatusChangeSchema>;
+
+/** One entry of an appointment's history: the booking, then each change. */
+export interface AppointmentStatusChange {
+  /** Null for the booking. */
+  fromStatus: AppointmentStatus | null;
+  toStatus: AppointmentStatus;
+  /** Who, as named then; null when unknown. */
+  changedBy: string | null;
+  reason: string | null;
+  /** After the booking rules' cut-off (a late cancellation). */
+  late: boolean;
+  changedAt: string;
+}
+
 /** One service of an appointment. */
 export interface AppointmentLine {
   id: string;

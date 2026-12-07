@@ -1,8 +1,10 @@
 /**
- * Appointments (Task 7.6). Read through RLS (appointments.appointment.view in
- * the appointment's branch); booked only by create_appointment, which needs
+ * Appointments (Tasks 7.6–7.8). Read through RLS (appointments.appointment.view
+ * in the appointment's branch); booked only by create_appointment, which needs
  * appointments.appointment.create in the branch, checks every service's time
- * with the slot engine's rules and audits appointment.created.
+ * with the slot engine's rules and audits appointment.created; moved by
+ * reschedule_appointment and changed by set_appointment_status (update), which
+ * keeps appointment_status_history.
  */
 import "server-only";
 
@@ -13,11 +15,14 @@ import type { Database } from "@/types/database";
 
 import type {
   Appointment,
+  AppointmentStatusChange,
+  AppointmentStatusChangeInput,
   AppointmentSource,
   AppointmentStatus,
   CreateAppointmentInput,
   ListAppointmentsQuery,
   RescheduleAppointmentInput,
+  TargetStatus,
 } from "../appointments";
 import { appointmentsError, sentence } from "./errors";
 
@@ -25,7 +30,8 @@ type Client = SupabaseClient<Database>;
 
 /**
  * A time that isn't free, from the functions (MZ022) or the exclusion
- * constraints (23P01); a move from a stale version (MZ023).
+ * constraints (23P01); a change from a stale version (MZ023); a status change
+ * the appointment's status or time doesn't allow (MZ025).
  */
 const bookingError = (error: Parameters<typeof appointmentsError>[0]) =>
   appointmentsError(error, {
@@ -37,6 +43,7 @@ const bookingError = (error: Parameters<typeof appointmentsError>[0]) =>
           message: "Someone else changed this appointment meanwhile. Reload it and try again.",
           cause: e,
         }),
+      MZ025: (e) => new AppError("CONFLICT", { message: sentence(e.message), cause: e }),
     },
   });
 
@@ -176,4 +183,46 @@ export async function rescheduleAppointment(
     },
   });
   if (error) throw bookingError(error);
+}
+
+/** Moves it to another status; the database checks the change is allowed then. */
+export async function setAppointmentStatus(
+  client: Client,
+  id: string,
+  status: TargetStatus,
+  input: AppointmentStatusChangeInput,
+): Promise<void> {
+  const { error } = await client.rpc("set_appointment_status", {
+    p_appointment_id: id,
+    p_change: {
+      status,
+      version: input.version,
+      ...(input.reason ? { reason: input.reason } : {}),
+    },
+  });
+  if (error) throw bookingError(error);
+}
+
+/** Its history, oldest first: the booking, then each change. */
+export async function listAppointmentHistory(
+  client: Client,
+  tenantId: string,
+  id: string,
+): Promise<AppointmentStatusChange[]> {
+  const { data, error } = await client
+    .from("appointment_status_history")
+    .select("from_status, to_status, changed_by_name, reason, late, changed_at")
+    .eq("tenant_id", tenantId)
+    .eq("appointment_id", id)
+    .order("changed_at", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) throw appointmentsError(error);
+  return data.map((r) => ({
+    fromStatus: r.from_status as AppointmentStatus | null,
+    toStatus: r.to_status as AppointmentStatus,
+    changedBy: r.changed_by_name,
+    reason: r.reason,
+    late: r.late,
+    changedAt: r.changed_at,
+  }));
 }
