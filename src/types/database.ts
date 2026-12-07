@@ -1270,6 +1270,64 @@ export type Database = {
           },
         ];
       };
+      resources: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          resource_type: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          resource_type: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          resource_type?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "resources_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "resources_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       role_permissions: {
         Row: {
           created_at: string;
@@ -1444,6 +1502,53 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "service_categories_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      service_resources: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          resource_id: string;
+          service_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          resource_id: string;
+          service_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          resource_id?: string;
+          service_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "service_resources_resource_fkey";
+            columns: ["tenant_id", "resource_id"];
+            isOneToOne: false;
+            referencedRelation: "resources";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "service_resources_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "service_resources_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -2921,7 +3026,8 @@ export type Database = {
         Returns: Json;
       };
       create_invoice: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
-      create_service: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_resource: { Args: { p_resource: Json; p_tenant_id: string }; Returns: string };
+      create_service:{ Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_service_category: {
         Args: { p_name: string; p_tenant_id: string };
         Returns: string;
@@ -2931,7 +3037,8 @@ export type Database = {
       create_tax_rate: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       delete_holiday: { Args: { p_holiday_id: string }; Returns: undefined };
-      delete_service: { Args: { p_service_id: string }; Returns: undefined };
+      delete_resource: { Args: { p_resource_id: string }; Returns: undefined };
+      delete_service:{ Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
       document_numbering: {
@@ -3086,6 +3193,10 @@ export type Database = {
           p_member_id: string;
           p_role_ids: string[];
         };
+        Returns: undefined;
+      };
+      update_resource: {
+        Args: { p_changes: Json; p_resource_id: string };
         Returns: undefined;
       };
       update_service: {

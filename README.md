@@ -522,6 +522,22 @@ When each person works, and when the business is closed (FR-APT-03 to FR-APT-06)
 - **Holidays:** a date and a name, for every branch (`branchId` null) or one branch; closed all day, or `isFullDay: false` with the closed hours. One per date for the same branches (409). They need `appointments.booking_policy.view` to read and `.manage` to change (Owner and Admin; Branch managers read). A business-wide holiday needs all branches.
 - **Storage:** `staff_availability` (key on staff + branch, so hours go when someone leaves a branch), `staff_breaks` (`recurring` with a weekday, or `one_off` with a date), `staff_leaves` (`timestamp` without time zone) and `holidays`. Hours, breaks and holidays are read by every member (the calendar needs them); leave by those with `core.staff_leave.view`. Written only by `set_staff_schedule`, `create_staff_break` / `delete_staff_break`, `request_staff_leave` / `set_staff_leave_status` and `create_holiday` / `update_holiday` / `delete_holiday`, which audit (`staff.schedule_changed`, `staff.break_added` / `break_removed`, `holiday.*`). Overlapping shifts are also refused by the exclusion constraint `staff_availability_no_overlap`.
 
+## Rooms and equipment
+
+Rooms, chairs and machines that only one booking can use at a time (§24.4 `resources`), for spas and clinics. Optional: a business without any books staff only. Needs the Appointments module. Code: `src/modules/appointments` (`resources.ts`, `services/resources.ts`). Page: `/resources` (**Rooms & equipment** under **Appointments** in the sidebar).
+
+| Endpoint                                           | Does                                                          |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| `GET /api/v1/resources?branchId=&includeInactive=` | by branch and name; in use only unless `includeInactive=true` |
+| `POST /api/v1/resources`                           | `{ branchId, name, type, isActive?, serviceIds? }`; 201       |
+| `GET` / `PATCH` / `DELETE /api/v1/resources/{id}`  | read; change any field but the branch; remove (soft, 204)     |
+
+- **A resource:** a name (one per branch, any case; 409), a type (`room`, `chair`, `machine` or `other`), its branch (set once) and whether it is in use. Untick "in use" while it's out of order. At most 200 per branch.
+- **Which services need it:** `serviceIds`, the services that take it (`PATCH` replaces the list). At a branch, a booking for a service takes **one** of the service's resources there that are in use. With no resource linked at that branch, the service needs none there; with linked ones all out of use, it can't be booked there. `resourcesForBooking(resources, serviceId, branchId)` gives that answer for the slot engine (7.5).
+- **Who changes them:** `appointments.booking_policy.manage` in the resource's branch (Owner and Admin; an Admin limited to some branches manages theirs). Every member reads them (the calendar needs them).
+- **Removing:** soft (`deleted_at`), so appointments keep pointing at it, and its name is free again. Removing a service takes it off every resource (trigger `service_resources_drop_removed`).
+- **Storage:** `resources` and `service_resources` (key: tenant, service, resource). Written only by `create_resource` / `update_resource` / `delete_resource`, which lock the services they link and audit `resource.created` / `updated` / `deleted`.
+
 ## Tax and the GST engine
 
 Tax configuration (FR-CORE-05, §8.H) lives at `/settings/tax`, under business settings permissions. Code: `src/modules/core` (`tax.ts`, `services/tax.ts`).
