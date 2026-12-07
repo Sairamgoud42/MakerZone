@@ -36,3 +36,4 @@ export {
   listBookingPolicies,
   setBookingPolicy,
 } from "./services/booking-policies";
+export { findSlots, getBranchTimeZone } from "./services/slots";

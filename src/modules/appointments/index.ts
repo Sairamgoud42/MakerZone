@@ -86,3 +86,4 @@ export {
   type BookingPolicyInput,
   type BookingPolicyRules,
 } from "./booking-policies";
+export { groupSlotsByTime, slotTime, slotsQuerySchema, type Slot, type SlotsQuery } from "./slots";
