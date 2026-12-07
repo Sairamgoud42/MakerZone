@@ -29,6 +29,7 @@ import {
   toLocal,
   type Appointment,
   type AppointmentInvoice,
+  type AppointmentReminder,
   type AppointmentStatus,
   type AppointmentStatusChange,
   type TargetStatus,
@@ -88,8 +89,8 @@ const DONE: Record<TargetStatus, string> = {
 };
 
 /**
- * An appointment's details: its status changes, billing, its history, and a form to
- * move it (the keyboard way to drag).
+ * An appointment's details: its status changes, billing, its reminder emails, its
+ * history, and a form to move it (the keyboard way to drag).
  */
 export function AppointmentDialog({
   tenantId,
@@ -167,6 +168,7 @@ export function AppointmentDialog({
           canViewInvoices={canViewInvoices}
           onBill={onBill}
         />
+        <Reminders tenantId={tenantId} appointment={a} timeZone={tz} />
         <History tenantId={tenantId} appointment={a} timeZone={tz} />
 
         {movable ? (
@@ -488,6 +490,66 @@ function Billing({
   );
 }
 
+/** "Mon 4 Jan 10:30" in the branch's time zone. */
+function localWhen(instant: string, timeZone: string): string {
+  const at = toLocal(instant, timeZone);
+  return `${dayLabel(at.date)} ${minutesLabel(at.minutes)}`;
+}
+
+function reminderLine(r: AppointmentReminder, timeZone: string): string {
+  switch (r.status) {
+    case "scheduled":
+      return `Scheduled for ${localWhen(r.sendAt, timeZone)}`;
+    case "sent":
+      return `Sent ${localWhen(r.sentAt ?? r.sendAt, timeZone)}`;
+    case "failed":
+      return `Couldn't be sent (due ${localWhen(r.sendAt, timeZone)})`;
+    case "cancelled":
+      return `Cancelled when the appointment changed (was due ${localWhen(r.sendAt, timeZone)})`;
+  }
+}
+
+/** Its reminder emails (FR-APT-15), latest first; the database keeps them in step with it. */
+function Reminders({
+  tenantId,
+  appointment: a,
+  timeZone,
+}: {
+  tenantId: string;
+  appointment: Appointment;
+  timeZone: string;
+}) {
+  const reminders = useQuery({
+    // A change may move or cancel one.
+    queryKey: ["appointment-reminders", tenantId, a.id, a.version],
+    queryFn: ({ signal }) =>
+      apiFetch<{ data: AppointmentReminder[] }>(`/api/v1/appointments/${a.id}/reminders`, {
+        signal,
+        headers: { "x-tenant-id": tenantId },
+      }).then((r) => r.data),
+  });
+  if (!reminders.data) return null;
+  if (reminders.data.length === 0) {
+    return a.status === "booked" || a.status === "confirmed" ? (
+      <p className="text-muted-foreground">
+        No reminder email: the customer has no email address, reminders are off, or it was booked
+        after the reminder time.
+      </p>
+    ) : null;
+  }
+
+  return (
+    <section aria-label="Reminders" className="flex flex-col gap-1">
+      <p className="font-medium">Reminder email</p>
+      <ul className="flex flex-col gap-1 text-muted-foreground">
+        {reminders.data.map((r) => (
+          <li key={r.id}>{reminderLine(r, timeZone)}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The booking and each status change since, oldest first. */
 function History({
   tenantId,
@@ -507,10 +569,7 @@ function History({
         headers: { "x-tenant-id": tenantId },
       }).then((r) => r.data),
   });
-  const when = (instant: string) => {
-    const at = toLocal(instant, timeZone);
-    return `${dayLabel(at.date)} ${minutesLabel(at.minutes)}`;
-  };
+  const when = (instant: string) => localWhen(instant, timeZone);
 
   return (
     <section aria-label="History" className="flex flex-col gap-1">

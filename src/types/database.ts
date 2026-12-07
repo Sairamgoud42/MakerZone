@@ -9,6 +9,68 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      appointment_reminders: {
+        Row: {
+          appointment_id: string;
+          channel: string;
+          created_at: string;
+          hours_before: number;
+          id: string;
+          notification_id: string | null;
+          send_at: string;
+          sent_at: string | null;
+          status: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          appointment_id: string;
+          channel?: string;
+          created_at?: string;
+          hours_before: number;
+          id?: string;
+          notification_id?: string | null;
+          send_at: string;
+          sent_at?: string | null;
+          status?: string;
+          tenant_id: string;
+        };
+        Update: {
+          appointment_id?: string;
+          channel?: string;
+          created_at?: string;
+          hours_before?: number;
+          id?: string;
+          notification_id?: string | null;
+          send_at?: string;
+          sent_at?: string | null;
+          status?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_reminders_appointment_fkey";
+            columns: ["tenant_id", "appointment_id"];
+            isOneToOne: false;
+            referencedRelation: "appointments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_reminders_notification_fkey";
+            columns: ["tenant_id", "notification_id"];
+            isOneToOne: false;
+            referencedRelation: "notifications";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_reminders_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointment_services: {
         Row: {
           appointment_id: string;
@@ -271,6 +333,7 @@ export type Database = {
           max_advance_days: number;
           max_reschedules: number;
           min_advance_min: number;
+          reminder_hours: number;
           reschedule_cutoff_hours: number;
           slot_interval_min: number;
           superseded_at: string | null;
@@ -288,6 +351,7 @@ export type Database = {
           max_advance_days: number;
           max_reschedules: number;
           min_advance_min: number;
+          reminder_hours?: number;
           reschedule_cutoff_hours: number;
           slot_interval_min: number;
           superseded_at?: string | null;
@@ -304,6 +368,7 @@ export type Database = {
           max_advance_days?: number;
           max_reschedules?: number;
           min_advance_min?: number;
+          reminder_hours?: number;
           reschedule_cutoff_hours?: number;
           slot_interval_min?: number;
           superseded_at?: string | null;

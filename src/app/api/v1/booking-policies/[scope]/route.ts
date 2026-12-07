@@ -4,10 +4,12 @@
 //           else the built-in ones (branchId and id say which)
 //           (appointments.booking_policy.view)
 //   PUT     { minAdvanceMin?, maxAdvanceDays?, cancelCutoffHours?,
-//           rescheduleCutoffHours?, maxReschedules?, slotIntervalMin? }: a new
-//           version; rules left out stay as they are in force there. A branch
-//           gets its own rules. (appointments.booking_policy.manage in the
-//           branch; all branches for the business); 200 with the rules
+//           rescheduleCutoffHours?, maxReschedules?, slotIntervalMin?,
+//           reminderHours? }: a new version; rules left out stay as they are
+//           in force there. A branch gets its own rules. A new reminder time
+//           moves the reminders of upcoming appointments there.
+//           (appointments.booking_policy.manage in the branch; all branches
+//           for the business); 200 with the rules
 //   DELETE  a branch only: it follows the business's rules again; 204
 import { z } from "zod";
 

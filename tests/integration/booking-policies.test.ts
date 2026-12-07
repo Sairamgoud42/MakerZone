@@ -90,8 +90,17 @@ describe.skipIf(!INTEGRATION)("booking policies", () => {
   });
 
   it("versions each change and gives a branch its own rules", async () => {
-    const second = await put("business", { cancelCutoffHours: "48", slotIntervalMin: "30" });
-    expect(second.json).toMatchObject({ version: 2, cancelCutoffHours: 48, maxReschedules: 3 });
+    const second = await put("business", {
+      cancelCutoffHours: "48",
+      slotIntervalMin: "30",
+      reminderHours: "48",
+    });
+    expect(second.json).toMatchObject({
+      version: 2,
+      cancelCutoffHours: 48,
+      maxReschedules: 3,
+      reminderHours: 48,
+    });
 
     expect((await get(main)).json).toMatchObject({ branchId: null, version: 2 });
     const own = await put(main, { minAdvanceMin: 0 });
@@ -101,6 +110,7 @@ describe.skipIf(!INTEGRATION)("booking policies", () => {
       version: 1,
       minAdvanceMin: 0,
       cancelCutoffHours: 48,
+      reminderHours: 48,
     });
 
     const list = await call(getPolicies, "/api/v1/booking-policies", as());
@@ -114,6 +124,12 @@ describe.skipIf(!INTEGRATION)("booking policies", () => {
     const res = await put("business", { slotIntervalMin: 25, maxAdvanceDays: 0 });
     expect(res.status).toBe(422);
     expect(res.json.error?.code).toBe("VALIDATION_FAILED");
+    const reminder = await put("business", { reminderHours: 169 });
+    expect(reminder.status).toBe(422);
+    expect(reminder.json.error).toMatchObject({
+      code: "VALIDATION_FAILED",
+      details: { issues: [{ path: "reminderHours", message: "Use 0 to 168 hours (7 days)." }] },
+    });
     // Main books 0 minutes to 1 day ahead; a 1-day lead time leaves no window.
     expect((await put(main, { maxAdvanceDays: 1 })).status).toBe(200);
     const window = await put(main, { minAdvanceMin: 1440 });

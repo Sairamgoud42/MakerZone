@@ -26,6 +26,7 @@ describe("bookingPolicySchema", () => {
         rescheduleCutoffHours: "0",
         maxReschedules: 1,
         slotIntervalMin: "10",
+        reminderHours: "2",
       }),
     ).toEqual({
       minAdvanceMin: 30,
@@ -33,6 +34,7 @@ describe("bookingPolicySchema", () => {
       rescheduleCutoffHours: 0,
       maxReschedules: 1,
       slotIntervalMin: 10,
+      reminderHours: 2,
     });
     expect(bookingPolicySchema.parse({})).toEqual({});
   });
@@ -45,6 +47,7 @@ describe("bookingPolicySchema", () => {
           maxAdvanceDays: "1.5",
           maxReschedules: 21,
           slotIntervalMin: 25,
+          reminderHours: 169,
         }),
       ),
     ).toEqual([
@@ -52,6 +55,7 @@ describe("bookingPolicySchema", () => {
       "maxAdvanceDays: Use 1 to 365 days.",
       "maxReschedules: Use 0 to 20.",
       "slotIntervalMin: Choose 5, 10, 15, 20, 30 or 60 minutes.",
+      "reminderHours: Use 0 to 168 hours (7 days).",
     ]);
     expect(bookingPolicySchema.safeParse({ depositType: "fixed" }).success).toBe(false);
   });
@@ -118,6 +122,7 @@ describe("describing the rules", () => {
       "They can cancel until 1 day before.",
       "A booking can be moved until 1 day before, up to 2 times.",
       "Start times every 15 minutes.",
+      "Customers get a reminder email 1 day before.",
     ]);
   });
 
@@ -130,15 +135,20 @@ describe("describing the rules", () => {
         rescheduleCutoffHours: 0,
         maxReschedules: 0,
         slotIntervalMin: 30,
+        reminderHours: 0,
       }),
     ).toEqual([
       "Customers can book online up to 1 day ahead.",
       "They can cancel until it starts.",
       "Bookings can't be moved online.",
       "Start times every 30 minutes.",
+      "No reminder emails.",
     ]);
     expect(describeBookingPolicy({ ...BOOKING_POLICY_DEFAULTS, maxReschedules: 1 })[2]).toBe(
       "A booking can be moved until 1 day before, once.",
+    );
+    expect(describeBookingPolicy({ ...BOOKING_POLICY_DEFAULTS, reminderHours: 2 })[4]).toBe(
+      "Customers get a reminder email 2 hours before.",
     );
   });
 });

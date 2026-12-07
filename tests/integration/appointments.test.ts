@@ -1,8 +1,8 @@
 /**
- * Tasks 7.6–7.9: booking, moving, status changes and billing through the real API and PostgREST,
- * including two requests for the same time at once. (The rules, buffers,
+ * Tasks 7.6–7.10: booking, moving, status changes, billing and reminder emails through the real
+ * API and PostgREST, including two requests for the same time at once. (The rules, buffers,
  * rooms, roles and the exclusion constraints themselves are covered by pgTAP
- * 054–057.)
+ * 054–058.)
  *
  *   Tara owns "Fern": Asha does massages at Main on Mondays 09:00–12:00;
  *   Priya is a customer. Uma owns another business.
@@ -18,6 +18,7 @@ import {
   GET as getAppointmentInvoice,
   POST as postAppointmentInvoice,
 } from "@/app/api/v1/appointments/[id]/invoice/route";
+import { GET as getReminders } from "@/app/api/v1/appointments/[id]/reminders/route";
 import { POST as postReschedule } from "@/app/api/v1/appointments/[id]/reschedule/route";
 import { GET as getAppointment } from "@/app/api/v1/appointments/[id]/route";
 import { GET as listAppointments, POST as postAppointment } from "@/app/api/v1/appointments/route";
@@ -32,6 +33,7 @@ import {
   slotTime,
   type Appointment,
   type AppointmentInvoice,
+  type AppointmentReminder,
   type AppointmentStatusChange,
   type Slot,
 } from "@/modules/appointments";
@@ -518,5 +520,92 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
     expect((await bill(first.id, { version: 2 }, uma)).status).toBe(403);
     expect((await bill(first.id, { version: 2 }, uma, umas)).status).toBe(404);
     expect((await invoiceOf(first.id, uma, umas)).status).toBe(404);
+  });
+
+  // Task 7.10: reminder emails. MONDAY is full by now; the Monday after is free.
+  const remindersOf = (id: string, user?: TestUser, tenantId?: string) =>
+    call(getReminders, `/api/v1/appointments/${id}/reminders`, {
+      ...as(user, tenantId),
+      params: { id },
+    });
+  const NEXT_MONDAY = new Date(Date.parse(`${MONDAY}T00:00:00Z`) + 7 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const next = (time: string) => `${NEXT_MONDAY}T${time}:00+05:30`;
+  const dayBefore = (time: string) => new Date(Date.parse(next(time)) - 86_400_000).toISOString();
+
+  it("emails a reminder a day before, moved and cancelled with the appointment", async () => {
+    const meena = await created(
+      await call(postCustomer, "/api/v1/customers", {
+        ...as(),
+        method: "POST",
+        body: { fullName: "Meena", email: "meena@example.com" },
+      }),
+    );
+    const booked = await book({ startAt: next("09:00"), customerId: meena });
+    expect(booked.status).toBe(201);
+    const appointment = booked.json as unknown as Appointment;
+
+    const scheduled = await remindersOf(appointment.id);
+    expect(scheduled.status).toBe(200);
+    const [reminder, ...others] = scheduled.json.data as AppointmentReminder[];
+    expect(others).toEqual([]);
+    expect(reminder).toMatchObject({
+      channel: "email",
+      hoursBefore: 24,
+      status: "scheduled",
+      sentAt: null,
+    });
+    expect(new Date(reminder.sendAt).toISOString()).toBe(dayBefore("09:00"));
+
+    // The email the dispatcher will send then (read as the service role).
+    const link = await adminClient()
+      .from("appointment_reminders")
+      .select("notification_id")
+      .eq("id", reminder.id)
+      .single();
+    if (link.error) throw link.error;
+    const email = await adminClient()
+      .from("notifications")
+      .select("event_key, channel, recipient_email, status, payload")
+      .eq("id", link.data.notification_id ?? "")
+      .single();
+    if (email.error) throw email.error;
+    expect(email.data).toMatchObject({
+      event_key: "appointment.reminder",
+      channel: "email",
+      recipient_email: "meena@example.com",
+      status: "queued",
+      payload: { customer_name: "Meena", services: "Massage", time: "9:00 AM" },
+    });
+
+    const moved = await move(appointment.id, {
+      startAt: next("10:00"),
+      version: appointment.version,
+    });
+    expect(moved.status).toBe(200);
+    const afterMove = (await remindersOf(appointment.id)).json.data as AppointmentReminder[];
+    expect(afterMove.map((r) => [r.status, new Date(r.sendAt).toISOString()])).toEqual([
+      ["scheduled", dayBefore("10:00")],
+      ["cancelled", dayBefore("09:00")],
+    ]);
+
+    const cancelled = await change(appointment.id, "cancel", {
+      version: appointment.version + 1,
+      reason: "Travelling",
+    });
+    expect(cancelled.status).toBe(200);
+    const afterCancel = (await remindersOf(appointment.id)).json.data as AppointmentReminder[];
+    expect(afterCancel.map((r) => r.status)).toEqual(["cancelled", "cancelled"]);
+
+    expect((await remindersOf(appointment.id, uma)).status).toBe(403);
+    expect((await remindersOf(appointment.id, uma, umas)).status).toBe(404);
+  });
+
+  it("schedules none for a customer without an email address", async () => {
+    // first (Priya, no email address) is booked for MONDAY.
+    const res = await remindersOf(first.id);
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ data: [] });
   });
 });

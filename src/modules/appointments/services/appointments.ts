@@ -1,10 +1,11 @@
 /**
- * Appointments (Tasks 7.6–7.9). Read through RLS (appointments.appointment.view
+ * Appointments (Tasks 7.6–7.10). Read through RLS (appointments.appointment.view
  * in the appointment's branch); booked only by create_appointment, which needs
  * appointments.appointment.create in the branch, checks every service's time
  * with the slot engine's rules and audits appointment.created; moved by
  * reschedule_appointment and changed by set_appointment_status (update), which
- * keeps appointment_status_history; billed by invoice_appointment.
+ * keeps appointment_status_history; billed by invoice_appointment. Its
+ * reminder emails follow every change (database triggers).
  */
 import "server-only";
 
@@ -18,6 +19,7 @@ import type { Database } from "@/types/database";
 import type {
   Appointment,
   AppointmentInvoice,
+  AppointmentReminder,
   AppointmentStatusChange,
   AppointmentStatusChangeInput,
   AppointmentSource,
@@ -25,6 +27,7 @@ import type {
   CreateAppointmentInput,
   InvoiceAppointmentInput,
   ListAppointmentsQuery,
+  ReminderStatus,
   RescheduleAppointmentInput,
   TargetStatus,
 } from "../appointments";
@@ -277,6 +280,34 @@ export async function getAppointmentInvoice(
         grandTotal: Number(data.grand_total),
       }
     : null;
+}
+
+/**
+ * Its reminder emails, latest first: the one scheduled (or sent), then any
+ * cancelled when it changed. Queued, moved and cancelled by the database.
+ */
+export async function listAppointmentReminders(
+  client: Client,
+  tenantId: string,
+  id: string,
+): Promise<AppointmentReminder[]> {
+  const { data, error } = await client
+    .from("appointment_reminders")
+    .select("id, channel, hours_before, send_at, status, sent_at")
+    .eq("tenant_id", tenantId)
+    .eq("appointment_id", id)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(20);
+  if (error) throw appointmentsError(error);
+  return data.map((r) => ({
+    id: r.id,
+    channel: r.channel as AppointmentReminder["channel"],
+    hoursBefore: r.hours_before,
+    sendAt: r.send_at,
+    status: r.status as ReminderStatus,
+    sentAt: r.sent_at,
+  }));
 }
 
 /** Its history, oldest first: the booking, then each change. */
