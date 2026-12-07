@@ -39,6 +39,7 @@ create table public.appointment_status_history (
   -- The clock, not the transaction's start: changes made together stay in order.
   changed_at       timestamptz not null default clock_timestamp(),
 
+  constraint appointment_status_history_tenant_id_id_key unique (tenant_id, id),
   constraint appointment_status_history_appointment_fkey foreign key (tenant_id, appointment_id)
     references public.appointments (tenant_id, id) on delete cascade,
   constraint appointment_status_history_from_status check (
