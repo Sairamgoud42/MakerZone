@@ -448,6 +448,22 @@ The customer's page (`/customers/{id}`) with the CRM module (Growth and up): a l
 - **Without the module:** these endpoints answer `403 MODULE_NOT_ENTITLED` / `MODULE_DISABLED`, and the customer list has no `tags`.
 - **Tests:** pgTAP `061_customer_crm` (each role, branch scope, audit, paging); `tests/integration/crm.test.ts` (the API, PostgREST and a plan without CRM).
 
+## Dashboard figures
+
+The dashboard's "How it's going" section (FR-RPT-01, Task 8.2) with the Reports & Analytics module (Growth and up) and `reporting.report.view` (Owner, Admin, Branch Manager, Accountant, Inventory Manager, Sales; not Staff). Without the module, those who see the subscription get a line saying where to find it (turn it on, or see plans). Code: `src/modules/reporting` (`dashboard.ts`, `services/dashboard.ts`), `src/app/(workspace)/dashboard/` and migration `20261208120000_dashboard_summary`.
+
+| Endpoint                                            | Does                                                                                                                                                                                                                                             | Permission              |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `GET /api/v1/reports/dashboard?from=&to=&branchId=` | the figures for the business's dates `from`..`to` (YYYY-MM-DD, at most 366 days) and the period of the same length just before: `sales`, `appointments` (null without the Appointments module) and `customers`; `branchId` narrows to one branch | `reporting.report.view` |
+
+- **Periods:** Today, Last 7 days, Last 30 days and This month, each ending today on the business's clock (`todayIn`, `periodRange`) and compared with the same number of days just before (today with yesterday). A branch picker appears for anyone who sees more than one branch.
+- **Sales:** invoiced (invoices not cancelled, by invoice date) and how many; collected (payments not reversed, by the day received); due now (still owed on invoices not cancelled, whenever issued); and each day's invoiced and collected, drawn as "Invoiced each day" for periods longer than a day.
+- **Appointments:** by the day they start on their branch's clock: booked (all but the cancelled), completed, no-shows, cancelled and still ahead.
+- **Customers:** added in the period and in all. Customers belong to the whole business, so the branch picker doesn't change them.
+- **Branch scope:** `dashboard_summary` counts only branches where the caller has `reporting.report.view`. A branch outside them is `403`. It reads the tables live; the daily summary tables (Phase 8) will take over the heavy lifting later. A partial index (`invoices_due_idx`) keeps "due now" from reading paid invoices.
+- **Figures:** each tile shows its value (money in full under ₹1 lakh, then compact, e.g. ₹12.3L, with the exact amount for screen readers) and the change on the period before in words ("Up 12% on yesterday"). Only the arrow beside the words is coloured, green or red by whether that change is good (more no-shows is bad). The chart is one series in a blue validated against the card in both themes (`--viz-1`, with `--viz-grid`, `--viz-axis`, `--viz-good`, `--viz-critical` in `globals.css`). Each day's column has a tooltip on hover and focus, the arrow keys move between days, and "Show as a table" lists every day.
+- **Tests:** pgTAP `062_dashboard_summary` (totals, the period before, local days, one branch, a branch manager's scope, refusals); `tests/integration/dashboard.test.ts` (a billed and part-paid visit through the API, validation, another business, a plan without the module); unit and component tests for the periods, the tiles and the chart.
+
 ## Staff
 
 Staff profiles (FR-CORE-02) are the working, bookable people: stylists, doctors, therapists. A profile may link to a MakerZone login (`tenant_user_id`), but not everyone logs in. Each profile works at one or more branches (`staff_branches`). Code: `src/modules/core`. Pages: `/staff`, `/staff/new` and `/staff/{id}`. The services each person performs: see [Staff and services](#staff-and-services). Working hours, breaks and leave: see [Working hours, leave and holidays](#working-hours-leave-and-holidays).

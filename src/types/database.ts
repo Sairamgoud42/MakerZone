@@ -3603,6 +3603,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      dashboard_summary: {
+        Args: {
+          p_branch_id?: string;
+          p_from: string;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: Json;
+      };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       delete_customer_note: {
         Args: { p_customer_id: string; p_note_id: string; p_tenant_id: string };
