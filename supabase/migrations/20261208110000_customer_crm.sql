@@ -333,7 +333,9 @@ begin
   -- One at a time per business, so two new names alike make one tag.
   perform pg_advisory_xact_lock(hashtextextended('tags:' || p_tenant_id::text, 0));
   foreach v_name in array v_names loop
-    select id into v_id from public.tags where tenant_id = p_tenant_id and name = v_name::extensions.citext;
+    -- citext's own "=": with search_path '' a bare "=" is text's, which minds case.
+    select id into v_id from public.tags
+    where tenant_id = p_tenant_id and name operator(extensions.=) v_name::extensions.citext;
     if not found then
       if (select count(*) from public.tags where tenant_id = p_tenant_id) >= 200 then
         raise exception 'a business can have at most 200 tags; delete some first' using errcode = '22023';
@@ -476,7 +478,7 @@ begin
            coalesce(v_q is not null and (
               c.phone_e164 = '+' || v_digits
               or (char_length(v_digits) >= 10 and c.phone_e164 like '%' || v_digits)
-              or c.email = v_q::extensions.citext
+              or c.email operator(extensions.=) v_q::extensions.citext
               or lower(c.code) = lower(v_q)), false) as exact,
            case when v_q is null then 0 else extensions.similarity(c.full_name, v_q) end as score
     from public.customers c
