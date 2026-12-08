@@ -103,6 +103,8 @@ export interface CustomerSummary {
   phone: string | null;
   email: string | null;
   createdAt: string;
+  /** Their tags' names, when the caller may see tags (crm.note.view). */
+  tags?: string[];
 }
 
 export interface CustomerPage {
@@ -122,6 +124,7 @@ const searchResultSchema = z.object({
       phone_e164: z.string().nullable(),
       email: z.string().nullable(),
       created_at: z.string(),
+      tags: z.array(z.string()).optional(),
     }),
   ),
 });
@@ -137,6 +140,7 @@ export async function searchCustomers(
     p_query: query.q ?? undefined,
     p_limit: query.pageSize,
     p_offset: (query.page - 1) * query.pageSize,
+    p_tag_id: query.tagId,
   });
   if (error) throw customerError(error);
   const parsed = searchResultSchema.safeParse(data);
@@ -153,6 +157,7 @@ export async function searchCustomers(
       phone: c.phone_e164,
       email: c.email,
       createdAt: c.created_at,
+      ...(c.tags && { tags: c.tags }),
     })),
     total: parsed.data.total,
     page: query.page,

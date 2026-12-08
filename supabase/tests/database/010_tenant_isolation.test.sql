@@ -123,6 +123,12 @@ begin
   -- Reminders (7.10).
   insert into public.appointment_reminders (tenant_id, appointment_id, hours_before, send_at)
   values (p_tenant, p_tenant, 24, '2027-01-03 04:30+00');
+  -- Notes and tags (8.1).
+  insert into public.customer_notes (tenant_id, customer_id, body)
+  select p_tenant, c.id, 'Prefers mornings' from public.customers c where c.tenant_id = p_tenant limit 1;
+  insert into public.tags (id, tenant_id, name) values (p_tenant, p_tenant, 'Regular');
+  insert into public.customer_tags (tenant_id, customer_id, tag_id)
+  select p_tenant, c.id, p_tenant from public.customers c where c.tenant_id = p_tenant limit 1;
 end;
 $$;
 

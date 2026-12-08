@@ -154,5 +154,10 @@ export const listCustomersQuerySchema = z.object({
   q: z.string().trim().max(100, { error: "Search with up to 100 characters." }).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(CUSTOMER_PAGE_SIZE),
+  /** Only customers with this tag (needs crm.note.view). */
+  tagId: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.uuid({ error: "Choose a tag." }).optional(),
+  ),
 });
 export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;

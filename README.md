@@ -411,12 +411,12 @@ SVG is refused because it can carry script; branding never takes custom HTML, CS
 
 One `customers` table per business (FR-CORE-01), shared by appointments, billing, CRM and the store. Code: `src/modules/customers` (part of the `core` registry module). Pages: `/customers` (search and list), `/customers/new` and `/customers/{id}`.
 
-| Endpoint                                   | Does                                                                | Permission             |
-| ------------------------------------------ | ------------------------------------------------------------------- | ---------------------- |
-| `GET /api/v1/customers?q=&page=&pageSize=` | search name, phone, email or code; best matches first, newest first | `core.customer.view`   |
-| `POST /api/v1/customers`                   | create (201); plan's customer limit                                 | `core.customer.create` |
-| `GET` / `PATCH /api/v1/customers/{id}`     | read; edit any field (null or blank clears)                         | `view` / `update`      |
-| `DELETE /api/v1/customers/{id}`            | soft delete (204)                                                   | `core.customer.delete` |
+| Endpoint                                          | Does                                                                                                                                                                        | Permission             |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `GET /api/v1/customers?q=&page=&pageSize=&tagId=` | search name, phone, email or code; best matches first, newest first. With the CRM module, each has its `tags`, and `tagId` keeps those with that tag (also `crm.note.view`) | `core.customer.view`   |
+| `POST /api/v1/customers`                          | create (201); plan's customer limit                                                                                                                                         | `core.customer.create` |
+| `GET` / `PATCH /api/v1/customers/{id}`            | read; edit any field (null or blank clears)                                                                                                                                 | `view` / `update`      |
+| `DELETE /api/v1/customers/{id}`                   | soft delete (204)                                                                                                                                                           | `core.customer.delete` |
 
 - **Business-wide:** customers belong to the business, not a branch. The customer permissions are checked without a branch (`app_private.require_permission`), so staff assigned to one branch can still add the person in front of them.
 - **Phone numbers:** stored as E.164. Typed numbers are normalised by `normalisePhone`: a 10-digit number (or one with a leading `0` or `91`) is Indian (+91).
@@ -424,6 +424,29 @@ One `customers` table per business (FR-CORE-01), shared by appointments, billing
 - **Deleting:** soft (`deleted_at`). The customer disappears from lists and search, their phone and email become free, and history that points at them keeps working.
 - **Usage:** the `customers` gauge is counted live, and `create_customer` enforces the plan's hard limit (MZ016); see [Usage and plan limits](#usage-and-plan-limits).
 - **Writes:** only through `create_customer` / `update_customer` / `delete_customer`, which are audited (`customer.created` / `updated` / `deleted`).
+
+## Customer notes, tags and history
+
+The customer's page (`/customers/{id}`) with the CRM module (Growth and up): a line summing up their visits and invoices, their tags, notes about them and their history (FR-CRM-02 – FR-CRM-04, Task 8.1). Tags can be renamed or deleted at `/customers/tags`, and the customer list filters by one. Code: `src/modules/crm` (`notes.ts`, `tags.ts`, `history.ts`, `services/`) and migration `20261208110000_customer_crm` (`customer_notes`, `tags`, `customer_tags`).
+
+| Endpoint                                                       | Does                                                                                                                                | Permission           |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `GET /api/v1/customers/{id}/notes`                             | `{ data }`: pinned first, then newest first (`id`, `body`, `isPinned`, `authorName`, `createdAt`, `updatedAt`)                      | `crm.note.view`      |
+| `POST /api/v1/customers/{id}/notes`                            | `{ body, isPinned? }`: adds one (1–2000 characters); 201 with the note                                                              | `crm.note.create`    |
+| `PATCH` / `DELETE /api/v1/customers/{id}/notes/{noteId}`       | `{ body?, isPinned? }`: changes the text, the pin or both; deletes it (204)                                                         | `update` / `delete`  |
+| `GET /api/v1/customers/{id}/tags`                              | `{ data }`: their tags, by name (`id`, `name`)                                                                                      | `crm.note.view`      |
+| `PUT /api/v1/customers/{id}/tags`                              | `{ tags: [name] }`: gives them exactly these (at most 20); names not in the list yet are added to it; `{ data }` with their tags    | `crm.note.create`    |
+| `GET /api/v1/tags`                                             | `{ data }`: the business's tags, by name, each with `customerCount`                                                                 | `crm.note.view`      |
+| `PATCH` / `DELETE /api/v1/tags/{id}`                           | `{ name }`: renames it for everyone with it (409 if the name is taken); takes it off every customer and out of the list (204)       | `update` / `delete`  |
+| `GET /api/v1/customers/{id}/summary`                           | `{ appointments: { completed, noShows, cancelled, upcoming, lastVisitAt, nextAt }, invoices: { count, total, paid, due, lastAt } }` | `core.customer.view` |
+| `GET /api/v1/customers/{id}/timeline?before=&beforeId=&limit=` | `{ data, next }`: their appointments, invoices and when they were added, latest first, `limit` (1–50, 20) at a time                 | `core.customer.view` |
+
+- **Notes:** plain text, 1–2000 characters, with the author's name as it was then (their staff profile, else their own name). Pinned notes come first. Deleting is soft (`deleted_at`): a deleted note is gone from every list. Audited as `customer.note_added` / `note_changed` / `note_removed`, without the note's text (it can be health information).
+- **Tags:** names of 1–40 characters, without commas, one per business whatever the case (`VIP` and `vip` are the same tag; spaces are tidied). There is no separate "create tag": tagging a customer with a new name adds it to the list (at most 200 per business), so the list stays what is in use. A tag taken off its last customer stays in the list until deleted. Audited as `customer.tags_changed` (added and removed), `tag.renamed` and `tag.deleted`. `search_customers` gained `p_tag_id` and returns each customer's tag names when the caller may see tags.
+- **Who:** the CRM note permissions cover tags too. Viewing notes and tags is `crm.note.view` (Owner, Admin, Branch Manager, Staff, Accountant, Sales); adding notes and tagging is `crm.note.create` (also Staff); changing notes and renaming tags is `crm.note.update`, deleting either is `crm.note.delete` (Owner, Admin, Branch Manager). Writes go only through the functions (`create_customer_note`, `update_customer_note`, `delete_customer_note`, `set_customer_tags`, `rename_tag`, `delete_tag`); members can only read the tables.
+- **History:** `customer_summary` and `customer_timeline` read appointments (at their start: status, whether still ahead, branch, services and who did them) and invoices (when issued: number, status, total, paid, branch and the appointment billed) only in the branches where the caller may see them (`appointments.appointment.view`, `core.invoice.view`); a part they can't see at all is null. The summary leaves cancelled invoices out; the timeline shows them as cancelled. The timeline pages by `(at, id)`: pass `next` back as `before` and `beforeId`. Notes have their own section and payments show on their invoice, so neither is in the timeline.
+- **Without the module:** these endpoints answer `403 MODULE_NOT_ENTITLED` / `MODULE_DISABLED`, and the customer list has no `tags`.
+- **Tests:** pgTAP `061_customer_crm` (each role, branch scope, audit, paging); `tests/integration/crm.test.ts` (the API, PostgREST and a plan without CRM).
 
 ## Staff
 
