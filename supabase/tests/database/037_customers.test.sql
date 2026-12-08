@@ -44,7 +44,7 @@ from public.roles r where r.tenant_id = (select id from ids where name = 't1') a
 
 select function_privs_are('public', 'create_customer', array['uuid', 'jsonb'], 'anon', array[]::text[],
   'anon cannot create customers');
-select function_privs_are('public', 'search_customers', array['uuid', 'text', 'integer', 'integer'], 'anon',
+select function_privs_are('public', 'search_customers', array['uuid', 'text', 'integer', 'integer', 'uuid'], 'anon',
   array[]::text[], 'anon cannot search customers');
 
 -- ── Creating ───────────────────────────────────────────────────────────────

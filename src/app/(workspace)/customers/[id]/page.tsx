@@ -6,13 +6,26 @@ import { z } from "zod";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAppError } from "@/lib/errors";
-import { listFiles } from "@/modules/core/server";
+import { getBusinessTimeZone } from "@/modules/appointments/server";
+import { formatMoney } from "@/modules/core";
+import { getBusinessCurrency, listFiles } from "@/modules/core/server";
+import type { CustomerHistorySummary } from "@/modules/crm";
+import {
+  getCustomerSummary,
+  getCustomerTimeline,
+  listCustomerNotes,
+  listCustomerTags,
+  listTags,
+} from "@/modules/crm/server";
 import { formatPhone } from "@/modules/customers";
 import { getCustomer } from "@/modules/customers/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { CustomerForm } from "../customer-form";
 import { CustomerDocuments } from "./customer-documents";
+import { CustomerHistory } from "./customer-history";
+import { CustomerNotes } from "./customer-notes";
+import { CustomerTags } from "./customer-tags";
 import { DeleteCustomer } from "./delete-customer";
 
 export const metadata: Metadata = { title: "Customer" };
@@ -25,10 +38,30 @@ const SOURCE_LABEL = {
   pos: "Billing counter",
 } as const;
 
-const date = (iso: string) =>
-  new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(
-    new Date(iso),
-  );
+const date = (iso: string, timeZone = "Asia/Kolkata") =>
+  new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone }).format(new Date(iso));
+
+const count = (n: number, one: string, many: string) =>
+  `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
+
+/** "12 visits · last on 3 Dec 2026 · next on 14 Dec 2026 · 1 no-show · ₹18,500 spent · ₹1,500 due". */
+function summaryParts(summary: CustomerHistorySummary, currency: string, timeZone: string) {
+  const parts: string[] = [];
+  const a = summary.appointments;
+  if (a) {
+    parts.push(count(a.completed, "visit", "visits"));
+    if (a.lastVisitAt) parts.push(`last on ${date(a.lastVisitAt, timeZone)}`);
+    if (a.nextAt) parts.push(`next on ${date(a.nextAt, timeZone)}`);
+    if (a.noShows > 0) parts.push(count(a.noShows, "no-show", "no-shows"));
+    if (a.cancelled > 0) parts.push(`${a.cancelled.toLocaleString("en-IN")} cancelled`);
+  }
+  const i = summary.invoices;
+  if (i) {
+    parts.push(`${formatMoney(i.total, currency)} spent`);
+    if (i.due > 0) parts.push(`${formatMoney(i.due, currency)} due`);
+  }
+  return parts;
+}
 
 async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[id]">) {
   const { id } = await params;
@@ -55,22 +88,94 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
     entityId: customer.id,
   });
 
+  // Notes, tags and history: the CRM module (Task 8.1).
+  const crm = ctx.enabledModules.has("crm");
+  const can = (permission: string) => ctx.permissions.has(permission);
+  const seesNotes = crm && can("crm.note.view");
+  const [timeZone, currency, summary, timeline, notes, tags, allTags] = await Promise.all([
+    getBusinessTimeZone(ctx.client, ctx.tenant.id),
+    getBusinessCurrency(ctx.client, ctx.tenant.id),
+    crm ? getCustomerSummary(ctx.client, ctx.tenant.id, customer.id) : null,
+    crm ? getCustomerTimeline(ctx.client, ctx.tenant.id, customer.id) : null,
+    seesNotes ? listCustomerNotes(ctx.client, ctx.tenant.id, customer.id) : null,
+    seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
+    seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
+  ]);
+  const history = summary ? summaryParts(summary, currency, timeZone) : [];
+
   return (
     <>
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">{customer.fullName}</h1>
         {contact && <p className="text-sm text-muted-foreground">{contact}</p>}
         <p className="text-xs text-muted-foreground">
-          {SOURCE_LABEL[customer.source]} · since {date(customer.createdAt)}
+          {SOURCE_LABEL[customer.source]} · since {date(customer.createdAt, timeZone)}
           {customer.marketingConsent && customer.consentAt && (
-            <> · agreed to offers on {date(customer.consentAt)}</>
+            <> · agreed to offers on {date(customer.consentAt, timeZone)}</>
           )}
         </p>
+        {history.length > 0 && <p className="text-sm">{history.join(" · ")}</p>}
       </div>
       {created && (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
           Customer added.
         </p>
+      )}
+      {tags && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Tags</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CustomerTags
+              tenantId={ctx.tenant.id}
+              customerId={customer.id}
+              initial={tags}
+              suggestions={allTags}
+              canEdit={active && can("crm.note.create")}
+            />
+          </CardContent>
+        </Card>
+      )}
+      {notes && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Notes</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CustomerNotes
+              tenantId={ctx.tenant.id}
+              customerId={customer.id}
+              initial={notes}
+              timeZone={timeZone}
+              canCreate={active && can("crm.note.create")}
+              canUpdate={active && can("crm.note.update")}
+              canDelete={active && can("crm.note.delete")}
+            />
+          </CardContent>
+        </Card>
+      )}
+      {timeline && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>History</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CustomerHistory
+              tenantId={ctx.tenant.id}
+              customerId={customer.id}
+              initial={timeline}
+              currency={currency}
+              timeZone={timeZone}
+            />
+          </CardContent>
+        </Card>
       )}
       <Card>
         <CardHeader>

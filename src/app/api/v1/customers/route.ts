@@ -1,6 +1,8 @@
 // /api/v1/customers (FR-CORE-01), customers of the active business
-//   GET   ?q=&page=&pageSize= search by name, phone, email or code; best
-//         matches first, newest first without q (core.customer.view)
+//   GET   ?q=&page=&pageSize=&tagId= search by name, phone, email or code; best
+//         matches first, newest first without q (core.customer.view). With
+//         the CRM module and crm.note.view, each has its `tags`, and tagId
+//         keeps those with that tag (Task 8.1).
 //   POST  create (core.customer.create; plan's customer limit). A live
 //         customer with the same phone or email → 409 CONFLICT with
 //         details.duplicate { id, name, field }.
@@ -17,7 +19,11 @@ export const GET = route(
     const ctx = await getRequestContext(request);
     requireAccess(ctx, { module: "core", permission: "core.customer.view" });
     const query = parseQuery(request, listCustomersQuerySchema);
-    return searchCustomers(ctx.client, ctx.tenant.id, query);
+    if (query.tagId) requireAccess(ctx, { module: "crm", permission: "crm.note.view" });
+    const page = await searchCustomers(ctx.client, ctx.tenant.id, query);
+    if (ctx.enabledModules.has("crm")) return page;
+    // Tags are the CRM module's: left out without it.
+    return { ...page, items: page.items.map((c) => ({ ...c, tags: undefined })) };
   },
   { name: "/api/v1/customers" },
 );

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { listTags } from "@/modules/crm/server";
 import { formatPhone, listCustomersQuerySchema } from "@/modules/customers";
 import { searchCustomers } from "@/modules/customers/server";
 import { limitFor } from "@/modules/tenants";
@@ -12,13 +13,17 @@ import { requireWorkspacePage } from "../_lib/require-workspace";
 
 export const metadata: Metadata = { title: "Customers" };
 
-function pageHref(q: string | undefined, page: number) {
+function pageHref(q: string | undefined, tag: string | undefined, page: number) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
+  if (tag) params.set("tag", tag);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/customers?${query}` : "/customers";
 }
+
+const SELECT =
+  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 async function Customers({
   searchParams,
@@ -34,12 +39,19 @@ async function Customers({
     );
   }
   const params = await searchParams;
+  // Tags (Task 8.1): the CRM module's.
+  const showTags = ctx.enabledModules.has("crm") && ctx.permissions.has("crm.note.view");
   const parsed = listCustomersQuerySchema.safeParse({
     q: typeof params.q === "string" ? params.q : undefined,
     page: typeof params.page === "string" ? params.page : undefined,
+    tagId: showTags && typeof params.tag === "string" ? params.tag : undefined,
   });
   const query = parsed.success ? parsed.data : listCustomersQuerySchema.parse({});
-  const result = await searchCustomers(ctx.client, ctx.tenant.id, query);
+  const [result, tags] = await Promise.all([
+    searchCustomers(ctx.client, ctx.tenant.id, query),
+    showTags ? listTags(ctx.client, ctx.tenant.id) : [],
+  ]);
+  const tag = tags.find((t) => t.id === query.tagId);
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   const used = ctx.usage.customers ?? 0;
@@ -63,10 +75,28 @@ async function Customers({
             placeholder="Name, phone, email or code"
             aria-label="Search customers"
           />
+          {tags.length > 0 && (
+            <select name="tag" defaultValue={tag?.id ?? ""} aria-label="Tag" className={SELECT}>
+              <option value="">Any tag</option>
+              {tags.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
           <Button type="submit" variant="outline">
             Search
           </Button>
         </form>
+        {showTags && (
+          <Link
+            href="/customers/tags"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Tags
+          </Link>
+        )}
         {(ctx.permissions.has("core.import_export.view") ||
           ctx.permissions.has("core.import_export.export")) && (
           <Link
@@ -89,10 +119,11 @@ async function Customers({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {query.q ? (
+        {query.q || tag ? (
           <>
-            {result.total.toLocaleString("en-IN")} {result.total === 1 ? "match" : "matches"} for
-            &ldquo;{query.q}&rdquo; ·{" "}
+            {result.total.toLocaleString("en-IN")} {result.total === 1 ? "match" : "matches"}
+            {query.q && <> for &ldquo;{query.q}&rdquo;</>}
+            {tag && <> tagged &ldquo;{tag.name}&rdquo;</>} ·{" "}
             <Link href="/customers" className="underline">
               Clear
             </Link>
@@ -109,7 +140,9 @@ async function Customers({
         <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
           {query.q
             ? "No customer matches. Check the spelling, or search by phone number."
-            : "No customers yet. Add your first customer, or they will appear here as they book."}
+            : tag
+              ? "No customer has this tag."
+              : "No customers yet. Add your first customer, or they will appear here as they book."}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
@@ -128,6 +161,11 @@ async function Customers({
                 <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
                   Code
                 </th>
+                {showTags && (
+                  <th scope="col" className="hidden px-4 py-2 font-medium lg:table-cell">
+                    Tags
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -143,6 +181,11 @@ async function Customers({
                   <td className="hidden px-4 py-2 font-mono text-xs md:table-cell">
                     {c.code ?? ""}
                   </td>
+                  {showTags && (
+                    <td className="hidden px-4 py-2 text-xs text-muted-foreground lg:table-cell">
+                      {c.tags?.join(", ")}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -153,7 +196,7 @@ async function Customers({
       {pages > 1 && (
         <nav aria-label="Pages" className="flex items-center justify-between text-sm">
           {query.page > 1 ? (
-            <Link href={pageHref(query.q, query.page - 1)} className="underline">
+            <Link href={pageHref(query.q, tag?.id, query.page - 1)} className="underline">
               ← Previous
             </Link>
           ) : (
@@ -163,7 +206,7 @@ async function Customers({
             Page {query.page} of {pages}
           </span>
           {query.page < pages ? (
-            <Link href={pageHref(query.q, query.page + 1)} className="underline">
+            <Link href={pageHref(query.q, tag?.id, query.page + 1)} className="underline">
               Next →
             </Link>
           ) : (
