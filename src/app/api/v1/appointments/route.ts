@@ -7,7 +7,9 @@
 //         notes?, idempotencyKey? } → 201 with the appointment. The database
 //         checks each service's time (one after another) with the slot
 //         engine's rules and refuses a double booking: 409 SLOT_UNAVAILABLE.
-//         The same idempotencyKey returns the first appointment.
+//         The same idempotencyKey returns the first appointment. Counts
+//         toward the plan's appointments per month (Task 7.12): 402
+//         QUOTA_EXCEEDED over the limit, `warnings` near it.
 //         (appointments.appointment.create in the branch)
 import { parseJson, parseQuery, route } from "@/lib/http";
 import { createAppointmentSchema, listAppointmentsQuerySchema } from "@/modules/appointments";
@@ -32,13 +34,15 @@ export const POST = route(
   async (request) => {
     const ctx = await getRequestContext(request);
     const input = await parseJson(request, createAppointmentSchema);
-    requireAccess(ctx, {
+    const { warnings } = requireAccess(ctx, {
       module: "appointments",
       permission: "appointments.appointment.create",
       branchId: input.branchId,
+      quota: { metric: "appointments_per_month" },
     });
     const id = await createAppointment(ctx.client, ctx.tenant.id, input);
-    return Response.json(await getAppointment(ctx.client, ctx.tenant.id, id), { status: 201 });
+    const appointment = await getAppointment(ctx.client, ctx.tenant.id, id);
+    return Response.json({ ...appointment, warnings }, { status: 201 });
   },
   { name: "/api/v1/appointments" },
 );

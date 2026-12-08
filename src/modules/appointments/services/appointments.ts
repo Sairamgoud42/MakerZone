@@ -38,11 +38,25 @@ type Client = SupabaseClient<Database>;
 /**
  * A time that isn't free, from the functions (MZ022) or the exclusion
  * constraints (23P01); a change from a stale version (MZ023); a status change
- * the appointment's status or time doesn't allow (MZ025).
+ * the appointment's status or time doesn't allow (MZ025); a booking over the
+ * plan's appointments per month (MZ016, 402).
  */
 const bookingError = (error: Parameters<typeof appointmentsError>[0]) =>
   appointmentsError(error, {
     codes: {
+      MZ016: (e) => {
+        const limit = Number(/"limit"\s*:\s*(\d+)/.exec(e.details ?? "")?.[1]);
+        return new AppError("QUOTA_EXCEEDED", {
+          message: Number.isFinite(limit)
+            ? `Your plan allows ${limit.toLocaleString("en-IN")} appointments per month. Upgrade to add more.`
+            : "Your plan's appointments for this month are used up. Upgrade to add more.",
+          details: {
+            metric: "appointments_per_month",
+            ...(Number.isFinite(limit) ? { limit } : {}),
+          },
+          cause: e,
+        });
+      },
       MZ022: (e) => new AppError("SLOT_UNAVAILABLE", { message: sentence(e.message), cause: e }),
       "23P01": (e) => new AppError("SLOT_UNAVAILABLE", { cause: e }),
       MZ023: (e) =>
