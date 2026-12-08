@@ -26,6 +26,7 @@ import {
   type Appointment,
 } from "@/modules/appointments";
 import { formatMoney, priceAtBranch } from "@/modules/core";
+import type { QuotaWarning } from "@/modules/tenants";
 
 import { CustomerPicker, type PickedCustomer } from "./customer-picker";
 import { problem } from "./problem";
@@ -95,7 +96,7 @@ export function BookingDialog({
 
   const book = useMutation({
     mutationFn: () =>
-      apiFetch<Appointment>("/api/v1/appointments", {
+      apiFetch<Appointment & { warnings?: QuotaWarning[] }>("/api/v1/appointments", {
         method: "POST",
         headers: { "x-tenant-id": tenantId },
         json: {
@@ -110,10 +111,16 @@ export function BookingDialog({
           idempotencyKey,
         },
       }),
-    onSuccess: () => {
+    onSuccess: (booked) => {
       toast.success(
         `Booked ${customer?.name ?? "the appointment"} on ${dayLabel(date)} at ${time}.`,
       );
+      const near = booked.warnings?.find((w) => w.metric === "appointments_per_month");
+      if (near) {
+        toast.warning(
+          `${near.used.toLocaleString("en-IN")} appointments booked this month: close to your plan's limit.`,
+        );
+      }
       void queryClient.invalidateQueries({ queryKey: ["appointments", tenantId] });
       onClose();
     },

@@ -1,8 +1,8 @@
 /**
- * Tasks 7.6–7.10: booking, moving, status changes, billing and reminder emails through the real
- * API and PostgREST, including two requests for the same time at once. (The rules, buffers,
- * rooms, roles and the exclusion constraints themselves are covered by pgTAP
- * 054–058.)
+ * Tasks 7.6–7.10 and 7.12: booking, moving, status changes, billing, reminder emails and the
+ * plan's appointments per month through the real API and PostgREST, including two requests for
+ * the same time at once. (The rules, buffers, rooms, roles and the exclusion constraints
+ * themselves are covered by pgTAP 054–059.)
  *
  *   Tara owns "Fern": Asha does massages at Main on Mondays 09:00–12:00;
  *   Priya is a customer. Uma owns another business.
@@ -607,5 +607,45 @@ describe.skipIf(!INTEGRATION)("appointments", () => {
     const res = await remindersOf(first.id);
     expect(res.status).toBe(200);
     expect(res.json).toEqual({ data: [] });
+  });
+
+  // Task 7.12: appointments per month. Last: it leaves Fern at its limit.
+  it("counts each booking toward the month, warns near the plan's limit and holds it", async () => {
+    const used = async () => {
+      const res = await adminClient()
+        .from("usage_counters")
+        .select("used")
+        .eq("tenant_id", fern)
+        .eq("metric_key", "appointments_per_month")
+        .order("period", { ascending: false })
+        .limit(1)
+        .single();
+      if (res.error) throw res.error;
+      return res.data.used;
+    };
+    const before = await used();
+    expect(before).toBeGreaterThan(0);
+
+    // A plan that allows one more this month (as recompute_entitlements leaves it).
+    const limited = await adminClient()
+      .from("tenant_entitlements")
+      .update({ limits: { appointments_per_month: { soft: before + 1, hard: before + 1 } } })
+      .eq("tenant_id", fern);
+    if (limited.error) throw limited.error;
+
+    const last = await book({ startAt: next("11:00") });
+    expect(last.status).toBe(201);
+    expect(last.json.warnings).toEqual([
+      { metric: "appointments_per_month", used: before + 1, soft: before + 1 },
+    ]);
+    expect(await used()).toBe(before + 1);
+
+    const over = await book({ startAt: next("09:00") });
+    expect(over.status).toBe(402);
+    expect(over.json.error).toMatchObject({
+      code: "QUOTA_EXCEEDED",
+      message: `Your plan allows ${before + 1} appointments per month. Upgrade to add more.`,
+    });
+    expect(await used()).toBe(before + 1);
   });
 });

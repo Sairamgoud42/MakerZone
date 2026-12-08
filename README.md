@@ -585,19 +585,19 @@ When a service can start at a branch on a day, for one staff member or anyone (F
 
 ## Appointments
 
-Booking a customer in for one or more services (FR-APT-08 – FR-APT-10, §24.4 `appointments`, `appointment_services`). Needs the Appointments module. Code: `src/modules/appointments` (`appointments.ts`, `services/appointments.ts`) and migrations `20261207120000_appointments`, `20261207130000_reschedule_appointment`, `20261207140000_appointment_status`, `20261207150000_appointment_invoice` and `20261207160000_appointment_reminders`.
+Booking a customer in for one or more services (FR-APT-08 – FR-APT-10, §24.4 `appointments`, `appointment_services`). Needs the Appointments module. Code: `src/modules/appointments` (`appointments.ts`, `services/appointments.ts`) and migrations `20261207120000_appointments`, `20261207130000_reschedule_appointment`, `20261207140000_appointment_status`, `20261207150000_appointment_invoice`, `20261207160000_appointment_reminders` and `20261208090000_appointment_usage`.
 
-| Endpoint                                                                                            | Does                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/appointments?from=&to=&branchId=&staffId=&customerId=&status=`                         | those overlapping `[from, to)` (instants with their offset, at most 62 days), by start, with their services                                  |
-| `POST /api/v1/appointments`                                                                         | `{ branchId, customerId, startAt, services: [{ serviceId, staffId? }], notes?, idempotencyKey? }`; 201                                       |
-| `GET /api/v1/appointments/{id}`                                                                     | one, with its services (404 outside the branches the caller sees)                                                                            |
-| `POST /api/v1/appointments/{id}/reschedule`                                                         | `{ startAt, version, lineId?, staffId? }`: moves it; the appointment, moved                                                                  |
-| `POST /api/v1/appointments/{id}/confirm`, `/check-in`, `/start`, `/complete`, `/cancel`, `/no-show` | `{ version, reason? }`: changes its status; the appointment, changed                                                                         |
-| `GET /api/v1/appointments/{id}/history`                                                             | its status history, oldest first: the booking, then each change                                                                              |
-| `POST /api/v1/appointments/{id}/invoice`                                                            | `{ version, discount?, discountApprovalCode?, notes? }`: bills it and completes it; 201 `{ invoice, appointment }` (200 when billed already) |
-| `GET /api/v1/appointments/{id}/invoice`                                                             | `{ data }`: its invoice (the one not cancelled: `id`, `invoiceNumber`, `status`, `grandTotal`), or null                                      |
-| `GET /api/v1/appointments/{id}/reminders`                                                           | `{ data }`: its reminder emails, latest first (`hoursBefore`, `sendAt`, `status`: scheduled, sent, failed or cancelled, `sentAt`)            |
+| Endpoint                                                                                            | Does                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/appointments?from=&to=&branchId=&staffId=&customerId=&status=`                         | those overlapping `[from, to)` (instants with their offset, at most 62 days), by start, with their services                                                             |
+| `POST /api/v1/appointments`                                                                         | `{ branchId, customerId, startAt, services: [{ serviceId, staffId? }], notes?, idempotencyKey? }`; 201 (`warnings` near the plan's appointments per month; 402 over it) |
+| `GET /api/v1/appointments/{id}`                                                                     | one, with its services (404 outside the branches the caller sees)                                                                                                       |
+| `POST /api/v1/appointments/{id}/reschedule`                                                         | `{ startAt, version, lineId?, staffId? }`: moves it; the appointment, moved                                                                                             |
+| `POST /api/v1/appointments/{id}/confirm`, `/check-in`, `/start`, `/complete`, `/cancel`, `/no-show` | `{ version, reason? }`: changes its status; the appointment, changed                                                                                                    |
+| `GET /api/v1/appointments/{id}/history`                                                             | its status history, oldest first: the booking, then each change                                                                                                         |
+| `POST /api/v1/appointments/{id}/invoice`                                                            | `{ version, discount?, discountApprovalCode?, notes? }`: bills it and completes it; 201 `{ invoice, appointment }` (200 when billed already)                            |
+| `GET /api/v1/appointments/{id}/invoice`                                                             | `{ data }`: its invoice (the one not cancelled: `id`, `invoiceNumber`, `status`, `grandTotal`), or null                                                                 |
+| `GET /api/v1/appointments/{id}/reminders`                                                           | `{ data }`: its reminder emails, latest first (`hoursBefore`, `sendAt`, `status`: scheduled, sent, failed or cancelled, `sentAt`)                                       |
 
 Each appointment comes with `customer: { name, phone }` (null when the caller can't see customers) and its `version`.
 
@@ -927,17 +927,19 @@ export const POST = route(async (request) => {
 
 `app_private.current_usage()` counts what the plan limits, live, for the guard, the subscription page, Super Admin's entitlements and usage alerts (Task 6.13):
 
-| Metric          | Counted as                            | Held to the hard limit by (database)                                                                                  |
-| --------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `users`         | active members                        | `create_invitation`, `accept_invitation`, reactivating a member (`check_user_limit`, MZ016)                           |
-| `branches`      | active branches                       | `create_branch`, reactivating one (`check_branch_limit`, MZ012)                                                       |
-| `customers`     | live customers                        | `create_customer` (also each row of an import) (MZ016)                                                                |
-| `storage_bytes` | the size of the business's live files | `prepare_file_upload` (before any bytes are sent) and a trigger on `public.files` whenever a file is recorded (MZ016) |
+| Metric                   | Counted as                                                 | Held to the hard limit by (database)                                                                                  |
+| ------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `users`                  | active members                                             | `create_invitation`, `accept_invitation`, reactivating a member (`check_user_limit`, MZ016)                           |
+| `branches`               | active branches                                            | `create_branch`, reactivating one (`check_branch_limit`, MZ012)                                                       |
+| `customers`              | live customers                                             | `create_customer` (also each row of an import) (MZ016)                                                                |
+| `storage_bytes`          | the size of the business's live files                      | `prepare_file_upload` (before any bytes are sent) and a trigger on `public.files` whenever a file is recorded (MZ016) |
+| `appointments_per_month` | appointments booked this calendar month (`usage_counters`) | a trigger on `public.appointments` whenever one is booked (`count_appointment_usage`, MZ016)                          |
 
 - **Invitations:** pending ones don't count; an invitation accepted when the business is full is refused and stays open for later.
 - **Storage:** the trigger takes the business's row lock, so two uploads at once can't both fit in the last space; an upload refused when recorded is deleted from storage. Removed files stop counting at once (their objects go with the cleanup job). `POST /api/v1/files/upload-url` passes the file's size to the guard (`quota: { metric: "storage_bytes", add: size }`) and returns `warnings` at the soft limit.
-- **Messages** say the limit in its own words: "Your plan allows 1 GB of file storage", "3 users", "1,000 customers" (`describeLimit`).
-- Other metrics (messages, appointments, transactions per month) are read from `usage_counters` until their modules count them.
+- **Appointments (Task 7.12):** each booking adds one to the counter of the business's calendar month at that moment (`app_private.usage_period`, its own time zone), in the same transaction, however it is booked. Cancelled and no-show appointments still count. Over the hard limit the booking is refused and not counted; two bookings at once queue on the counter row. Appointments are never deleted, so the counter can't drift; the months before the migration were counted from `created_at`. `POST /api/v1/appointments` also asks the guard (`quota: { metric: "appointments_per_month" }`) and returns `warnings` at the soft limit, which the calendar shows after booking.
+- **Messages** say the limit in its own words: "Your plan allows 1 GB of file storage", "3 users", "1,000 customers", "500 appointments per month" (`describeLimit`).
+- Other metrics (messages, transactions per month) are read from `usage_counters` until their modules count them.
 - **Audit:** `auditService.record(ctx, { action: "customer.exported", entityType: "customer", changes })` (`@/modules/audit/server`) writes through `write_audit_log()`. The actor is always the signed-in user, and sensitive keys are redacted. Database functions also write their own audit rows.
 
 ## Notifications
