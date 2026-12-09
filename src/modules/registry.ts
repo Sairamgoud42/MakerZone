@@ -313,6 +313,8 @@ const registry: Registry = {
     permissions: permissionsOf("reporting", {
       report: "VE",
     }),
+    navTitle: "Reports",
+    nav: [{ label: "Reports", href: "/reports", permission: "reporting.report.view" }],
   }),
   salon: mod("salon", {
     name: "Salon Management",

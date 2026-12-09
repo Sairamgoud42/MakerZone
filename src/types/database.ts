@@ -3708,6 +3708,18 @@ export type Database = {
         Args: { p_idempotency_key?: string; p_invoice_id: string; p_payments: Json };
         Returns: Json;
       };
+      record_report_export: {
+        Args: {
+          p_branch_id?: string;
+          p_format: string;
+          p_from: string;
+          p_report: string;
+          p_rows: number;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: undefined;
+      };
       register_file: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };
@@ -3717,6 +3729,44 @@ export type Database = {
       rename_tag: {
         Args: { p_name: string; p_tag_id: string; p_tenant_id: string };
         Returns: undefined;
+      };
+      report_appointments: {
+        Args: {
+          p_branch_id?: string;
+          p_from: string;
+          p_interval?: string;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: Json;
+      };
+      report_customers: {
+        Args: {
+          p_branch_id?: string;
+          p_from: string;
+          p_limit?: number;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: Json;
+      };
+      report_sales: {
+        Args: {
+          p_branch_id?: string;
+          p_from: string;
+          p_interval?: string;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: Json;
+      };
+      report_services: {
+        Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
+        Returns: Json;
+      };
+      report_staff: {
+        Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
+        Returns: Json;
       };
       request_staff_leave: { Args: { p_leave: Json; p_staff_id: string }; Returns: string };
       reschedule_appointment: {
