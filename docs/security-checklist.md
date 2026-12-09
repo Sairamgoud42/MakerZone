@@ -1,0 +1,236 @@
+# Security checklist
+
+This checklist goes through the controls in requirements §26.1 one by one. For each, it says what is in place, where the evidence is, and what is still open. Review it before every production release, and update it whenever a control changes.
+
+**Status key**
+
+- **Done:** in code and covered by a test or a CI check.
+- **Partial:** the MVP part is done, and the rest is listed.
+- **Action:** has to be set in a dashboard (Supabase, Vercel, GitHub). These are listed under [Before production](#before-production).
+- **Later:** planned for a later phase (CR/ENT), as §26.1 says.
+
+## Controls
+
+| Control                                                 | Status     | Summary                                                                                                                                  |
+| ------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [Secure sessions](#secure-sessions)                     | Partial    | SSR cookies (SameSite=Lax, Secure on Vercel), refreshed in the proxy, sign out everywhere. Not HttpOnly (by design). Session list is CR. |
+| [MFA](#mfa)                                             | Done (MVP) | TOTP, enforced (aal2) for platform admins. Per-tenant enforcement is CR/ENT.                                                             |
+| [Password policy and reset](#password-policy-and-reset) | Partial    | Min 10, letters and digits locally; cloud settings and leaked-password check are actions.                                                |
+| [Login attempt monitoring](#login-attempt-monitoring)   | Partial    | Events recorded in `audit.auth_events`; alerts and lockout are CR.                                                                       |
+| [Rate limiting](#rate-limiting)                         | Partial    | Supabase Auth limits; Vercel WAF rules are an action; API-key limits are ADV.                                                            |
+| [Input validation](#input-validation)                   | Done       | Zod at every boundary, database constraints behind it.                                                                                   |
+| [CSRF](#csrf)                                           | Done       | SameSite cookies, Origin/Fetch-Metadata check in `route()`, strict JSON, Server Actions.                                                 |
+| [XSS](#xss)                                             | Done       | React escaping, CSP on every page, no tenant HTML or CSS.                                                                                |
+| [Secure file uploads](#secure-file-uploads)             | Partial    | Sniffing, size limits, private buckets, 5-minute signed URLs, tenant paths. No image re-encoding yet.                                    |
+| [Secrets](#secrets)                                     | Partial    | Env schema keeps secrets out of `NEXT_PUBLIC_`; secret scanning and rotation runbook are open.                                           |
+| [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                    |
+| [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                |
+| [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                        |
+| [Webhook security](#webhook-security)                   | Later      | No external webhooks yet; the internal dispatch endpoint uses a constant-time secret check.                                              |
+| [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                            |
+| [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                           |
+
+## Secure sessions
+
+- **Cookies.** Sessions use the `@supabase/ssr` cookies, which are SameSite=Lax.
+  - **Secure:** `@supabase/ssr` doesn't set it by default. We add it on Vercel (Production and Preview, which are HTTPS only) through `sessionCookieOptions` (`src/lib/supabase/cookies.ts`). The browser client, the server client and the proxy all use it. Locally the app runs on plain http, so the flag is off there.
+  - **Not HttpOnly:** by design in `@supabase/ssr`, because the browser client reads the session. This differs from §26.1, which asks for HttpOnly. The CSP covers the risk (see [XSS](#xss)), and no tenant-supplied script can run.
+- **Our own cookies are HttpOnly.** The active workspace and branch cookies are httpOnly, SameSite=Lax, and Secure in production (`src/modules/tenants/services/workspaces.ts`).
+- **Refresh.** `src/proxy.ts` refreshes the session on each request.
+- **Sign out everywhere.** `signOut` with scope `"global"` ends every device's session and records `logout_all` (`src/modules/auth/services/auth-service.ts`, tested).
+- **Later (CR):** a session list where users can see and end single sessions.
+
+## MFA
+
+- **Platform admins** must pass TOTP before the portal or `/api/v1/admin/*` works.
+  - The app checks `aal2` (`getAdminContext`, which returns `403 MFA_REQUIRED`).
+  - The database checks it again in `app_private.is_platform_admin()`.
+- **Evidence:** `tests/integration/admin-mfa.test.ts`, `src/modules/saas/services/admin-context.test.ts`, `src/modules/auth/services/mfa.test.ts`.
+- **Later (CR/ENT):** optional MFA for tenant users, and a tenant setting that requires it.
+
+## Password policy and reset
+
+- **Local and CI** (`supabase/config.jsonc`):
+  - `minimum_password_length: 10`
+  - `password_requirements: "letters_digits"`
+  - email confirmation is on
+- **Reset** works through the forgot-password and reset-password pages.
+- **Action:** set the same policy in each cloud project (Authentication → Policies). Also:
+  - Turn on **leaked-password protection**. It needs the Supabase Pro plan.
+  - Turn on **secure password change** (requires a recent sign-in). It is off locally so tests can change passwords.
+  - Use the branded email templates and custom SMTP (Resend). Without custom SMTP, Supabase sends only a few emails per hour.
+
+## Login attempt monitoring
+
+- **Done:** sign-ins, failures, sign-outs, MFA verified/failed and other auth events are recorded in `audit.auth_events` (pgTAP `012_auth_events`).
+- **Later (CR):** alerts on bursts of failures, and a temporary lockout or CAPTCHA (Supabase supports Turnstile and hCaptcha).
+
+## Rate limiting
+
+- **Done:** Supabase Auth's own limits apply to sign-in, sign-up, token refresh, OTP checks and email.
+  - The local values are in `supabase/config.jsonc` (`auth.rate_limit`), for example 30 sign-ins or sign-ups per 5 minutes per IP.
+  - When Supabase refuses, the API answers `429 RATE_LIMITED` (`src/modules/auth/services/auth-service.ts`).
+  - Re-sending an invitation within a minute is refused the same way.
+- **Action:** in Vercel Firewall, add rate-limit rules for:
+  - the auth pages
+  - `/api/v1/auth/*`
+  - the public booking portal, once it ships (task 7.11)
+- **Later (ADV):** per-user and per-API-key limits.
+
+## Input validation
+
+- **API routes:** every route parses its body and query with Zod through `parseJson` and `parseQuery` (`src/lib/http/parse.ts`). Bad input returns `422 VALIDATION_FAILED` with field errors.
+- **Server Actions** parse their input with the same module schemas, inside the `action()` wrapper (`src/lib/http/action.ts`). Forms validate with them in the browser too, but only for quicker feedback: the server checks again.
+- **Environment:** the env schema validates variables at startup (`src/lib/env/schema.ts`).
+- **Database:** check constraints, foreign keys, exclusion constraints (double bookings) and RLS still apply if a check in the app is missed. pgTAP `009_schema_review` checks that new tables follow the rules.
+
+## CSRF
+
+Three layers protect against CSRF:
+
+1. **Cookies.** Session cookies are SameSite=Lax, so other _sites_ don't send them on POSTs.
+2. **Origin check.** `route()` refuses unsafe methods (POST, PUT, PATCH, DELETE) from another origin, with `403 FORBIDDEN`, before the handler runs (`src/lib/http/cross-site.ts`).
+   - SameSite alone isn't enough here: tenant subdomains (`<slug>.<platform domain>`) are the _same site_ as each other, so a page on one could post to another.
+   - The check uses `Sec-Fetch-Site`, then falls back to comparing `Origin` with `Host` / `X-Forwarded-Host`.
+   - Requests with neither header pass. These are non-browser clients, which authenticate with a Bearer token rather than cookies.
+3. **Strict JSON.** `parseJson` accepts only `Content-Type: application/json`. A plain HTML form can't send that type, and a cross-site `fetch` with it needs a CORS preflight, which we never grant.
+
+Server Actions have Next.js's built-in Origin check.
+
+**Evidence:**
+
+- `src/lib/http/cross-site.test.ts`, `src/lib/http/route.test.ts`, `src/lib/http/parse.test.ts`
+- E2E: `tests/e2e/security.spec.ts` ("a state-changing API request from another site is refused")
+
+## XSS
+
+- **React escaping.** React escapes everything rendered. The code has no `dangerouslySetInnerHTML`.
+- **No tenant HTML or CSS.** Tenants set only colours, a logo and text (branding), and these are validated values, not markup.
+- **Content-Security-Policy** on every page (`src/lib/http/security-headers.ts`, set in `next.config.ts`):
+  - `default-src 'self'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`
+  - images only from the site, `data:`, `blob:` and the Supabase project
+  - connections only to the site, Supabase (https and wss) and Sentry
+  - `upgrade-insecure-requests` on Vercel
+- **Trade-off: `script-src 'self' 'unsafe-inline'` (no nonces).**
+  - Next.js needs inline scripts. A nonce-based CSP makes every page render dynamically, which turns off Partial Prerendering and the `cacheComponents` caching this app uses (see the Next.js CSP guide).
+  - So scripts are limited to our own origin plus inline. `'unsafe-eval'` is **not** allowed in production.
+  - Zod's JIT would probe for eval, so it is turned off in the browser (`src/lib/zod-jitless.ts`).
+  - Revisit nonces or hashes if Next.js supports them without dynamic rendering.
+- **Other headers.**
+  - Pages: `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`.
+  - Every response, `/api` included: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone, geolocation and topics, and HSTS on Vercel.
+  - `/api/*` gets no CSP, so the browser's own PDF viewer still opens invoice PDFs.
+- **Evidence:** `src/lib/http/security-headers.test.ts`. E2E: `tests/e2e/security.spec.ts` checks the headers, and checks that the login page runs with **no CSP violations**.
+- **Later:** rich text is not used yet. If it is added (e.g. notes with formatting), sanitise it on the server.
+
+## Secure file uploads
+
+- **Real type from the content.** The file's first bytes decide its type (`sniffFileType` in `src/modules/core/files.ts`). The file name and the browser-reported type are not trusted.
+- **Size limits.** Each upload kind has a maximum size in the app. The buckets also enforce limits: `tenant-files` 50 MB, `user-files` 5 MB and images only.
+- **Private buckets.** Both buckets are private (pgTAP `000_rls_everywhere`). Objects live under `{tenant_id}/…`, and storage policies allow only the caller's tenants.
+- **Short-lived URLs.**
+  - Downloads use signed URLs that live 5 minutes (`DOWNLOAD_URL_SECONDS`).
+  - The branding logo and favicon use 1 hour, so pages can cache them.
+  - Signed upload URLs are made by the server after the checks.
+- **Evidence:** `tests/integration/files.test.ts`, `src/modules/core/files.test.ts`.
+- **Open:** images (logos, avatars) are not re-encoded. A re-encode step (e.g. with `sharp`) would strip metadata and anything hidden in the file. Until then, images are served only from private buckets with `nosniff`.
+
+## Secrets
+
+- **Env schema.** `src/lib/env/schema.ts` separates browser variables (`NEXT_PUBLIC_*`) from server-only secrets.
+  - Secret keys must look like secret keys (`SUPABASE_SECRET_KEY` must start with `sb_secret_`).
+  - The publishable key must start with `sb_publishable_`, so a secret can't be pasted into a public variable by mistake.
+- **Server-only access.** Server values are read only through `@/lib/env/server`, which imports `server-only`.
+- **Vercel.** Variables are set per environment (Production and Preview), see the README.
+- **Not needed yet:** tenant secrets (payment or messaging credentials per tenant). When they arrive, keep them in **Supabase Vault**, not in tables.
+- **Action:** turn on GitHub **secret scanning** and **push protection** (Settings → Code security).
+- **Open:** a key rotation runbook (Supabase secret key, Resend, Sentry, cron secret). Write it together with the production deploy.
+
+## Service-role key
+
+- **Server-only client.** The only client with the secret key is `src/lib/supabase/admin.ts`. It imports `server-only`, so importing it from client code fails the build.
+- **Lint rule.** `no-restricted-imports` in `eslint.config.mjs` forbids importing it anywhere in `src/app`, `src/components` or `src/hooks`, server code included. Only modules and services use it.
+- **Narrow use.** It is used only for what a user's client can't do (auth admin calls, auth events, notifications, platform users, storage URLs). Every query filters by `tenant_id` explicitly.
+
+## Encryption
+
+- **In transit.** TLS on Vercel and Supabase. HSTS (`max-age` two years, `includeSubDomains`) is sent on Vercel, and `upgrade-insecure-requests` is in the CSP.
+- **At rest.** Supabase encrypts the database and storage at rest.
+- **Later (ENT):** field-level encryption, together with clinical data and tenant secrets.
+
+## Least privilege
+
+pgTAP checks this on every PR:
+
+- **`000_rls_everywhere`:**
+  - RLS is on for every table in `public`, `platform` and `audit`.
+  - Every table has a policy, except the service-only tables.
+  - No table is granted to `anon`.
+  - Service-only tables aren't granted to `authenticated`.
+  - Policies use `(select auth.uid())`.
+  - The buckets are private.
+- **`009_schema_review`:** tenant-leading indexes, FK indexes, and the `(tenant_id, id)` keys for composite FKs.
+- **`010_tenant_isolation`:** one tenant can't read another's rows.
+
+Roles are permission-based (`004_rbac`), and a new member gets only what their role grants. Functions use `security definer` only where they must, with an empty `search_path`.
+
+## Webhook security
+
+- **No external webhooks yet.** Razorpay and messaging webhooks arrive with billing (CR). They need HMAC on the raw body, a timestamp tolerance, and idempotency keys.
+- **The internal endpoint** `/api/internal/notifications/dispatch` (cron) checks its shared secret with `timingSafeEqual`.
+
+## Dependency security
+
+- **Dependabot** (`.github/dependabot.yml`):
+  - Weekly npm and GitHub Actions updates. Minor and patch updates are grouped into one PR.
+  - Majors of the framework and of the libraries with known breaking changes are ignored, and upgraded by hand.
+- **CI** runs `pnpm audit --prod --audit-level high`. A high or critical advisory in what ships fails the build.
+- **Override** (`pnpm-workspace.yaml`): `exceljs` pins `unzipper@0.10`, which has a zip-slip advisory (GHSA-2756-j7rr-9464). The override moves it to `^0.12.4`.
+- **`shadcn` is a dev dependency.** It is a CLI and was never needed at runtime.
+
+**Known lower advisories (reviewed 2026-12-09, not reachable):**
+
+| Advisory                       | Package (path)                                      | Why it does not affect us                                                                          |
+| ------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| GHSA-w5hq-g745-h8pq (moderate) | `uuid@8` (`exceljs`)                                | The bug is in v3/v5/v6 with a caller-supplied buffer; `exceljs` uses v4 only.                      |
+| GHSA-c6wh-w8c3-cv3g (moderate) | `glob@7` (`exceljs` → `archiver`)                   | Needs an absolute `ignore` pattern and braces in the root path; we only write workbooks to memory. |
+| GHSA-3924-r96c-gp9w (low)      | `minimatch@11` (`@sentry/nextjs` → bundler plugins) | Build-time source-map upload only; no user input.                                                  |
+
+Remove each entry when a fixed version lands (Dependabot will open the PR).
+
+## Security testing
+
+- **CI on every PR:**
+  - **pgTAP:** RLS, grants, isolation, and the permission checks inside RPCs.
+  - **API integration tests** against a local Supabase, two tenants each. Covered:
+    - cross-tenant reads and writes
+    - role permissions
+    - plan limits and module entitlements
+    - admin MFA
+  - **E2E** (`tests/e2e/security.spec.ts`):
+    - security headers
+    - CSP with no violations
+    - cross-site POST refused
+- **Open (CR):**
+  - an OWASP ZAP baseline scan against a Preview deployment
+  - a third-party penetration test before commercial launch
+
+## Before production
+
+These need the project owner's accounts, so they are done in dashboards, not in code:
+
+1. **Supabase (each cloud project):**
+   - password policy: min 10, letters and digits
+   - leaked-password protection (Pro)
+   - secure password change
+   - email confirmation on
+   - custom SMTP and branded templates
+   - TOTP MFA on
+   - review the Auth rate limits
+2. **Vercel Firewall:** rate-limit rules for auth pages and auth APIs (and the booking portal later). Turn on Attack Challenge Mode when under attack.
+3. **GitHub:**
+   - secret scanning and push protection
+   - Dependabot alerts and security updates
+   - branch protection requiring CI (needs Pro or a public repo)
+4. **Domains:** HSTS includes subdomains, so every subdomain of the platform domain must serve HTTPS. Vercel does this for the domains it hosts.
+5. **Write the key rotation runbook**, and test one rotation, before go-live.

@@ -13,6 +13,8 @@ import { cookies } from "next/headers";
 import { publicEnv } from "@/lib/env/public";
 import type { Database } from "@/types/database";
 
+import { sessionCookieOptions } from "./cookies";
+
 export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
   // With partialPrefetching, cookies() resolve while the App Shell prerenders,
@@ -26,6 +28,7 @@ export async function createSupabaseServerClient() {
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
     publicEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     {
+      cookieOptions: sessionCookieOptions(),
       cookies: {
         getAll() {
           return cookieStore.getAll();

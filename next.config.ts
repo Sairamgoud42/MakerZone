@@ -1,12 +1,34 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
-import { validateEnv } from "./src/lib/env/schema";
+import { parseEnv, publicEnvSchema, validateEnv } from "./src/lib/env/schema";
+import {
+  baseSecurityHeaders,
+  pageSecurityHeaders,
+  type SecurityHeaderOptions,
+} from "./src/lib/http/security-headers";
 
 // Fail fast on `next dev` / `next build` if the environment is incomplete.
 validateEnv(process.env);
 
+const publicEnv = parseEnv(publicEnvSchema, process.env, "public");
+const security: SecurityHeaderOptions = {
+  supabaseUrl: publicEnv.NEXT_PUBLIC_SUPABASE_URL,
+  sentryDsn: publicEnv.NEXT_PUBLIC_SENTRY_DSN,
+  development: process.env.NODE_ENV === "development",
+  // Vercel serves every deployment over https.
+  secure: process.env.VERCEL === "1",
+};
+
 const nextConfig: NextConfig = {
+  // Security headers (§26.1, src/lib/http/security-headers.ts): the CSP and
+  // framing rules for pages; the rest for every response.
+  async headers() {
+    return [
+      { source: "/:path*", headers: baseSecurityHeaders(security) },
+      { source: "/:path((?!api/).*)", headers: pageSecurityHeaders(security) },
+    ];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   // Loaded by Node at run time, not bundled (src/services/spreadsheets).

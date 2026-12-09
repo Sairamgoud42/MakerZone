@@ -125,6 +125,27 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // The service-role client bypasses RLS: pages, routes, components and hooks never
+  // import it; modules and services do, with explicit tenant filters
+  // (docs/security-checklist.md, Service-role key). `server-only` also stops a
+  // client import at build time.
+  {
+    files: ["src/{app,components,hooks}/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/lib/supabase/admin", "**/lib/supabase/admin"],
+              message:
+                "The service-role client bypasses RLS. Call a module service (src/modules) instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

@@ -16,9 +16,10 @@ import "server-only";
 import * as Sentry from "@sentry/nextjs";
 import { unstable_rethrow } from "next/navigation";
 
-import { ERROR_CODES, toAppError, type AppError, type ErrorBody } from "@/lib/errors";
+import { AppError, ERROR_CODES, toAppError, type ErrorBody } from "@/lib/errors";
 import { logger, runWithRequestContext } from "@/lib/logger";
 
+import { isCrossSiteRequest } from "./cross-site";
 import { REQUEST_ID_HEADER, resolveRequestId } from "./request-id";
 
 export type { ErrorBody };
@@ -77,6 +78,12 @@ export function route<Context = unknown>(handler: Handler<Context>, options: Rou
         let failure: AppError | undefined;
 
         try {
+          // CSRF (§26.1): a browser's state-changing request must come from this origin.
+          if (isCrossSiteRequest(request)) {
+            throw new AppError("FORBIDDEN", {
+              message: "Requests that change something must come from this site.",
+            });
+          }
           response = toResponse(await handler(request, context));
         } catch (error) {
           // notFound(), redirect() and other Next.js control flow must reach Next.js.

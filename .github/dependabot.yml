@@ -1,0 +1,41 @@
+# Dependency updates (requirements §26.1, dependency security). Security
+# updates come as soon as an advisory is published (enable "Dependabot security
+# updates" in the repository settings); version updates once a week, minor and
+# patch grouped into one PR. Every PR runs the full CI gate before it can merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Pinned on purpose (exact versions in package.json); upgraded by hand with
+      # their release notes read: the framework and the document libraries.
+      - dependency-name: "next"
+      - dependency-name: "eslint-config-next"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "exceljs"
+      - dependency-name: "papaparse"
+      - dependency-name: "@react-pdf/renderer"
+      - dependency-name: "tailwindcss"
+      - dependency-name: "@tailwindcss/turbopack"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    commit-message:
+      prefix: "ci(deps)"

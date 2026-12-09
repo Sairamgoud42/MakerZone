@@ -1160,19 +1160,39 @@ The script uses `.env.local`, so it acts on the dev project, and it is audited. 
 
 **Supabase setup:** TOTP MFA must be enabled (Authentication → Multi-Factor → Authenticator app). It is on by default in cloud projects; for local and CI it is in `supabase/config.jsonc`. MFA attempts are recorded in `audit.auth_events` (`mfa_verified`, `mfa_failed`).
 
+## Security
+
+[docs/security-checklist.md](docs/security-checklist.md) goes through every control in requirements §26.1. For each, it gives the status and the evidence. It ends with a **Before production** list of settings to make in the Supabase, Vercel and GitHub dashboards. Review it before each production release.
+
+In the code:
+
+- **Headers** (`src/lib/http/security-headers.ts`, set in `next.config.ts`):
+  - Pages get a Content-Security-Policy, `X-Frame-Options: DENY` and COOP.
+  - Every response gets `nosniff`, a referrer policy and a permissions policy, plus HSTS on Vercel.
+  - The CSP allows inline scripts, because nonces would turn off Partial Prerendering. It does not allow eval, so Zod's JIT is off in the browser (`src/lib/zod-jitless.ts`).
+- **CSRF:** `route()` refuses POST, PUT, PATCH and DELETE from another origin with `403 FORBIDDEN` (`src/lib/http/cross-site.ts`). `parseJson` accepts only `application/json`.
+- **Session cookies** are Secure on Vercel (`src/lib/supabase/cookies.ts`).
+- **Service-role client:** `@/lib/supabase/admin` can't be imported in `src/app`, `src/components` or `src/hooks`. A lint rule enforces this.
+- **Dependencies:**
+  - CI runs `pnpm audit --prod --audit-level high`.
+  - Dependabot opens weekly update PRs (`.github/dependabot.yml`).
+  - Overrides for vulnerable transitive packages live in `pnpm-workspace.yaml`.
+
 ## CI, deployment & monitoring
 
-**CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`:
+**CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`. The first job runs these checks:
 
 1. install
-2. format check
-3. lint
-4. typecheck
-5. unit and component tests
-6. build
-7. Playwright E2E against the build
+2. audit production dependencies (fails on high or critical)
+3. format check
+4. lint
+5. typecheck
+6. platform catalogue check
+7. unit and component tests
+8. build
+9. Playwright E2E against the build
 
-It uses placeholder env values and needs no secrets. The Supabase / pgTAP / integration steps of §21.2 are added in Phase 2.
+It uses placeholder env values and needs no secrets. Two more jobs start a local Supabase: one for migrations, pgTAP and generated types, and one for the API isolation tests.
 
 **Deployment** uses Vercel's Git integration: every PR gets a **Preview** deployment, and every merge to `main` deploys **Production**. Functions run in Mumbai (`bom1`, `vercel.json`). To roll back, use Instant Rollback in the Vercel dashboard.
 
