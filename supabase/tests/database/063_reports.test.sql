@@ -111,9 +111,9 @@ insert into public.staff_branches (tenant_id, staff_id, branch_id) values
   (pg_temp.id('t1'), pg_temp.id('om'), pg_temp.id('north')),
   (pg_temp.id('t1'), pg_temp.id('neha'), pg_temp.id('main'));
 insert into public.staff_availability (tenant_id, staff_id, branch_id, weekday, start_time, end_time)
-select pg_temp.id('t1'), pg_temp.id('asha'), pg_temp.id('main'), w, '10:00', '18:00' from generate_series(0, 6) w
+select pg_temp.id('t1'), pg_temp.id('asha'), pg_temp.id('main'), w, '10:00'::time, '18:00'::time from generate_series(0, 6) w
 union all
-select pg_temp.id('t1'), pg_temp.id('om'), pg_temp.id('north'), w, '09:00', '13:00' from generate_series(0, 6) w;
+select pg_temp.id('t1'), pg_temp.id('om'), pg_temp.id('north'), w, '09:00'::time, '13:00'::time from generate_series(0, 6) w;
 insert into public.holidays (tenant_id, branch_id, holiday_date, name) values
   (pg_temp.id('t1'), pg_temp.id('main'), pg_temp.d(-4), 'Festival');
 
