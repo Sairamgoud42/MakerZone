@@ -8,24 +8,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-import { AppError } from "@/lib/errors";
-import { toAppErrorFromDatabase, type DatabaseError } from "@/lib/supabase/errors";
 import type { Database } from "@/types/database";
 
 import type { DashboardQuery, DashboardSummary } from "../dashboard";
+import { parseResult, reportingError } from "./shared";
 
 type Client = SupabaseClient<Database>;
-
-const sentence = (message: string) =>
-  `${message.charAt(0).toUpperCase()}${message.slice(1)}${/[.!?]$/.test(message) ? "" : "."}`;
-
-/** The function's own refusals ("to: on or after from") read as sentences. */
-const reportingError = (error: DatabaseError): AppError =>
-  toAppErrorFromDatabase(error, {
-    codes: {
-      "22023": (e) => new AppError("VALIDATION_FAILED", { message: sentence(e.message), cause: e }),
-    },
-  });
 
 const count = z.number().int().nonnegative();
 const money = z.number();
@@ -67,13 +55,12 @@ export async function getDashboardSummary(
     p_branch_id: query.branchId,
   });
   if (error) throw reportingError(error);
-  const parsed = summarySchema.safeParse(data);
-  if (!parsed.success) {
-    throw new AppError("INTERNAL", {
-      cause: new Error("dashboard_summary returned an unexpected shape", { cause: parsed.error }),
-    });
-  }
-  const { sales: s, appointments: a, customers: c, ...range } = parsed.data;
+  const {
+    sales: s,
+    appointments: a,
+    customers: c,
+    ...range
+  } = parseResult("dashboard_summary", summarySchema, data);
   return {
     from: range.from,
     to: range.to,
