@@ -579,6 +579,178 @@ export type Database = {
           },
         ];
       };
+      daily_appointment_summary: {
+        Row: {
+          booked: number;
+          branch_id: string;
+          cancelled: number;
+          completed: number;
+          day: string;
+          no_shows: number;
+          online: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          booked?: number;
+          branch_id: string;
+          cancelled?: number;
+          completed?: number;
+          day: string;
+          no_shows?: number;
+          online?: number;
+          tenant_id: string;
+        };
+        Update: {
+          booked?: number;
+          branch_id?: string;
+          cancelled?: number;
+          completed?: number;
+          day?: string;
+          no_shows?: number;
+          online?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_appointment_summary_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      daily_customer_summary: {
+        Row: {
+          branch_id: string;
+          customer_id: string;
+          day: string;
+          invoices: number;
+          spent: number;
+          tenant_id: string;
+          visits: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          customer_id: string;
+          day: string;
+          invoices?: number;
+          spent?: number;
+          tenant_id: string;
+          visits?: number;
+        };
+        Update: {
+          branch_id?: string;
+          customer_id?: string;
+          day?: string;
+          invoices?: number;
+          spent?: number;
+          tenant_id?: string;
+          visits?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_customer_summary_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "daily_customer_summary_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      daily_payment_summary: {
+        Row: {
+          amount: number;
+          branch_id: string;
+          day: string;
+          method: string;
+          payments: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount?: number;
+          branch_id: string;
+          day: string;
+          method: string;
+          payments?: number;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number;
+          branch_id?: string;
+          day?: string;
+          method?: string;
+          payments?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_payment_summary_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      daily_sales_summary: {
+        Row: {
+          branch_id: string;
+          cancelled: number;
+          cancelled_amount: number;
+          day: string;
+          discount: number;
+          due: number;
+          invoiced: number;
+          invoices: number;
+          tax: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          cancelled?: number;
+          cancelled_amount?: number;
+          day: string;
+          discount?: number;
+          due?: number;
+          invoiced?: number;
+          invoices?: number;
+          tax?: number;
+          tenant_id: string;
+        };
+        Update: {
+          branch_id?: string;
+          cancelled?: number;
+          cancelled_amount?: number;
+          day?: string;
+          discount?: number;
+          due?: number;
+          invoiced?: number;
+          invoices?: number;
+          tax?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "daily_sales_summary_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       discount_approval_codes: {
         Row: {
           branch_id: string;
