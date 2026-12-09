@@ -19,7 +19,7 @@ $$;
 grant execute on function pg_temp.login(uuid) to authenticated;
 
 create temp table ids (name text primary key, id uuid);
-grant select on ids to authenticated;
+grant select, insert on ids to authenticated;
 create function pg_temp.id(p_name text) returns uuid language sql stable as $$
   select id from ids where name = p_name
 $$;
