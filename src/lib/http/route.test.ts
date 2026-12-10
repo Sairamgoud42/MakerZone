@@ -183,6 +183,29 @@ describe("route()", () => {
     const res = await handler(request(), { params: Promise.resolve({ id: "42" }) });
     expect(await res.json()).toEqual({ id: "42" });
   });
+
+  it("refuses a state-changing request from another site before the handler runs (CSRF)", async () => {
+    const handler = vi.fn(() => ({ ok: true }));
+    const crossSite = new Request("http://localhost/api/v1/things", {
+      method: "POST",
+      headers: {
+        host: "localhost",
+        "sec-fetch-site": "same-site",
+        origin: "http://glow.localhost",
+      },
+    });
+    const res = await route(handler)(crossSite, undefined);
+
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as ErrorBody).error.code).toBe("FORBIDDEN");
+    expect(handler).not.toHaveBeenCalled();
+
+    const sameOrigin = new Request("http://localhost/api/v1/things", {
+      method: "POST",
+      headers: { host: "localhost", "sec-fetch-site": "same-origin", origin: "http://localhost" },
+    });
+    expect((await route(handler)(sameOrigin, undefined)).status).toBe(200);
+  });
 });
 
 describe("resolveRequestId", () => {

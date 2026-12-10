@@ -53,6 +53,13 @@ describe("parseJson", () => {
     expect(error.code).toBe("VALIDATION_FAILED");
     expect(error.message).toMatch(/Content-Type: application\/json/);
   });
+
+  it("rejects a simple content type that only mentions JSON (no CORS preflight: CSRF)", async () => {
+    for (const contentType of ["text/plain; x=application/json", "text/plain;application/json"]) {
+      const error = await caught(parseJson(post('{"name":"Asha"}', contentType), nameSchema));
+      expect(error.code).toBe("VALIDATION_FAILED");
+    }
+  });
 });
 
 describe("parseQuery", () => {

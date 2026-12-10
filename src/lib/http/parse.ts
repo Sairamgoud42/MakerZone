@@ -7,13 +7,17 @@ import type { z } from "zod";
 
 import { AppError, validationError } from "@/lib/errors";
 
-/** Parses and validates a JSON request body. */
+/**
+ * Parses and validates a JSON request body. The media type must be exactly
+ * application/json: "text/plain; x=application/json" is a request a page on
+ * another site may send without a CORS preflight (CSRF, §26.1).
+ */
 export async function parseJson<S extends z.ZodType>(
   request: Request,
   schema: S,
 ): Promise<z.infer<S>> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().includes("application/json")) {
+  const mediaType = (request.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+  if (mediaType !== "application/json") {
     throw new AppError("VALIDATION_FAILED", {
       message: "Send the request body as JSON (Content-Type: application/json).",
     });

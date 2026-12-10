@@ -3,3 +3,7 @@ ignoredBuiltDependencies:
   - unrs-resolver
 onlyBuiltDependencies:
   - supabase
+# Security fixes for transitive dependencies (docs/security-checklist.md, Dependencies).
+overrides:
+  # exceljs pins unzipper ^0.10 (GHSA-2756-j7rr-9464, zip slip); 0.12.4 is fixed.
+  "exceljs>unzipper": ^0.12.4
