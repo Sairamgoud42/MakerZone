@@ -32,7 +32,12 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // The journey; it leaves its details in .flows-state.json.
+    { name: "journey", testMatch: "business-day.spec.ts", use: { ...devices["Desktop Chrome"] } },
+    // Only after the restore drill has replaced the database with a restored copy.
+    { name: "restored", testMatch: "after-restore.spec.ts", use: { ...devices["Desktop Chrome"] } },
+  ],
   webServer: {
     command: isCI ? `pnpm start --port ${PORT}` : `pnpm dev --port ${PORT}`,
     url: baseURL,

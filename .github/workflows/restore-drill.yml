@@ -1,0 +1,79 @@
+# Quarterly restore drill on real projects (requirements §8.N, NFR-12;
+# docs/runbooks/backup-restore.md). Run by hand from the Actions tab.
+#
+# Backs up the source project with scripts/backup/backup.sh, restores it into
+# a new, empty scratch project with restore.sh, and compares the two. The
+# backup holds customer data: it lives only on this runner, which is thrown
+# away afterwards, and is never uploaded as an artifact.
+#
+# Secrets, in the "restore-drill" environment (Settings → Environments):
+#   RESTORE_DRILL_SOURCE_DB_URL   the project to back up (session pooler URL)
+#   RESTORE_DRILL_SCRATCH_DB_URL  a new, empty project; restore.sh refuses any
+#                                 database that already has MakerZone tables
+name: Restore drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "What is being backed up (for the log), e.g. production or staging"
+        required: true
+        default: production
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    name: Back up ${{ inputs.source }} and restore it into the scratch project
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: restore-drill
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Install psql 17
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Back up the source
+        env:
+          SOURCE_DB_URL: ${{ secrets.RESTORE_DRILL_SOURCE_DB_URL }}
+        run: |
+          echo "started=$(date +%s)" >> "$GITHUB_ENV"
+          bash scripts/backup/backup.sh "$RUNNER_TEMP/backup" "$SOURCE_DB_URL"
+
+      # The source stays in use while it is backed up, so row counts may move;
+      # the structure must match exactly.
+      - name: Restore into the scratch project and compare
+        env:
+          SCRATCH_DB_URL: ${{ secrets.RESTORE_DRILL_SCRATCH_DB_URL }}
+        run: bash scripts/backup/restore.sh "$RUNNER_TEMP/backup" "$SCRATCH_DB_URL" --allow-row-changes
+
+      - name: Record the result
+        if: always()
+        run: |
+          {
+            echo "## Restore drill: ${{ inputs.source }}"
+            echo
+            echo "- Result: ${{ job.status }}"
+            echo "- Backup and restore took $(( ($(date +%s) - started) / 60 )) minutes (RTO target: 4 hours)"
+            echo "- Next: sign in to the scratch project's app, check the latest invoices, then delete the scratch data"
+            echo "- Log it in docs/runbooks/backup-restore.md → Drill log"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the backup from the runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/backup"

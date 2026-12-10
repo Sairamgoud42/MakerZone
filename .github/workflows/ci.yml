@@ -2,8 +2,8 @@
 # Jobs: app checks (lint, types, unit, build, E2E) · database (migrations,
 # pgTAP, generated types) · integration (API + RLS against a local Supabase
 # stack, §21.2 step 6) · E2E critical flows (Playwright against a build on the
-# local stack, §21.2 step 8). Deployments are done by Vercel's Git integration, not
-# by this workflow.
+# local stack, §21.2 step 8) and the restore drill. Deployments are done by
+# Vercel's Git integration, not by this workflow.
 name: CI
 
 on:
@@ -188,10 +188,13 @@ jobs:
         if: always()
         run: pnpm supabase stop --no-backup
 
+  # The journey, then the restore drill on the database it leaves behind
+  # (docs/runbooks/backup-restore.md): back it up, restore it into an empty
+  # stack, compare the two, and use the copy.
   flows:
-    name: E2E critical flows (local Supabase)
+    name: E2E critical flows and restore drill (local Supabase)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -224,6 +227,7 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
             echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
             echo "MAILPIT_URL=${MAILPIT_URL:-${INBUCKET_URL:-http://127.0.0.1:54324}}"
+            echo "DB_URL=$DB_URL"
           } >> "$GITHUB_ENV"
 
       - name: Build
@@ -234,6 +238,37 @@ jobs:
 
       - name: Critical flows
         run: pnpm test:flows
+
+      # The dumps come from Postgres 17 (pg_dump in the Supabase image); restore with the same.
+      - name: Install psql 17
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Back up the database
+        run: bash scripts/backup/backup.sh "$RUNNER_TEMP/backup" "$DB_URL"
+
+      # A new, empty project: the same stack with no migrations applied.
+      - name: Replace the stack with an empty one
+        run: |
+          pnpm supabase stop --no-backup
+          mkdir -p "$RUNNER_TEMP/empty/supabase"
+          cp supabase/config.jsonc "$RUNNER_TEMP/empty/supabase/"
+          pnpm supabase --workdir "$RUNNER_TEMP/empty" start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+          # The build has the first stack's URL and keys inlined; the new stack must answer to them.
+          eval "$(pnpm --silent supabase --workdir "$RUNNER_TEMP/empty" status -o env)"
+          if [ "$API_URL" != "$NEXT_PUBLIC_SUPABASE_URL" ] || [ "$PUBLISHABLE_KEY" != "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" ] || [ "$SECRET_KEY" != "$SUPABASE_SECRET_KEY" ]; then
+            echo "::error::The empty stack has a different URL or keys than the build."
+            exit 1
+          fi
+          psql "$DB_URL" -X -At -c "select count(*) from pg_tables where schemaname = 'public'"
+
+      - name: Restore the backup and compare
+        run: bash scripts/backup/restore.sh "$RUNNER_TEMP/backup" "$DB_URL"
+
+      - name: Use the restored database
+        run: pnpm test:flows:restored
 
       - name: Upload Playwright report
         if: failure()
