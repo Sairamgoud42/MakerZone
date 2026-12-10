@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
 // Auth pages without a real Supabase project: rendering, client-side
-// validation and navigation. Full sign-up / sign-in flows run against the dev
-// project (manual) until the CI database job gains Supabase Auth.
+// validation and navigation. The real sign-up (with its email) and sign-in run
+// in the critical flows against a local stack (tests/flows).
 
 test.describe("auth pages", () => {
   test("sign in validates the form before calling the server", async ({ page }) => {

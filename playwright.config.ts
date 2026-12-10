@@ -5,8 +5,10 @@ const baseURL = `http://localhost:${PORT}`;
 const isCI = Boolean(process.env.CI);
 
 /**
- * E2E tests (tests/e2e). Locally they start `next dev` (or reuse one already on
- * port 3100). In CI they run against a production build (`pnpm build` first).
+ * E2E smoke tests (tests/e2e): no database, placeholder env. Locally they start
+ * `next dev` (or reuse one already on port 3100). In CI they run against a
+ * production build (`pnpm build` first). The critical flows, which need a real
+ * Supabase, have their own config: playwright.flows.config.ts.
  */
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -20,7 +22,7 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
-  // Chromium only for now; add Firefox / WebKit / mobile projects with the E2E suite (Phase 8).
+  // Chromium only; add Firefox / WebKit / mobile projects when a browser-specific bug shows up.
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: isCI ? `pnpm start --port ${PORT}` : `pnpm dev --port ${PORT}`,

@@ -33,7 +33,8 @@ pnpm dev          # http://localhost:3000
 | `pnpm format:check` | Fail if any file is not formatted (CI uses) |
 | `pnpm test`         | Unit + component tests (Vitest, run once)   |
 | `pnpm test:watch`   | Vitest in watch mode                        |
-| `pnpm test:e2e`     | E2E tests (Playwright)                      |
+| `pnpm test:e2e`     | E2E smoke tests (Playwright, no database)   |
+| `pnpm test:flows`   | E2E critical flows (needs local Supabase)   |
 
 ## Testing
 
@@ -49,6 +50,19 @@ pnpm dev          # http://localhost:3000
   - With `CI=1` it runs `pnpm start` instead, so run `pnpm build` first.
   - One-time setup: `pnpm exec playwright install chromium`.
   - Next.js allows one `next dev` per project, so stop your own dev server first or start it with `pnpm dev --port 3100`.
+- **Critical flows** (`playwright.flows.config.ts`, tests in `tests/flows/`): the journeys in requirements §22, run against a real local Supabase.
+  - `business-day.spec.ts`, one journey through the UI:
+    1. sign up, and confirm the email (read from the local stack's Mailpit)
+    2. create the business on a Growth trial
+    3. book a new customer from the calendar
+    4. bill the appointment, and take the payment in cash
+    5. find the payment in the sales report
+    6. check the trial on the subscription page
+    7. sign out, and sign in again
+  - The catalogue (a service, a stylist and her hours) is set up through the API. The setup screens have their own tests.
+  - Booking must be later today, and billing waits for the appointment's day. So the test moves the business to a time zone where it is daytime when the test runs.
+  - The CI job "E2E critical flows" starts the stack, builds the app against it and serves it on port 3000, the Auth `site_url` the email links use. It needs Docker, so it doesn't run on dev machines.
+  - The booking portal journey comes with task 7.11. Paying for a subscription comes with self-service billing (CR).
 - **Tenant isolation** (§13.4 rule 9, the Phase 3 exit criterion) is covered three ways:
   - **pgTAP:** every tenant table, RLS and every function, as real users.
   - **The integration suite** (`tests/integration/tenant-isolation.test.ts`): two demo businesses whose members join through real invitations. It checks cross-business access through the API and PostgREST, header and cookie tampering, role escalation, read-only subscriptions, and suspended members and businesses.
@@ -1192,7 +1206,11 @@ In the code:
 8. build
 9. Playwright E2E against the build
 
-It uses placeholder env values and needs no secrets. Two more jobs start a local Supabase: one for migrations, pgTAP and generated types, and one for the API isolation tests.
+It uses placeholder env values and needs no secrets. Three more jobs start a local Supabase:
+
+- migrations, pgTAP and generated types
+- the API isolation tests
+- the E2E critical flows, against a build pointed at the stack (see [Testing](#testing))
 
 **Deployment** uses Vercel's Git integration: every PR gets a **Preview** deployment, and every merge to `main` deploys **Production**. Functions run in Mumbai (`bom1`, `vercel.json`). To roll back, use Instant Rollback in the Vercel dashboard.
 
