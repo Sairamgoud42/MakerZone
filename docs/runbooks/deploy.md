@@ -1,0 +1,132 @@
+# Deploying
+
+How MakerZone reaches staging and production, how to release, and how to roll back (requirements §21).
+
+**Status (2026-12-10):** the release pipeline is in the repo, but nothing has been released with it yet. There is no production project. The decisions under [Before the first release](#before-the-first-release) are open, and they need the owner's accounts.
+
+What runs today: Vercel's Git integration deploys every merge to `main`, on a Vercel project that uses the **dev** database. That is a demo, not production, and it must hold no real customer data.
+
+## Environments
+
+| Environment | App                              | Database                          | How changes arrive                                                            | Data      |
+| ----------- | -------------------------------- | --------------------------------- | ----------------------------------------------------------------------------- | --------- |
+| Local       | `pnpm dev`                       | Cloud **dev** project             | `pnpm db:push` by hand after pulling migrations                               | Synthetic |
+| CI          | GitHub Actions                   | Local Supabase stack per job      | Every PR and push (`ci.yml`)                                                  | Fixtures  |
+| Preview     | Vercel, one per PR               | Staging project (until then: dev) | Vercel's Git integration                                                      | Synthetic |
+| Staging     | Vercel, from `main`              | Staging project                   | **Staging** workflow: migrations after each push to `main`, then a smoke test | Synthetic |
+| Production  | Vercel, `app.<domain>` and sites | Production project, Mumbai        | **Release** workflow, run by hand                                             | Real      |
+
+Previews use the staging database, which only gets a PR's migrations once it is merged. A preview of a PR with new migrations therefore fails on the new parts until then. The dev project works the same way: after a merge that adds migrations, run `pnpm db:push`, or pages fail with "Something went wrong".
+
+## Before the first release
+
+These are the owner's decisions. The facts were checked against the vendors' pages on 2026-12-10.
+
+| Decision              | Options and costs                                                                                                                                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel plan           | **Pro**, $20/month, including one seat and $20 of usage. Vercel's Terms (§4): "You shall only use the Services under a Hobby plan for your personal or non-commercial use." Pro also allows crons every minute (Hobby: once a day), spend alerts, and unlimited custom domains per project (Hobby: 50). |
+| Production database   | Supabase **Pro**, $25/month, which includes the smallest compute size (Micro), in **Mumbai** (`ap-south-1`). The region cannot be changed later.                                                                                                                                                        |
+| Backups               | Daily backups come with Pro: kept 7 days, so up to 24 hours can be lost. **PITR** (7 days) costs about $100/month more and loses about 2 minutes at worst. The [backup runbook](backup-restore.md)'s target (RPO ≤ 5 minutes) needs PITR.                                                               |
+| Staging               | A second free Supabase project. The free plan allows 2 active projects and pauses a free project after a week without activity. Or no staging: previews keep using the dev project.                                                                                                                     |
+| Domain                | The platform domain, with `app.`, `admin.` and a wildcard `*.` for business sites. A wildcard on Vercel needs Vercel's nameservers, or `_acme-challenge` delegated to Vercel.                                                                                                                           |
+| Notification schedule | At least every 5 minutes. Either a Vercel Cron job (`crons` in `vercel.json`, Pro), or Supabase `pg_cron` + `pg_net`. See the [monitoring runbook](monitoring.md#setup).                                                                                                                                |
+| Email, errors         | Resend with the sending domain verified. Sentry's free plan ([monitoring runbook](monitoring.md#setup)).                                                                                                                                                                                                |
+
+## First release
+
+In this order. Each step is done once.
+
+1. **Supabase production project:**
+   - Create it in Mumbai on Pro. Turn on PITR if you chose it.
+   - Keep the database password in a password manager.
+   - Only the owner has the Owner role ([backup runbook](backup-restore.md#what-is-backed-up)).
+2. **Supabase settings:** follow the README ("Authentication", Supabase dashboard settings) and [security checklist → Before production](../security-checklist.md#before-production):
+   - URL configuration, with the Site URL = the app URL;
+   - password policy;
+   - email confirmation;
+   - custom SMTP through Resend (without it, Supabase sends only a few emails an hour);
+   - TOTP MFA;
+   - the rate limits.
+3. **Vercel:**
+   - **Pro.**
+   - Production environment variables:
+     - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (the production project);
+     - `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_PLATFORM_DOMAIN`;
+     - `NEXT_PUBLIC_SENTRY_DSN`, plus the Sentry build variables from the README;
+     - `RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET` (at least 16 random characters).
+   - Domains: `app.<domain>`, `admin.<domain>` and `*.<domain>`.
+   - The Release workflow refuses to run until every one of these variables is set.
+4. **The notification schedule** you chose, calling `/api/internal/notifications/dispatch` with `CRON_SECRET`.
+5. **GitHub → Settings → Environments → `production`:**
+   - secrets:
+     - `PRODUCTION_DB_URL` (the session pooler URL with the password);
+     - `VERCEL_TOKEN`;
+     - `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from `.vercel/project.json` after `vercel link`);
+   - variable: `PRODUCTION_URL` (for example `https://app.<domain>`).
+6. **Release** (below). The first release applies every migration. The platform catalogue (modules, plans, permissions) is part of the migrations.
+7. **The first Super Admin:**
+   1. Sign up on the app.
+   2. Put the production `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SECRET_KEY` in a file outside the repo.
+   3. Run:
+
+      ```sh
+      node --env-file=<that file> --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/grant-platform-admin.mts you@example.com
+      ```
+
+   4. Delete the file.
+8. **Only the Release workflow deploys production from now on.** Add this to `vercel.json` in a PR, so merging no longer deploys production by itself:
+
+   ```json
+   "git": { "deploymentEnabled": { "main": false } }
+   ```
+
+9. **Monitoring and backups:**
+   - the [monitoring setup](monitoring.md#setup);
+   - [before claiming backups](backup-restore.md#before-claiming-backups), with the first restore drill;
+   - one [key rotation](key-rotation.md) tested.
+10. **An end-to-end check by hand:**
+    1. Sign up a test business.
+    2. Book an appointment and bill it.
+    3. Confirm the emails arrive.
+    4. Close the test business in Super Admin.
+
+## Releasing
+
+Run **Actions → Release → Run workflow** on `main`, after the merge's CI is green. Running it is the approval. It stops at the first failure:
+
+1. It checks that CI passed for the commit, and that Vercel has every production variable.
+2. Vercel builds the release without giving it the domain. If the build fails, nothing has changed.
+3. **Checkpoint:** the job summary records the time (the PITR restore point) and the migrations about to run.
+4. The migrations are applied (`supabase db push`).
+5. The release gets the production domain (`vercel promote`).
+6. Smoke test (`scripts/deploy/smoke.sh`):
+   - `/api/health` reports the new commit;
+   - `/api/health/ready` answers 200;
+   - `/login` renders.
+
+**Migrations must work with the release before them.** The previous release keeps serving while they run, and it serves again if the app is rolled back. So change the schema in steps (expand → migrate → contract, §21.3):
+
+1. Add the new column or table.
+2. Backfill it.
+3. Release code that uses it.
+4. Drop the old one in a **later** release.
+
+Never rename or drop something in the same release that stops using it. Before a risky data migration, also take a logical backup (`scripts/backup/backup.sh`, [backup runbook](backup-restore.md)).
+
+## Rolling back
+
+- **The app:** Vercel → Deployments → Instant Rollback to the previous production deployment. The migrations stay, which is safe because they are backward compatible.
+- **A bad migration or bad data:** fix forward with a new migration and a release.
+- **Last resort:** PITR to the restore point in the release's job summary ([backup runbook → PITR in place](backup-restore.md#pitr-in-place)). Everything after that point is lost.
+- **A risky feature:** turn it off with its feature flag (Super Admin → Flags), without a release.
+
+## Staging
+
+To turn it on:
+
+1. Create the staging Supabase project and apply the same dashboard settings as production.
+2. In Vercel, point the **Preview** environment variables at it.
+3. GitHub → Settings → Environments → `staging`: add the secret `STAGING_DB_URL`, and optionally the variable `STAGING_URL` for the smoke test.
+4. Set the repository variable `STAGING_ENABLED` to `true`.
+
+From then on, the **Staging** workflow applies the migrations after every push to `main`. If `STAGING_URL` is set, it then waits up to 15 minutes for the staging app to report the commit and smoke tests it. A staging app that follows `main` needs a Vercel custom environment (Pro).
