@@ -1253,7 +1253,23 @@ It uses placeholder env values and needs no secrets. Three more jobs start a loc
 - the API isolation tests
 - the E2E critical flows, against a build pointed at the stack (see [Testing](#testing)), then the restore drill (see [Backups](#backups))
 
-**Deployment** uses Vercel's Git integration: every PR gets a **Preview** deployment, and every merge to `main` deploys **Production**. Functions run in Mumbai (`bom1`, `vercel.json`). To roll back, use Instant Rollback in the Vercel dashboard.
+**Deployment** ([docs/runbooks/deploy.md](docs/runbooks/deploy.md): environments, the decisions before the first release, releasing, rolling back). Functions run in Mumbai (`bom1`, `vercel.json`).
+
+- **Previews:** Vercel's Git integration gives every PR a Preview deployment.
+- **Today:** every merge to `main` also deploys Vercel **Production**. That project uses the dev database, so it is a demo with synthetic data only. There is no production project yet.
+- **Release** workflow (`.github/workflows/release.yml`, run by hand on `main`):
+  1. CI passed and the Vercel settings are complete
+  2. Vercel builds the release without the domain
+  3. checkpoint (restore point and pending migrations)
+  4. `supabase db push` to production
+  5. `vercel promote`
+  6. smoke test (`scripts/deploy/smoke.sh`)
+
+  It needs the `production` environment's secrets. Once it is in use, merges stop deploying production by themselves (`git.deploymentEnabled` in `vercel.json`).
+
+- **Staging** workflow (`.github/workflows/staging.yml`): after each push to `main`, it applies the migrations to the staging database and smoke tests the staging app. It is off until the repository variable `STAGING_ENABLED` is `true`.
+- **Rolling back:** Instant Rollback in Vercel. Migrations are backward compatible (expand → migrate → contract), so the previous release runs on the new schema.
+- **Secrets:** [docs/runbooks/key-rotation.md](docs/runbooks/key-rotation.md) says how to replace each one.
 
 **Monitoring** ([docs/runbooks/monitoring.md](docs/runbooks/monitoring.md): what is watched, the alert setup, what to do when one fires). No alert reaches anyone until its setup steps are done.
 

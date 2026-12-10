@@ -2,8 +2,9 @@
 # Jobs: app checks (lint, types, unit, build, E2E) · database (migrations,
 # pgTAP, generated types) · integration (API + RLS against a local Supabase
 # stack, §21.2 step 6) · E2E critical flows (Playwright against a build on the
-# local stack, §21.2 step 8) and the restore drill. Deployments are done by
-# Vercel's Git integration, not by this workflow.
+# local stack, §21.2 step 8) and the restore drill. Deployments are not done
+# here: release.yml releases production, staging.yml migrates staging, and
+# Vercel's Git integration builds previews (docs/runbooks/deploy.md).
 name: CI
 
 on:

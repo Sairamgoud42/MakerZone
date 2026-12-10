@@ -22,7 +22,7 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 | [CSRF](#csrf)                                           | Done       | SameSite cookies, Origin/Fetch-Metadata check in `route()`, strict JSON, Server Actions.                                                 |
 | [XSS](#xss)                                             | Done       | React escaping, CSP on every page, no tenant HTML or CSS.                                                                                |
 | [Secure file uploads](#secure-file-uploads)             | Partial    | Sniffing, size limits, private buckets, 5-minute signed URLs, tenant paths. No image re-encoding yet.                                    |
-| [Secrets](#secrets)                                     | Partial    | Env schema keeps secrets out of `NEXT_PUBLIC_`; secret scanning and rotation runbook are open.                                           |
+| [Secrets](#secrets)                                     | Partial    | Env schema keeps secrets out of `NEXT_PUBLIC_`; rotation runbook written; secret scanning and a tested rotation are open.                |
 | [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                    |
 | [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                |
 | [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                        |
@@ -144,7 +144,7 @@ Server Actions have Next.js's built-in Origin check.
 - **Vercel.** Variables are set per environment (Production and Preview), see the README.
 - **Not needed yet:** tenant secrets (payment or messaging credentials per tenant). When they arrive, keep them in **Supabase Vault**, not in tables.
 - **Action:** turn on GitHub **secret scanning** and **push protection** (Settings → Code security).
-- **Open:** a key rotation runbook (Supabase secret key, Resend, Sentry, cron secret). Write it together with the production deploy.
+- **Rotation:** [docs/runbooks/key-rotation.md](runbooks/key-rotation.md) covers every secret: where it lives, how to replace it without downtime, how to check. **Open:** test one rotation before go-live, and log it there.
 
 ## Service-role key
 
@@ -233,4 +233,4 @@ These need the project owner's accounts, so they are done in dashboards, not in 
    - Dependabot alerts and security updates
    - branch protection requiring CI (needs Pro or a public repo)
 4. **Domains:** HSTS includes subdomains, so every subdomain of the platform domain must serve HTTPS. Vercel does this for the domains it hosts.
-5. **Write the key rotation runbook**, and test one rotation, before go-live.
+5. **Test one key rotation** ([key rotation runbook](runbooks/key-rotation.md)) before go-live.

@@ -1,0 +1,157 @@
+# Release to production (requirements §21.2 step 10, §21.3, §21.4;
+# docs/runbooks/deploy.md). Run by hand from the Actions tab, on main: running
+# it is the manual approval.
+#
+#   1. CI passed for this commit, and Vercel has the production settings
+#   2. Vercel builds the release without giving it the domain (nothing has
+#      changed yet if the build fails)
+#   3. checkpoint: the restore point (time) and the migrations about to run
+#   4. the migrations are applied to the production database
+#   5. the build gets the production domain (vercel promote)
+#   6. smoke tests against the production app
+#
+# The migrations run while the previous release still serves, and stay if the
+# app is rolled back: each must work with both (expand → migrate → contract, §21.3).
+#
+# Environment "production" (Settings → Environments):
+#   secrets   PRODUCTION_DB_URL   the production database: session pooler URL, with the password
+#             VERCEL_TOKEN        a Vercel access token for the team that owns the project
+#             VERCEL_ORG_ID       from .vercel/project.json after `vercel link`
+#             VERCEL_PROJECT_ID   from the same file
+#   variable  PRODUCTION_URL      the app's URL, e.g. https://app.makerzone.in
+name: Release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  VERCEL_CLI: vercel@68.9.0
+
+jobs:
+  release:
+    name: Release to production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    env:
+      DB_URL: ${{ secrets.PRODUCTION_DB_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the release setup
+        run: |
+          missing=()
+          [ -n "$DB_URL" ] || missing+=("secret PRODUCTION_DB_URL")
+          [ -n "$VERCEL_TOKEN" ] || missing+=("secret VERCEL_TOKEN")
+          [ -n "$VERCEL_ORG_ID" ] || missing+=("secret VERCEL_ORG_ID")
+          [ -n "$VERCEL_PROJECT_ID" ] || missing+=("secret VERCEL_PROJECT_ID")
+          [ -n "$PRODUCTION_URL" ] || missing+=("variable PRODUCTION_URL")
+          if [ ${#missing[@]} -gt 0 ]; then
+            printf -v list '%s, ' "${missing[@]}"
+            echo "::error::The production environment is missing: ${list%, }. See docs/runbooks/deploy.md → First release."
+            exit 1
+          fi
+
+      - name: Check that CI passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --limit 1 \
+            --json conclusion --jq '.[0].conclusion // ""')
+          if [ "$conclusion" != success ]; then
+            echo "::error::CI has not passed for $GITHUB_SHA on main (latest run: ${conclusion:-none or still running}). Release once it is green."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Names only, and nothing is printed: the CLI lists values as "Encrypted",
+      # and this step keeps the list to itself. The CLI writes the table to stderr.
+      - name: Check the production settings in Vercel
+        run: |
+          names=$(pnpm dlx "$VERCEL_CLI" env ls -e production --token "$VERCEL_TOKEN" 2>&1 | awk '{ print $1 }')
+          missing=()
+          for name in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY SUPABASE_SECRET_KEY \
+            NEXT_PUBLIC_APP_URL NEXT_PUBLIC_PLATFORM_DOMAIN NEXT_PUBLIC_SENTRY_DSN \
+            RESEND_API_KEY EMAIL_FROM CRON_SECRET; do
+            grep -qx "$name" <<< "$names" || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            printf -v list '%s, ' "${missing[@]}"
+            echo "::error::Vercel's production environment is missing: ${list%, }. See docs/runbooks/deploy.md → First release."
+            exit 1
+          fi
+
+      - name: Build the release on Vercel (no domain yet)
+        id: build
+        run: |
+          url=$(pnpm dlx "$VERCEL_CLI" deploy --prod --skip-domain --yes --token "$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Built: $url"
+
+      - name: Checkpoint
+        run: |
+          echo "restore_point=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          pnpm --silent supabase db push --remote="$DB_URL" --dry-run 2>&1 | tee "$RUNNER_TEMP/pending.txt"
+
+      - name: Apply the migrations
+        id: migrate
+        run: pnpm --silent supabase db push --remote="$DB_URL" --yes
+
+      - name: Give the release the production domain
+        id: promote
+        env:
+          BUILT: ${{ steps.build.outputs.url }}
+        run: pnpm dlx "$VERCEL_CLI" promote "$BUILT" --yes --token "$VERCEL_TOKEN"
+
+      - name: Smoke test
+        run: bash scripts/deploy/smoke.sh "$PRODUCTION_URL" "$GITHUB_SHA"
+
+      - name: Record the release
+        if: always()
+        env:
+          BUILT: ${{ steps.build.outputs.url }}
+          MIGRATED: ${{ steps.migrate.outcome }}
+          PROMOTED: ${{ steps.promote.outcome }}
+        run: |
+          {
+            echo "## Release ${GITHUB_SHA:0:7}: ${{ job.status }}"
+            echo
+            echo "- Build: ${BUILT:-none}"
+            echo "- Restore point (before the migrations): ${restore_point:-not reached} UTC"
+            echo "- Migrations: ${MIGRATED:-skipped}. Production domain moved: ${PROMOTED:-skipped}"
+            if [ -s "$RUNNER_TEMP/pending.txt" ]; then
+              echo
+              echo '```'
+              grep -v '^\s*$' "$RUNNER_TEMP/pending.txt" | tail -40
+              echo '```'
+            fi
+            if [ "${{ job.status }}" != success ] && [ "$MIGRATED" = success ]; then
+              echo
+              echo "The migrations are applied. If the app misbehaves, roll back the app (Vercel → Instant Rollback),"
+              echo "then fix forward. See docs/runbooks/deploy.md → Rolling back."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

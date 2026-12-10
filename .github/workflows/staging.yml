@@ -1,0 +1,66 @@
+# Staging (requirements §21.2 step 9; docs/runbooks/deploy.md). After each push
+# to main, applies the new migrations to the staging database. If STAGING_URL
+# is set, it then smoke tests the staging app once that reports this commit.
+#
+# The migrations already passed CI on the pull request. They run before Vercel
+# has finished building main, so the new code finds its tables.
+#
+# Off until the repository variable STAGING_ENABLED is "true"
+# (Settings → Secrets and variables → Actions → Variables).
+# Environment "staging" (Settings → Environments):
+#   secret    STAGING_DB_URL   the staging database: session pooler URL, with the password
+#   variable  STAGING_URL      optional: the staging app's URL, for the smoke test
+name: Staging
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  staging:
+    name: Migrate and smoke test staging
+    if: vars.STAGING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    env:
+      DB_URL: ${{ secrets.STAGING_DB_URL }}
+      STAGING_URL: ${{ vars.STAGING_URL }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the staging setup
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "::error::The staging environment has no STAGING_DB_URL secret. See docs/runbooks/deploy.md → Staging."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply the migrations
+        run: pnpm --silent supabase db push --remote="$DB_URL" --yes
+
+      # Vercel builds main at the same time; allow it 15 minutes to go live.
+      - name: Smoke test
+        if: env.STAGING_URL != ''
+        env:
+          SMOKE_WAIT_SECONDS: "900"
+        run: bash scripts/deploy/smoke.sh "$STAGING_URL" "$GITHUB_SHA"
