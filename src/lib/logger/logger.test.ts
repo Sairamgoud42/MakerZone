@@ -1,6 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import * as Sentry from "@sentry/nextjs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { logger, runWithRequestContext, updateRequestContext } from ".";
+
+vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(Sentry.captureException).mockClear();
+  vi.mocked(Sentry.captureMessage).mockClear();
+});
 
 /** Captures what the logger writes to one console method, as parsed JSON lines. */
 function capture(method: "log" | "warn" | "error") {
@@ -76,5 +84,61 @@ describe("logger", () => {
     logger.info("login", { email: "a@b.c", password: "hunter2" });
 
     expect(lines()[0]).toMatchObject({ email: "a@b.c", password: "[REDACTED]" });
+  });
+});
+
+describe("logger → Sentry", () => {
+  it("reports an error line's Error as an exception, tagged with the request and business", () => {
+    capture("error");
+    const boom = new Error("boom");
+    runWithRequestContext({ requestId: "req-123456", method: "GET", route: "/api/x" }, () => {
+      updateRequestContext({ tenantId: "t1", userId: "u1" });
+      logger.error("request failed", { err: boom, error_code: "INTERNAL", api_key: "k" });
+    });
+
+    expect(Sentry.captureException).toHaveBeenCalledWith(boom, {
+      tags: {
+        log: "request failed",
+        request_id: "req-123456",
+        method: "GET",
+        route: "/api/x",
+        tenant_id: "t1",
+        error_code: "INTERNAL",
+      },
+      contexts: { log: { api_key: "[REDACTED]" } },
+    });
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it("never sends the user ID", () => {
+    capture("error");
+    runWithRequestContext({ requestId: "req-123456", method: "GET", route: "/api/x" }, () => {
+      updateRequestContext({ userId: "u1" });
+      logger.error("broken");
+    });
+
+    expect(JSON.stringify(vi.mocked(Sentry.captureMessage).mock.calls)).not.toContain("u1");
+  });
+
+  it("reports an error line without an Error as a message, with its fields", () => {
+    capture("error");
+    logger.error("notification dead", { notification_id: "n1", err: { message: "no" } });
+
+    expect(Sentry.captureMessage).toHaveBeenCalledWith("notification dead", {
+      level: "error",
+      tags: { log: "notification dead" },
+      contexts: { log: { notification_id: "n1", err: { message: "no" } } },
+    });
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it("does not report warn or info lines", () => {
+    capture("warn");
+    capture("log");
+    logger.warn("will retry", { err: new Error("flaky") });
+    logger.info("fine");
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
   });
 });

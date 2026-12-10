@@ -11,6 +11,7 @@ export {
   type PlatformRole,
 } from "./services/admin-context";
 export { getAdminDashboard, type AdminDashboard } from "./services/dashboard";
+export { checkReadiness, type Readiness } from "./services/health";
 export {
   getTenant,
   listTenants,

@@ -122,7 +122,7 @@ Use this when the project is gone, or for the quarterly drill. The same scripts 
 - [ ] The dashboard and reports show the same totals as before the incident, up to the restore point.
 - [ ] Files open (logos, attachments), or the ones that can't are listed.
 - [ ] `pnpm supabase migration list --remote` shows no missing migrations.
-- [ ] Sentry and the health check are green.
+- [ ] Sentry is quiet and `/api/health/ready` answers 200 ([monitoring runbook](monitoring.md#health-endpoints)).
 - [ ] The incident notes record: what happened, the restore point, the data lost (if any), how long it took (the RTO actually achieved), and the follow-ups.
 
 ## Files (Storage objects)
@@ -146,6 +146,7 @@ The CI job "E2E critical flows and restore drill" (`.github/workflows/ci.yml`) r
 3. It stops the stack and starts an **empty** one: the same Supabase services with no migrations, standing in for a new project.
 4. `restore.sh` restores the backup and compares it with the source's fingerprint. Any difference fails the build.
 5. `tests/flows/after-restore.spec.ts` runs against the restored copy:
+   - `/api/health/ready` answers 200: the database and the notification queue are fine
    - the owner signs in with the password set before the backup
    - the sale is in the reports
    - a new appointment is billed, and its invoice takes the **next** number

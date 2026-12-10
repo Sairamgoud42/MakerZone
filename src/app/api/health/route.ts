@@ -1,5 +1,5 @@
 // Liveness check (requirements §8.O) for uptime monitors and post-deploy smoke tests.
-// It does not touch the database; `/api/health/ready` (DB + queue) comes with Phase 2.
+// It does not touch the database; `/api/health/ready` checks the database and queue.
 import { publicEnv } from "@/lib/env/public";
 import { route } from "@/lib/http";
 
