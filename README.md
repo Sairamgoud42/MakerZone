@@ -22,19 +22,20 @@ pnpm dev          # http://localhost:3000
 
 ## Scripts
 
-| Command             | Purpose                                     |
-| ------------------- | ------------------------------------------- |
-| `pnpm dev`          | Start the dev server                        |
-| `pnpm build`        | Production build                            |
-| `pnpm start`        | Run the production build                    |
-| `pnpm lint`         | ESLint (incl. architecture boundaries)      |
-| `pnpm typecheck`    | TypeScript check (no emit)                  |
-| `pnpm format`       | Format everything with Prettier             |
-| `pnpm format:check` | Fail if any file is not formatted (CI uses) |
-| `pnpm test`         | Unit + component tests (Vitest, run once)   |
-| `pnpm test:watch`   | Vitest in watch mode                        |
-| `pnpm test:e2e`     | E2E smoke tests (Playwright, no database)   |
-| `pnpm test:flows`   | E2E critical flows (needs local Supabase)   |
+| Command                    | Purpose                                     |
+| -------------------------- | ------------------------------------------- |
+| `pnpm dev`                 | Start the dev server                        |
+| `pnpm build`               | Production build                            |
+| `pnpm start`               | Run the production build                    |
+| `pnpm lint`                | ESLint (incl. architecture boundaries)      |
+| `pnpm typecheck`           | TypeScript check (no emit)                  |
+| `pnpm format`              | Format everything with Prettier             |
+| `pnpm format:check`        | Fail if any file is not formatted (CI uses) |
+| `pnpm test`                | Unit + component tests (Vitest, run once)   |
+| `pnpm test:watch`          | Vitest in watch mode                        |
+| `pnpm test:e2e`            | E2E smoke tests (Playwright, no database)   |
+| `pnpm test:flows`          | E2E critical flows (needs local Supabase)   |
+| `pnpm test:flows:restored` | The check after the restore drill (CI)      |
 
 ## Testing
 
@@ -61,7 +62,14 @@ pnpm dev          # http://localhost:3000
     7. sign out, and sign in again
   - The catalogue (a service, a stylist and her hours) is set up through the API. The setup screens have their own tests.
   - Booking must be later today, and billing waits for the appointment's day. So the test moves the business to a time zone where it is daytime when the test runs.
-  - The CI job "E2E critical flows" starts the stack, builds the app against it and serves it on port 3000, the Auth `site_url` the email links use. It needs Docker, so it doesn't run on dev machines.
+  - The CI job "E2E critical flows and restore drill" starts the stack, builds the app against it and serves it on port 3000, the Auth `site_url` the email links use. It needs Docker, so it doesn't run on dev machines.
+  - The journey leaves its details in `.flows-state.json`. After it, the same job runs the restore drill:
+    1. back up the database
+    2. restore it into an empty stack and compare the two
+    3. run `after-restore.spec.ts` against the copy: sign in, find the sale, and bill the next appointment, whose invoice takes the next number
+
+    See [Backups](#backups).
+
   - The booking portal journey comes with task 7.11. Paying for a subscription comes with self-service billing (CR).
 - **Tenant isolation** (§13.4 rule 9, the Phase 3 exit criterion) is covered three ways:
   - **pgTAP:** every tenant table, RLS and every function, as real users.
@@ -1192,6 +1200,24 @@ In the code:
   - Dependabot opens weekly update PRs (`.github/dependabot.yml`).
   - Overrides for vulnerable transitive packages live in `pnpm-workspace.yaml`.
 
+## Backups
+
+[docs/runbooks/backup-restore.md](docs/runbooks/backup-restore.md) covers:
+
+- the targets: RPO ≤ 5 minutes with PITR, RTO ≤ 4 hours
+- what is backed up, and what isn't (the files in Storage)
+- which restore to choose, step by step
+- the quarterly drill and its log
+- what must be in place before backups can be claimed
+
+There is no production project yet, so **production backups are not in place**.
+
+- **Scripts** (`scripts/backup/`), used by the drills and for a manual backup before a risky change:
+  - `backup.sh <dir> <db-url>` dumps roles, schema, data and the migration history. It adds what the CLI's dump leaves out: our `storage.objects` policies, the sign-up trigger on `auth.users`, and the default privileges. It ends with a fingerprint
+  - `restore.sh <dir> <db-url>` restores into a new, empty project in one transaction (it refuses a database that has our tables), then compares the result with the fingerprint
+- **CI drill:** on every PR, after the critical journey, CI backs up the database, restores it into an empty stack, compares the two, and keeps using the copy (see [Testing](#testing)).
+- **Quarterly drill:** the **Restore drill** workflow (`.github/workflows/restore-drill.yml`), run by hand. It backs up a real project and restores it into a scratch one. It needs the `restore-drill` environment's secrets, and the backup never leaves the runner.
+
 ## CI, deployment & monitoring
 
 **CI** (`.github/workflows/ci.yml`) runs on every PR and every push to `main`. The first job runs these checks:
@@ -1210,7 +1236,7 @@ It uses placeholder env values and needs no secrets. Three more jobs start a loc
 
 - migrations, pgTAP and generated types
 - the API isolation tests
-- the E2E critical flows, against a build pointed at the stack (see [Testing](#testing))
+- the E2E critical flows, against a build pointed at the stack (see [Testing](#testing)), then the restore drill (see [Backups](#backups))
 
 **Deployment** uses Vercel's Git integration: every PR gets a **Preview** deployment, and every merge to `main` deploys **Production**. Functions run in Mumbai (`bom1`, `vercel.json`). To roll back, use Instant Rollback in the Vercel dashboard.
 

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { formatMoney } from "@/modules/core/catalog";
 
-import { daytimeSlot, emailLink, expectOk } from "./support";
+import { daytimeSlot, emailLink, expectOk, saveJourney } from "./support";
 
 /*
  * The critical journey (requirements §22): a new owner signs up, creates the
@@ -47,13 +47,14 @@ test("a new business signs up, books, bills, takes payment and sees it in report
 
   const slot = daytimeSlot();
   let serviceId = "";
+  let branchId = "";
 
   await test.step("set up a service and a stylist (API)", async () => {
     await expectOk(await api.patch("/api/v1/business/settings", { data: { timezone: slot.zone } }));
     const branches = (await (await expectOk(await api.get("/api/v1/branches"))).json()) as {
       data: { id: string }[];
     };
-    const branchId = branches.data[0]!.id;
+    branchId = branches.data[0]!.id;
 
     const staff = (await (
       await expectOk(
@@ -105,6 +106,8 @@ test("a new business signs up, books, bills, takes payment and sees it in report
     await expect(page.getByText(`Booked ${customer}`)).toBeVisible();
   });
 
+  let invoiceId = "";
+
   await test.step("bill the appointment", async () => {
     await page
       .getByRole("button", { name: new RegExp(`^${slot.time} to .*${customer}`) })
@@ -117,6 +120,7 @@ test("a new business signs up, books, bills, takes payment and sees it in report
     const invoice = details.getByRole("region", { name: "Invoice" });
     await invoice.getByRole("link", { name: "Open invoice" }).click();
     await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]{36}$/);
+    invoiceId = page.url().split("/").pop()!;
   });
 
   let paid = "";
@@ -153,5 +157,39 @@ test("a new business signs up, books, bills, takes payment and sees it in report
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
+  // For the restore drill (CI backs up this database, restores it into an empty
+  // stack, then runs after-restore.spec.ts against the copy).
+  const customers = (await (
+    await expectOk(await api.get(`/api/v1/customers?${new URLSearchParams({ q: customer })}`))
+  ).json()) as { items: { id: string }[] };
+  const customerId = customers.items[0]!.id;
+  const day = 24 * 60 * 60 * 1000;
+  const appointments = (await (
+    await expectOk(
+      await api.get(
+        `/api/v1/appointments?${new URLSearchParams({
+          from: new Date(Date.now() - day).toISOString(),
+          to: new Date(Date.now() + 2 * day).toISOString(),
+          customerId,
+        })}`,
+      ),
+    )
+  ).json()) as { data: { startAt: string }[] };
+  const invoice = (await (
+    await expectOk(await api.get(`/api/v1/invoices/${invoiceId}`))
+  ).json()) as {
+    invoiceNumber: string;
+  };
+  saveJourney({
+    email,
+    password,
+    branchId,
+    serviceId,
+    customerId,
+    firstStartAt: appointments.data[0]!.startAt,
+    invoiceNumber: invoice.invoiceNumber,
+    paid: Number(paid),
   });
 });

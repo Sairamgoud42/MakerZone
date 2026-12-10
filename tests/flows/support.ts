@@ -1,7 +1,36 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { expect, type APIResponse } from "@playwright/test";
 
 /** The local stack's mail catcher (supabase/config.jsonc → local_smtp). */
 const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+
+/** What the journey leaves in the database, for the check after the restore drill. */
+export interface JourneyState {
+  email: string;
+  password: string;
+  branchId: string;
+  serviceId: string;
+  customerId: string;
+  /** The billed appointment's start (an instant). */
+  firstStartAt: string;
+  invoiceNumber: string;
+  paid: number;
+}
+
+const STATE_FILE = resolve(process.env.FLOWS_STATE_FILE ?? ".flows-state.json");
+
+export function saveJourney(state: JourneyState): void {
+  writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
+}
+
+export function loadJourney(): JourneyState {
+  if (!existsSync(STATE_FILE)) {
+    throw new Error(`${STATE_FILE} is missing: run the journey (business-day.spec.ts) first.`);
+  }
+  return JSON.parse(readFileSync(STATE_FILE, "utf8")) as JourneyState;
+}
 
 interface MailpitSearch {
   messages: { ID: string }[];

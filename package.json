@@ -20,7 +20,8 @@
     "test:watch": "vitest",
     "test:integration": "vitest run --project integration",
     "test:e2e": "playwright test",
-    "test:flows": "playwright test -c playwright.flows.config.ts",
+    "test:flows": "playwright test -c playwright.flows.config.ts --project=journey",
+    "test:flows:restored": "playwright test -c playwright.flows.config.ts --project=restored",
     "db:test": "supabase test db",
     "admin:grant": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/grant-platform-admin.mts",
     "db:catalog": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-platform-catalog.mts"
