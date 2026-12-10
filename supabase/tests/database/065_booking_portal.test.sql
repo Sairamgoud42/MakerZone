@@ -155,14 +155,14 @@ select is(public.portal_business(pg_temp.id('t2')) -> 'branches', '[]'::jsonb,
 
 -- A branch's own rules can turn it off there.
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000006501'); end $$;
-do $ begin
+do $$ begin
   perform public.set_booking_policy(pg_temp.id('t1'), '{"online_booking": false}', pg_temp.id('main'));
-end $;
+end $$;
 reset role;
 select is(public.portal_business(pg_temp.id('t1')) -> 'branches', '[]'::jsonb,
   'Main with its own rules (off): nothing to book');
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000006501'); end $$;
-do $ begin perform public.clear_booking_policy(pg_temp.id('t1'), pg_temp.id('main')); end $;
+do $$ begin perform public.clear_booking_policy(pg_temp.id('t1'), pg_temp.id('main')); end $$;
 reset role;
 
 -- ── Free times ─────────────────────────────────────────────────────────────
