@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { formatMoney } from "@/modules/core/catalog";
+
 import { daytimeSlot, emailLink, expectOk } from "./support";
 
 /*
@@ -134,9 +136,8 @@ test("a new business signs up, books, bills, takes payment and sees it in report
     await page.goto("/reports?report=sales");
     const methods = page.getByRole("table", { name: "Payment methods" });
     const cash = methods.getByRole("row").filter({ hasText: "Cash" });
-    await expect(cash).toContainText(
-      Number(paid).toLocaleString("en-IN", { minimumFractionDigits: 2 }),
-    );
+    // Payments, then amount, written the way the app writes money ("₹500", "₹590.50").
+    await expect(cash.getByRole("cell")).toHaveText(["1", formatMoney(Number(paid))]);
   });
 
   await test.step("see the trial on the subscription page", async () => {
