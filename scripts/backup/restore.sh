@@ -25,7 +25,8 @@ db_url=$2
 allow_row_changes=${3:-}
 here=$(cd "$(dirname "$0")" && pwd)
 
-for file in roles.sql schema.sql data.sql storage-policies.sql fingerprint.txt; do
+for file in roles.sql schema.sql data.sql history-schema.sql history-data.sql \
+  storage-policies.sql fingerprint.txt; do
   [ -f "$dir/$file" ] || { echo "$dir/$file is missing: not a backup.sh backup." >&2; exit 1; }
 done
 
@@ -39,8 +40,10 @@ started=$(date +%s)
 psql "$db_url" -X -q -v ON_ERROR_STOP=1 --single-transaction \
   -f "$dir/roles.sql" \
   -f "$dir/schema.sql" \
+  -f "$dir/history-schema.sql" \
   -c "set session_replication_role = replica" \
   -f "$dir/data.sql" \
+  -f "$dir/history-data.sql" \
   -f "$dir/storage-policies.sql"
 echo "Restored in $(( $(date +%s) - started ))s."
 

@@ -1213,7 +1213,7 @@ In the code:
 There is no production project yet, so **production backups are not in place**.
 
 - **Scripts** (`scripts/backup/`), used by the drills and for a manual backup before a risky change:
-  - `backup.sh <dir> <db-url>` dumps roles, schema and data, our `storage.objects` policies (which the CLI's dump leaves out), and a fingerprint
+  - `backup.sh <dir> <db-url>` dumps roles, schema, data and the migration history, our `storage.objects` policies (which the CLI's dump leaves out), and a fingerprint
   - `restore.sh <dir> <db-url>` restores into a new, empty project in one transaction (it refuses a database that has our tables), then compares the result with the fingerprint
 - **CI drill:** on every PR, after the critical journey, CI backs up the database, restores it into an empty stack, compares the two, and keeps using the copy (see [Testing](#testing)).
 - **Quarterly drill:** the **Restore drill** workflow (`.github/workflows/restore-drill.yml`), run by hand. It backs up a real project and restores it into a scratch one. It needs the `restore-drill` environment's secrets, and the backup never leaves the runner.

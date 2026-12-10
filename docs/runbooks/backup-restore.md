@@ -72,8 +72,13 @@ Use this when the project is gone, or for the quarterly drill. The same scripts 
    bash scripts/backup/backup.sh ./backup "<source db url>"
    ```
 
-   It writes `roles.sql`, `schema.sql`, `data.sql`, `storage-policies.sql` and `fingerprint.txt`.
-   - `storage-policies.sql` exists because the CLI's schema dump skips Supabase's own schemas, and with them our policies on `storage.objects`, which keep each business's files apart.
+   It follows Supabase's "Backup and restore using the CLI" guide, and writes:
+   - `roles.sql`, `schema.sql` and `data.sql`. The data leaves out Supabase's vector-bucket tables, as the guide does.
+   - `history-schema.sql` and `history-data.sql`: the migration history, which the main dumps leave out.
+   - `storage-policies.sql`: the CLI's schema dump skips Supabase's own schemas, and with them our policies on `storage.objects`, which keep each business's files apart.
+   - `fingerprint.txt`: what the restore is compared with.
+
+   It also comments out the lines the guide says a new project refuses (`OWNER TO "supabase_admin"`, and the `cli_login_postgres` grant).
    - Running it needs Docker and psql 17. On a machine without them, use the **Restore drill** workflow (Actions tab), which does the same on a GitHub runner.
 
 2. **Create a new Supabase project** in the right region (Mumbai for production). Don't run the migrations: the backup brings the schema.
@@ -97,7 +102,7 @@ Use this when the project is gone, or for the quarterly drill. The same scripts 
 
 5. **Point the app at it:** in Vercel, update `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`, then redeploy. The `NEXT_PUBLIC_` values are built into the app, so a redeploy is needed.
 
-6. **Link the CLI** to the new project (`pnpm db:link` with the new ref). Run `pnpm supabase migration list --remote`: the migration history comes with the data, so it should show every migration as applied.
+6. **Link the CLI** to the new project (`pnpm db:link` with the new ref). Run `pnpm supabase migration list --remote`: the backup brings the migration history, so it should show every migration as applied.
 
 ### Checks after any restore
 
