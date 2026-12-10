@@ -205,7 +205,7 @@ select is(
   (select count(*)::int from audit.logs where tenant_id = pg_temp.id('t1') and action = 'customer.created'),
   1, 'and the new customer');
 select results_eq(
-  $$ select recipient_email, payload ->> 'customer_name', payload ->> 'time', payload ->> 'services'
+  $$ select recipient_email::text, payload ->> 'customer_name', payload ->> 'time', payload ->> 'services'
      from public.notifications where tenant_id = pg_temp.id('t1') and event_key = 'booking.received' $$,
   $$ values ('ravi@example.com', 'Ravi Kumar', '10:00 AM', 'Cut') $$,
   'the customer is emailed that the request is in');
