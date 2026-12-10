@@ -11,8 +11,13 @@
 #   history-schema.sql    the migration history table (supabase_migrations), which
 #   history-data.sql      the main dumps leave out: without it, the restored
 #                         project would not know which migrations it has
-#   storage-policies.sql  our policies on storage.objects: the CLI's schema dump
-#                         leaves out Supabase's managed schemas, and these with them
+#   extensions.sql        the source's extensions, created first (extensions.sql)
+#   default-privileges.sql  the source's default grants on new objects, applied
+#                         before the schema so restored objects get the source's
+#                         grants, not a new project's (default-privileges.sql)
+#   supabase-schemas.sql  what we add to Supabase's auth and storage schemas
+#                         (storage policies, the sign-up trigger): the CLI's
+#                         schema dump leaves those schemas out
 #   fingerprint.txt       what restore.sh must bring back (fingerprint.sql)
 #
 # Needs Docker (the Supabase CLI runs pg_dump in a container) and psql 17.
@@ -37,7 +42,9 @@ dump -f "$out/schema.sql"
 dump --data-only --use-copy -x storage.buckets_vectors -x storage.vector_indexes -f "$out/data.sql"
 dump --schema supabase_migrations -f "$out/history-schema.sql"
 dump --schema supabase_migrations --data-only --use-copy -f "$out/history-data.sql"
-psql "$db_url" -X -q -At -v ON_ERROR_STOP=1 -f "$here/storage-policies.sql" > "$out/storage-policies.sql"
+for part in extensions default-privileges supabase-schemas; do
+  psql "$db_url" -X -q -At -v ON_ERROR_STOP=1 -f "$here/$part.sql" > "$out/$part.sql"
+done
 psql "$db_url" -X -q -At -v ON_ERROR_STOP=1 -f "$here/fingerprint.sql" > "$out/fingerprint.txt"
 
 # Lines a new project refuses (Supabase's guide: comment them out). Hosted

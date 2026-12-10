@@ -75,11 +75,21 @@ Use this when the project is gone, or for the quarterly drill. The same scripts 
    It follows Supabase's "Backup and restore using the CLI" guide, and writes:
    - `roles.sql`, `schema.sql` and `data.sql`. The data leaves out Supabase's vector-bucket tables, as the guide does.
    - `history-schema.sql` and `history-data.sql`: the migration history, which the main dumps leave out.
-   - `storage-policies.sql`: the CLI's schema dump skips Supabase's own schemas, and with them our policies on `storage.objects`, which keep each business's files apart.
+   - `supabase-schemas.sql`: what our migrations add to Supabase's own `auth` and `storage` schemas, which the CLI's schema dump skips. That is our policies on `storage.objects`, which keep each business's files apart, and the `on_auth_user_created` trigger, which sets up each new sign-up.
+   - `extensions.sql` and `default-privileges.sql`: see the note below.
    - `fingerprint.txt`: what the restore is compared with.
 
    It also comments out the lines the guide says a new project refuses (`OWNER TO "supabase_admin"`, and the `cli_login_postgres` grant).
-   - Running it needs Docker and psql 17. On a machine without them, use the **Restore drill** workflow (Actions tab), which does the same on a GitHub runner.
+
+   Running it needs Docker and psql 17. On a machine without them, use the **Restore drill** workflow (Actions tab), which does the same on a GitHub runner.
+
+   **Why the default privileges matter.**
+   - A new Supabase project gives `anon`, `authenticated` and `service_role` every privilege on each new table and function in `public`. Our first migrations take that away: `anon` gets nothing, and no function is callable until a migration grants it.
+   - The dump's GRANT lines assume objects start with no grants. Restored into a new project as-is, every table would be open to `anon`, and every function callable by it. The first CI drill showed exactly that.
+   - So `restore.sh` does it in this order:
+     1. creates the extensions under the new project's own defaults, as our first migration did
+     2. replaces the new project's default privileges with the source's
+     3. only then loads the schema
 
 2. **Create a new Supabase project** in the right region (Mumbai for production). Don't run the migrations: the backup brings the schema.
 
@@ -91,7 +101,7 @@ Use this when the project is gone, or for the quarterly drill. The same scripts 
 
    - It runs in one transaction, so it restores everything or nothing.
    - It refuses a database that already has MakerZone tables, so it can't overwrite a live one.
-   - Then it compares the new database with `fingerprint.txt`: rows per table, tables and row-level security, policies, functions and who may call them, triggers, indexes, constraints, grants, sequences and extensions.
+   - Then it compares the new database with `fingerprint.txt`: rows per table, tables and row-level security, policies, functions and who may call them, triggers, indexes, constraints, grants, default privileges, sequences, and extensions with how many of their functions signed-in users can call.
    - Add `--allow-row-changes` when the source was in use during the backup. Then only the structure must match.
 
 4. **Set up the new project** like the old one. A restore doesn't carry these over:
@@ -141,7 +151,7 @@ The CI job "E2E critical flows and restore drill" (`.github/workflows/ci.yml`) r
    - a new appointment is billed, and its invoice takes the **next** number
    - the reports count the new invoice, so the summary triggers work again
 
-What it proves: the scripts work, the backup holds everything a restore needs (auth users, our storage policies and the migration history included), and the app runs on the copy.
+What it proves: the scripts work, the backup holds everything a restore needs (auth users, our storage policies, the sign-up trigger, the grants and the migration history included), and the app runs on the copy.
 
 What it doesn't prove:
 

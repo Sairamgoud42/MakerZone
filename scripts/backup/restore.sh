@@ -26,7 +26,7 @@ allow_row_changes=${3:-}
 here=$(cd "$(dirname "$0")" && pwd)
 
 for file in roles.sql schema.sql data.sql history-schema.sql history-data.sql \
-  storage-policies.sql fingerprint.txt; do
+  extensions.sql default-privileges.sql supabase-schemas.sql fingerprint.txt; do
   [ -f "$dir/$file" ] || { echo "$dir/$file is missing: not a backup.sh backup." >&2; exit 1; }
 done
 
@@ -36,15 +36,27 @@ if [ "$existing" = "t" ]; then
   exit 1
 fi
 
+# Order matters:
+#   1. roles
+#   2. extensions, under the new project's own defaults (as our first migration
+#      created them), so their functions stay callable
+#   3. the source's default grants in place of the new project's, so objects
+#      created next get the source's grants (anon gets nothing, and so on)
+#   4. schema and migration history
+#   5. rows, with triggers quiet
+#   6. what we add to auth and storage: policies, the sign-up trigger
 started=$(date +%s)
 psql "$db_url" -X -q -v ON_ERROR_STOP=1 --single-transaction \
   -f "$dir/roles.sql" \
+  -f "$dir/extensions.sql" \
+  -f "$here/reset-default-privileges.sql" \
+  -f "$dir/default-privileges.sql" \
   -f "$dir/schema.sql" \
   -f "$dir/history-schema.sql" \
   -c "set session_replication_role = replica" \
   -f "$dir/data.sql" \
   -f "$dir/history-data.sql" \
-  -f "$dir/storage-policies.sql"
+  -f "$dir/supabase-schemas.sql"
 echo "Restored in $(( $(date +%s) - started ))s."
 
 after=$(mktemp)

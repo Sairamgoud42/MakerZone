@@ -88,13 +88,33 @@ where table_schema in ('public', 'platform', 'audit', 'app_private')
 group by table_schema, table_name, grantee
 order by 1;
 
+-- Default privileges on what postgres creates (migrations): new objects must
+-- not be exposed to the API roles by accident.
+select format('default %s %s %s', coalesce(n.nspname, '*'), d.defaclobjtype,
+  array_to_string(array(
+    select case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee) end
+      || ':' || a.privilege_type
+    from aclexplode(d.defaclacl) a
+    order by 1), ','))
+from pg_default_acl d
+left join pg_namespace n on n.oid = d.defaclnamespace
+where d.defaclrole = 'postgres'::regrole
+order by 1;
+
 -- Sequences and where they stand.
 select format('sequence %s.%s %s', schemaname, sequencename, coalesce(last_value::text, 'unused'))
 from pg_sequences
 where schemaname in ('public', 'platform', 'audit', 'app_private')
 order by 1;
 
--- Extensions.
-select format('extension %s %s', extname, extversion)
-from pg_extension
+-- Extensions, and how many of their functions the API can call (citext's
+-- comparisons must stay callable by signed-in users). No versions: a new
+-- project may come with newer ones.
+select format('extension %s functions=%s callable_by_authenticated=%s', e.extname,
+  count(p.oid), count(p.oid) filter (where has_function_privilege('authenticated', p.oid, 'EXECUTE')))
+from pg_extension e
+left join pg_depend d
+  on d.refobjid = e.oid and d.deptype = 'e' and d.classid = 'pg_proc'::regclass
+left join pg_proc p on p.oid = d.objid
+group by e.extname
 order by 1;
