@@ -1,7 +1,8 @@
 # CI for every pull request and every push to main (requirements §21.2).
 # Jobs: app checks (lint, types, unit, build, E2E) · database (migrations,
 # pgTAP, generated types) · integration (API + RLS against a local Supabase
-# stack, §21.2 step 6). Deployments are done by Vercel's Git integration, not
+# stack, §21.2 step 6) · E2E critical flows (Playwright against a build on the
+# local stack, §21.2 step 8). Deployments are done by Vercel's Git integration, not
 # by this workflow.
 name: CI
 
@@ -182,6 +183,65 @@ jobs:
 
       - name: Integration tests
         run: pnpm test:integration
+
+      - name: Stop local Supabase
+        if: always()
+        run: pnpm supabase stop --no-backup
+
+  flows:
+    name: E2E critical flows (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # Postgres + Auth + PostgREST + Storage, and Mailpit for the sign-up email.
+      - name: Start local Supabase
+        run: pnpm supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      # The build inlines NEXT_PUBLIC_*, so point it at the local stack before building.
+      # NEXT_PUBLIC_APP_URL keeps its default (http://localhost:3000), Auth's site_url.
+      - name: Point the app at the local stack
+        run: |
+          eval "$(pnpm --silent supabase status -o env)"
+          if [ -z "${PUBLISHABLE_KEY:-}" ] || [ -z "${SECRET_KEY:-}" ]; then
+            echo "::error::supabase status did not report PUBLISHABLE_KEY / SECRET_KEY"
+            pnpm --silent supabase status -o env | sed 's/=.*/=…/'
+            exit 1
+          fi
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+            echo "MAILPIT_URL=${MAILPIT_URL:-${INBUCKET_URL:-http://127.0.0.1:54324}}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: pnpm build
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Critical flows
+        run: pnpm test:flows
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-flows
+          path: playwright-report-flows/
+          retention-days: 7
 
       - name: Stop local Supabase
         if: always()
