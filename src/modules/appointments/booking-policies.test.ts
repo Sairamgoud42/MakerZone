@@ -27,6 +27,7 @@ describe("bookingPolicySchema", () => {
         maxReschedules: 1,
         slotIntervalMin: "10",
         reminderHours: "2",
+        onlineBooking: true,
       }),
     ).toEqual({
       minAdvanceMin: 30,
@@ -35,6 +36,7 @@ describe("bookingPolicySchema", () => {
       maxReschedules: 1,
       slotIntervalMin: 10,
       reminderHours: 2,
+      onlineBooking: true,
     });
     expect(bookingPolicySchema.parse({})).toEqual({});
   });
@@ -48,6 +50,7 @@ describe("bookingPolicySchema", () => {
           maxReschedules: 21,
           slotIntervalMin: 25,
           reminderHours: 169,
+          onlineBooking: "yes",
         }),
       ),
     ).toEqual([
@@ -56,6 +59,7 @@ describe("bookingPolicySchema", () => {
       "maxReschedules: Use 0 to 20.",
       "slotIntervalMin: Choose 5, 10, 15, 20, 30 or 60 minutes.",
       "reminderHours: Use 0 to 168 hours (7 days).",
+      "onlineBooking: Use true or false.",
     ]);
     expect(bookingPolicySchema.safeParse({ depositType: "fixed" }).success).toBe(false);
   });
@@ -136,6 +140,7 @@ describe("describing the rules", () => {
         maxReschedules: 0,
         slotIntervalMin: 30,
         reminderHours: 0,
+        onlineBooking: true,
       }),
     ).toEqual([
       "Customers can book online up to 1 day ahead.",

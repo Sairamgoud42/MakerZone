@@ -20,7 +20,7 @@ import { appointmentsError } from "./errors";
 type Client = SupabaseClient<Database>;
 
 const COLUMNS =
-  "id, branch_id, version, min_advance_min, max_advance_days, cancel_cutoff_hours, reschedule_cutoff_hours, max_reschedules, slot_interval_min, reminder_hours";
+  "id, branch_id, version, min_advance_min, max_advance_days, cancel_cutoff_hours, reschedule_cutoff_hours, max_reschedules, slot_interval_min, reminder_hours, online_booking";
 
 type Row = Pick<
   Database["public"]["Tables"]["booking_policies"]["Row"],
@@ -34,6 +34,7 @@ type Row = Pick<
   | "max_reschedules"
   | "slot_interval_min"
   | "reminder_hours"
+  | "online_booking"
 >;
 
 const toPolicy = (r: Row): BookingPolicy => ({
@@ -47,6 +48,7 @@ const toPolicy = (r: Row): BookingPolicy => ({
   maxReschedules: r.max_reschedules,
   slotIntervalMin: r.slot_interval_min,
   reminderHours: r.reminder_hours,
+  onlineBooking: r.online_booking,
 });
 
 /**
@@ -96,6 +98,7 @@ export async function setBookingPolicy(
       max_reschedules: input.maxReschedules,
       slot_interval_min: input.slotIntervalMin,
       reminder_hours: input.reminderHours,
+      online_booking: input.onlineBooking,
     },
   });
   if (error) throw appointmentsError(error);

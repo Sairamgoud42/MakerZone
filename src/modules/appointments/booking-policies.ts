@@ -1,8 +1,9 @@
 /**
  * Booking policies (FR-APT-12, Task 7.4): how far ahead customers can book
  * online, until when they can cancel or move a booking, how often they can
- * move it, how often start times are offered, and when customers are
- * emailed a reminder (FR-APT-15, Task 7.10). Client-safe.
+ * move it, how often start times are offered, when customers are emailed a
+ * reminder (FR-APT-15, Task 7.10), and whether they can book on the
+ * business's site at all (FR-APT-13, Task 7.11). Client-safe.
  *
  * The business has one set of rules, and a branch may have its own instead.
  * Without any, the built-in BOOKING_POLICY_DEFAULTS apply. Every change is a
@@ -29,6 +30,8 @@ export interface BookingPolicyRules {
   slotIntervalMin: number;
   /** Customers with an email address get a reminder this many hours before the start (0: none). */
   reminderHours: number;
+  /** Customers can book on the business's site (off until the business turns it on). */
+  onlineBooking: boolean;
 }
 
 /** The built-in rules. Keep in step with app_private.default_booking_policy. */
@@ -40,6 +43,7 @@ export const BOOKING_POLICY_DEFAULTS: Readonly<BookingPolicyRules> = {
   maxReschedules: 2,
   slotIntervalMin: 15,
   reminderHours: 24,
+  onlineBooking: false,
 };
 
 export interface BookingPolicy extends BookingPolicyRules {
@@ -76,6 +80,7 @@ export const bookingPolicySchema = z
       { error: "Choose 5, 10, 15, 20, 30 or 60 minutes." },
     ),
     reminderHours: wholeNumber(0, 168, "Use 0 to 168 hours (7 days)."),
+    onlineBooking: z.boolean({ error: "Use true or false." }).optional(),
   })
   .strict()
   .superRefine((p, ctx) => {

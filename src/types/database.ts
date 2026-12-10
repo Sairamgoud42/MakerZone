@@ -333,6 +333,7 @@ export type Database = {
           max_advance_days: number;
           max_reschedules: number;
           min_advance_min: number;
+          online_booking: boolean;
           reminder_hours: number;
           reschedule_cutoff_hours: number;
           slot_interval_min: number;
@@ -351,6 +352,7 @@ export type Database = {
           max_advance_days: number;
           max_reschedules: number;
           min_advance_min: number;
+          online_booking?: boolean;
           reminder_hours?: number;
           reschedule_cutoff_hours: number;
           slot_interval_min: number;
@@ -368,6 +370,7 @@ export type Database = {
           max_advance_days?: number;
           max_reschedules?: number;
           min_advance_min?: number;
+          online_booking?: boolean;
           reminder_hours?: number;
           reschedule_cutoff_hours?: number;
           slot_interval_min?: number;
@@ -3844,6 +3847,21 @@ export type Database = {
         Returns: Json;
       };
       platform_notice: { Args: Record<PropertyKey, never>; Returns: Json };
+      portal_book: {
+        Args: { p_booking: Json; p_ip?: unknown; p_tenant_id: string };
+        Returns: Json;
+      };
+      portal_business: { Args: { p_tenant_id: string }; Returns: Json };
+      portal_slots: {
+        Args: {
+          p_branch_id: string;
+          p_date: string;
+          p_service_id: string;
+          p_staff_id?: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       prepare_file_upload: { Args: { p_data: Json; p_tenant_id: string }; Returns: Json };
       provision_tenant: {
         Args: {
@@ -4004,6 +4022,7 @@ export type Database = {
       set_staff_services: { Args: { p_services: Json; p_staff_id: string }; Returns: undefined };
       slug_availability: { Args: { p_slug: string }; Returns: string };
       subscription_overview: { Args: { p_tenant_id: string }; Returns: Json };
+      take_rate_limits: { Args: { p_limits: Json }; Returns: number };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };
         Returns: undefined;

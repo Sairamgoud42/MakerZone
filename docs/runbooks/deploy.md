@@ -53,7 +53,8 @@ In this order. Each step is done once.
      - `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (the production project);
      - `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_PLATFORM_DOMAIN`;
      - `NEXT_PUBLIC_SENTRY_DSN`, plus the Sentry build variables from the README;
-     - `RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET` (at least 16 random characters).
+     - `RESEND_API_KEY`, `EMAIL_FROM`, `CRON_SECRET` (at least 16 random characters);
+     - `TURNSTILE_SECRET_KEY`: the booking portal's CAPTCHA. In Cloudflare → Turnstile, add a widget (managed) for the platform domain and copy its secret key. Businesses' custom domains must be added to the widget too; check how many hostnames your Turnstile plan allows before custom domains go live.
    - Domains: `app.<domain>`, `admin.<domain>` and `*.<domain>`.
    - The Release workflow refuses to run until every one of these variables is set.
 4. **The notification schedule** you chose, calling `/api/internal/notifications/dispatch` with `CRON_SECRET`.

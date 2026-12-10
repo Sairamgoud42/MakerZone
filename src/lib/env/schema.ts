@@ -107,6 +107,11 @@ export const serverEnvSchema = z.object({
   CRON_SECRET: optionalString(
     z.string().min(16, { error: "CRON_SECRET must be at least 16 characters" }),
   ),
+  // Cloudflare Turnstile secret: the booking portal checks its CAPTCHA with it. Unset: no check
+  // (local development, CI). Cloudflare's test secrets (1x…AA passes, 2x…AA fails) work too.
+  TURNSTILE_SECRET_KEY: optionalString(
+    z.string().min(20, { error: "TURNSTILE_SECRET_KEY looks too short" }),
+  ),
   // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
   VERCEL_URL: optionalString(z.string()),
   VERCEL_BRANCH_URL: optionalString(z.string()),

@@ -188,6 +188,7 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
             )}
             {layoutLanes(byColumn.get(column.key) ?? []).map(({ item, lane, lanes }) => {
               const status = item.appointment.status;
+              const online = item.appointment.source === "online";
               const draggable = item.movable && Boolean(onMove);
               return (
                 <button
@@ -208,7 +209,7 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
                     drag.current = null;
                     setPreview(undefined);
                   }}
-                  aria-label={`${minutesLabel(item.start)} to ${minutesLabel(item.end)}, ${item.title}, ${item.detail}, ${APPOINTMENT_STATUS_LABEL[status]}`}
+                  aria-label={`${minutesLabel(item.start)} to ${minutesLabel(item.end)}, ${item.title}, ${item.detail}, ${APPOINTMENT_STATUS_LABEL[status]}${online ? ", booked online" : ""}`}
                   className={cn(
                     "absolute z-10 flex flex-col overflow-hidden rounded-md border border-l-4 px-1.5 py-0.5 text-left text-xs leading-tight shadow-xs outline-none hover:z-20 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring",
                     TONE[status],
@@ -228,6 +229,11 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
                 >
                   <span className="truncate font-medium">
                     <span className="tabular-nums">{minutesLabel(item.start)}</span> {item.title}
+                    {online && (
+                      <span className="ml-1 rounded-sm bg-background/70 px-1 text-[10px] font-normal tracking-wide uppercase">
+                        Online
+                      </span>
+                    )}
                   </span>
                   <span className="truncate text-muted-foreground">{item.detail}</span>
                 </button>

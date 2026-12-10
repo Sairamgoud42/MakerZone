@@ -71,10 +71,14 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
   - The local values are in `supabase/config.jsonc` (`auth.rate_limit`), for example 30 sign-ins or sign-ups per 5 minutes per IP.
   - When Supabase refuses, the API answers `429 RATE_LIMITED` (`src/modules/auth/services/auth-service.ts`).
   - Re-sending an invitation within a minute is refused the same way.
+- **Done:** the public booking portal (`/api/public/booking*`, task 7.11) counts requests in the database (`public.take_rate_limits`, fixed windows, keys stored as SHA-256), so every server instance shares the counts:
+  - reading the offer and free times: 300 per IP per 10 minutes;
+  - booking: 10 per IP per hour, 5 per phone number per day, 60 per business per hour.
+  - Over a limit: `429 RATE_LIMITED` with `Retry-After`. Booking also needs a Cloudflare Turnstile CAPTCHA when `TURNSTILE_SECRET_KEY` is set (the release workflow requires it in production). Its database functions are executable by the service role only, so neither check can be skipped through the Data API.
 - **Action:** in Vercel Firewall, add rate-limit rules for:
   - the auth pages
   - `/api/v1/auth/*`
-  - the public booking portal, once it ships (task 7.11)
+  - `/api/public/*` (a first line in front of the limits above)
 - **Later (ADV):** per-user and per-API-key limits.
 
 ## Input validation
