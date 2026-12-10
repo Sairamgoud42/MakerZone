@@ -8,5 +8,6 @@ export function register() {
 }
 
 // Errors from Server Components, Server Actions, proxy and route handlers that
-// reach Next.js. Errors caught by route() are reported there instead.
+// reach Next.js. Errors caught by route() or runAction() never get here: their
+// error log line reports them (src/lib/logger).
 export const onRequestError = Sentry.captureRequestError;

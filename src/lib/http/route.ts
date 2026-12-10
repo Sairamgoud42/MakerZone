@@ -13,7 +13,6 @@
  */
 import "server-only";
 
-import * as Sentry from "@sentry/nextjs";
 import { unstable_rethrow } from "next/navigation";
 
 import { AppError, ERROR_CODES, toAppError, type ErrorBody } from "@/lib/errors";
@@ -99,12 +98,9 @@ export function route<Context = unknown>(handler: Handler<Context>, options: Rou
         };
 
         if (failure?.isServerError) {
+          // Error lines go to Sentry too, tagged with the request ID and route.
           const err = failure.cause ?? failure;
           logger.error("request failed", { ...fields, error_code: failure.code, err });
-          // No-op until NEXT_PUBLIC_SENTRY_DSN is set.
-          Sentry.captureException(err, {
-            tags: { request_id: requestId, route: routeName, error_code: failure.code },
-          });
         } else if (failure) {
           logger.info("request rejected", { ...fields, error_code: failure.code });
         } else if (options.quiet) {

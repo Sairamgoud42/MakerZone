@@ -1,4 +1,3 @@
-import * as Sentry from "@sentry/nextjs";
 import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -8,8 +7,6 @@ import { logger } from "@/lib/logger";
 
 import { REQUEST_ID_HEADER, resolveRequestId } from "./request-id";
 import { route } from "./route";
-
-vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 
 const request = (headers: Record<string, string> = {}) =>
   new Request("http://localhost/api/v1/things", { headers });
@@ -126,28 +123,28 @@ describe("route()", () => {
     expect(body.error).not.toHaveProperty("details");
   });
 
-  it("reports unexpected errors to Sentry with the request ID, but not expected ones", async () => {
+  it("logs unexpected errors at error level (reported to Sentry), expected ones at info", async () => {
     const crash = new Error("boom");
-    const res = await route(
+    await route(
       () => {
         throw crash;
       },
       { name: "/api/v1/things" },
     )(request(), undefined);
 
-    expect(Sentry.captureException).toHaveBeenCalledWith(crash, {
-      tags: {
-        request_id: res.headers.get(REQUEST_ID_HEADER),
-        route: "/api/v1/things",
-        error_code: "INTERNAL",
+    expect(logLines).toEqual([
+      {
+        level: "error",
+        msg: "request failed",
+        fields: expect.objectContaining({ status: 500, error_code: "INTERNAL", err: crash }),
       },
-    });
+    ]);
 
-    vi.mocked(Sentry.captureException).mockClear();
+    logLines = [];
     await route(() => {
       throw new AppError("FORBIDDEN");
     })(request(), undefined);
-    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(logLines).toEqual([expect.objectContaining({ level: "info", msg: "request rejected" })]);
   });
 
   it("logs successful quiet routes at debug", async () => {

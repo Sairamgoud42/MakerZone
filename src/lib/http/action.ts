@@ -15,7 +15,6 @@
  */
 import "server-only";
 
-import * as Sentry from "@sentry/nextjs";
 import { unstable_rethrow } from "next/navigation";
 
 import { ERROR_CODES, toAppError, type ValidationIssue } from "@/lib/errors";
@@ -41,9 +40,9 @@ export async function runAction<T>(name: string, fn: () => Promise<T>): Promise<
       };
 
       if (failure.isServerError) {
+        // Error lines go to Sentry too, tagged with the request ID and action name.
         const err = failure.cause ?? failure;
         logger.error("action failed", { ...fields, err });
-        Sentry.captureException(err, { tags: { request_id: requestId, action: name } });
         return {
           ok: false,
           error: { code: failure.code, message: ERROR_CODES[failure.code].message, requestId },

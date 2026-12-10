@@ -7,8 +7,6 @@ import { logger } from "@/lib/logger";
 
 import { runAction } from "./action";
 
-vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
-
 beforeEach(() => {
   for (const level of ["info", "warn", "error"] as const) {
     vi.spyOn(logger, level).mockImplementation(() => {});
@@ -50,9 +48,10 @@ describe("runAction", () => {
     });
   });
 
-  it("hides unexpected errors", async () => {
+  it("hides unexpected errors and logs them at error level (reported to Sentry)", async () => {
+    const crash = new Error("database password is hunter2");
     const result = await runAction("test.crash", async () => {
-      throw new Error("database password is hunter2");
+      throw crash;
     });
     expect(result).toEqual({
       ok: false,
@@ -63,6 +62,10 @@ describe("runAction", () => {
       },
     });
     expect(JSON.stringify(result)).not.toContain("hunter2");
+    expect(logger.error).toHaveBeenCalledWith(
+      "action failed",
+      expect.objectContaining({ error_code: "INTERNAL", err: crash }),
+    );
   });
 
   it("lets redirect() through to Next.js", async () => {

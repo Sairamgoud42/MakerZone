@@ -66,7 +66,7 @@ pnpm dev          # http://localhost:3000
   - The journey leaves its details in `.flows-state.json`. After it, the same job runs the restore drill:
     1. back up the database
     2. restore it into an empty stack and compare the two
-    3. run `after-restore.spec.ts` against the copy: sign in, find the sale, and bill the next appointment, whose invoice takes the next number
+    3. run `after-restore.spec.ts` against the copy: the readiness check passes; sign in, find the sale, and bill the next appointment, whose invoice takes the next number
 
     See [Backups](#backups).
 
@@ -196,6 +196,17 @@ export const POST = route(async (request) => {
 **Errors.** Services throw `new AppError(code, { message?, details?, cause? })` from `@/lib/errors` for expected failures. `src/lib/errors/codes.ts` lists the codes and their HTTP status: 401, 402 (quota or read-only subscription), 403, 404, 409, 422 (`VALIDATION_FAILED`, with `details.issues`), 429 (rate limit only) and 500. A Zod error becomes `VALIDATION_FAILED`. Anything else becomes `INTERNAL`: the client gets a generic message and the request ID, and the real error and stack are logged. Next.js `notFound()` / `redirect()` pass through untouched.
 
 **Logging.** Use `logger` from `@/lib/logger` (server only), never `console.*`. Lines are JSON in production and readable in `next dev`. Every line written during a request carries `request_id`, `method` and `route`, and `tenant_id` / `user_id` once the Guard sets them (`updateRequestContext`). Pass errors as `{ err }`. Fields named like `password`, `token`, `authorization`, `cookie` or `api_key` are redacted. `LOG_LEVEL` (default `info`) sets the lowest level written.
+
+**`error` means someone should look.**
+
+- Every `logger.error` line also goes to Sentry, tagged with:
+  - `log` (the message);
+  - the request (`request_id`, `route`, `method`);
+  - `tenant_id`;
+  - `error_code`, if the line has one.
+- The user ID is never sent to Sentry.
+- `route()` and `runAction()` report their 5xx errors this way.
+- Log failures that fix themselves (a retry) at `warn`.
 
 ## Authentication
 
@@ -1065,7 +1076,11 @@ Email (Resend) and in-app, through one queue (§8.F, §20):
 
 - **Right after a request** that queued something (creating a business, accepting an invitation), using `after()`.
 - **On a schedule:** `GET /api/internal/notifications/dispatch` with `Authorization: Bearer $CRON_SECRET`. Without `CRON_SECRET` this route returns 404, except under `next dev`, where you can open it to send manually.
-- **Setting up the schedule:** add a Vercel Cron job (every minute needs the Pro plan) or Supabase `pg_cron` + `pg_net`. Without one, retries wait until the next request that triggers a dispatch. Appointment reminders need it: they are due at their `send_at`, not right after a request, so they go out on the first run after that.
+- **Setting up the schedule:** call the route at least every 5 minutes.
+  - Use a Vercel Cron job (Hobby runs at most once a day; every minute needs Pro) or Supabase `pg_cron` + `pg_net`.
+  - Without a schedule, retries wait until the next request that triggers a dispatch.
+  - Appointment reminders need the schedule: they are due at their `send_at`, not right after a request, so they go out on the first run after that.
+  - In production, each run checks in with the Sentry cron monitor `notifications-dispatch`. Sentry alerts when runs stop or fail ([monitoring runbook](docs/runbooks/monitoring.md)).
 
 **API:** `GET /api/v1/notifications` (`?unreadOnly=true`) returns your in-app notifications and the unread count. `PATCH /api/v1/notifications` with `{ ids }` or `{ all: true }` marks them read.
 
@@ -1240,10 +1255,15 @@ It uses placeholder env values and needs no secrets. Three more jobs start a loc
 
 **Deployment** uses Vercel's Git integration: every PR gets a **Preview** deployment, and every merge to `main` deploys **Production**. Functions run in Mumbai (`bom1`, `vercel.json`). To roll back, use Instant Rollback in the Vercel dashboard.
 
-**Monitoring**
+**Monitoring** ([docs/runbooks/monitoring.md](docs/runbooks/monitoring.md): what is watched, the alert setup, what to do when one fires). No alert reaches anyone until its setup steps are done.
 
-- `GET /api/health` returns `{ status: "ok", environment, version, time }` (uncached). Point an uptime monitor at it.
-- Sentry reports unexpected server errors (5xx from `route()`, plus errors that reach Next.js via `onRequestError`), browser errors and `global-error.tsx`.
+- `GET /api/health` (liveness) returns `{ status: "ok", environment, version, time }` (uncached). It does not touch the database.
+- `GET /api/health/ready` (readiness) returns 200 when the database answers within 5 seconds and no notification is 15+ minutes late. Otherwise it returns 503, and the body names the failing check. Point the uptime monitor at this one.
+- Sentry reports:
+  - every `logger.error` line (5xx from `route()` and `runAction()`, dead notifications, and other failures nobody would otherwise see);
+  - errors that reach Next.js via `onRequestError`;
+  - browser errors and `global-error.tsx`.
+- In production, the notification dispatcher checks in with a Sentry cron monitor, so a stopped schedule raises an alert.
 - Sentry stays off until `NEXT_PUBLIC_SENTRY_DSN` is set. It sends no user info, cookies, request bodies or query strings, and has no Session Replay.
 
 **One-time setup** (in the dashboards, not in code):
@@ -1256,8 +1276,9 @@ It uses placeholder env values and needs no secrets. Three more jobs start a loc
    - `NEXT_PUBLIC_SENTRY_DSN`
    - `SENTRY_AUTH_TOKEN` (an org auth token with source-map upload rights), `SENTRY_ORG`, `SENTRY_PROJECT`. These are build-time only.
 4. **Resend:** verify your sending domain, create an API key, and set `RESEND_API_KEY` and `EMAIL_FROM` in Vercel.
-5. Keep **"Automatically expose System Environment Variables"** on (the default). That supplies `NEXT_PUBLIC_VERCEL_ENV` and the commit SHA.
-6. **Branch protection** (require the CI check before merging) needs GitHub Pro or a public repository. Until then, check that CI is green before merging.
+5. **Alerts:** Sentry alert rules, the uptime monitor, the notification schedule and a Vercel budget. The [monitoring runbook](docs/runbooks/monitoring.md#setup) has the steps.
+6. Keep **"Automatically expose System Environment Variables"** on (the default). That supplies `NEXT_PUBLIC_VERCEL_ENV` and the commit SHA.
+7. **Branch protection** (require the CI check before merging) needs GitHub Pro or a public repository. Until then, check that CI is green before merging.
 
 ## Conventions
 

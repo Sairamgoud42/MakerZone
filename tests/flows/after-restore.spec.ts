@@ -9,13 +9,23 @@ import { expectOk, loadJourney } from "./support";
  * backs it up, restores it into an empty Supabase stack, then runs this
  * (docs/runbooks/backup-restore.md). The owner can still sign in, the sale is
  * still there, and the business keeps working on the copy: a new appointment
- * is billed with the next invoice number, and the reports count it.
+ * is billed with the next invoice number, and the reports count it. The
+ * readiness check (database + notification queue) passes against the copy.
  */
 test("the restored database: sign in, find the sale, bill the next appointment", async ({
   page,
 }) => {
   const journey = loadJourney();
   const api = page.request;
+
+  await test.step("the readiness check passes", async () => {
+    const ready = await api.get("/api/health/ready");
+    expect(ready.status()).toBe(200);
+    expect(await ready.json()).toEqual({
+      status: "ok",
+      checks: { database: "ok", notifications: "ok" },
+    });
+  });
 
   await test.step("sign in with the password set before the backup", async () => {
     await page.goto("/login");
