@@ -17,7 +17,9 @@ import {
 
 const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
-type Form = Record<keyof BookingPolicyRules, string>;
+type Form = Record<Exclude<keyof BookingPolicyRules, "onlineBooking">, string> & {
+  onlineBooking: boolean;
+};
 
 const toForm = (rules: BookingPolicyRules): Form => ({
   minAdvanceMin: String(rules.minAdvanceMin),
@@ -27,10 +29,11 @@ const toForm = (rules: BookingPolicyRules): Form => ({
   maxReschedules: String(rules.maxReschedules),
   slotIntervalMin: String(rules.slotIntervalMin),
   reminderHours: String(rules.reminderHours),
+  onlineBooking: rules.onlineBooking,
 });
 
 const NUMBER_FIELDS: {
-  key: Exclude<keyof BookingPolicyRules, "slotIntervalMin">;
+  key: Exclude<keyof BookingPolicyRules, "slotIntervalMin" | "onlineBooking">;
   label: string;
   unit: string;
   max: number;
@@ -58,7 +61,7 @@ function problemsOf(result: Extract<ActionResult, { ok: false }>): string {
   return issues.length > 0 ? issues.map((i) => i.message).join(" ") : result.error.message;
 }
 
-/** The seven rules as a form. */
+/** The rules as a form. */
 function RulesForm({
   id,
   initial,
@@ -83,6 +86,21 @@ function RulesForm({
       }}
       className="flex flex-col gap-4"
     >
+      <label htmlFor={`${id}-onlineBooking`} className="flex items-start gap-2 text-sm">
+        <input
+          id={`${id}-onlineBooking`}
+          type="checkbox"
+          className="mt-0.5 size-4 accent-primary"
+          checked={form.onlineBooking}
+          onChange={(e) => setForm((v) => ({ ...v, onlineBooking: e.target.checked }))}
+        />
+        <span>
+          <span className="font-medium">Customers can book online</span>
+          <span className="block text-muted-foreground">
+            On your booking page. Online bookings arrive unconfirmed: confirm them in the calendar.
+          </span>
+        </span>
+      </label>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {NUMBER_FIELDS.map((f) => (
           <div key={f.key} className="flex flex-col gap-1">
@@ -133,6 +151,7 @@ function RulesForm({
 function Summary({ rules }: { rules: BookingPolicyRules }) {
   return (
     <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
+      <li>{rules.onlineBooking ? "Customers can book online." : "Online booking is off."}</li>
       {describeBookingPolicy(rules).map((line) => (
         <li key={line}>{line}</li>
       ))}

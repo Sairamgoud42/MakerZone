@@ -70,7 +70,7 @@ pnpm dev          # http://localhost:3000
 
     See [Backups](#backups).
 
-  - The booking portal journey comes with task 7.11. Paying for a subscription comes with self-service billing (CR).
+  - The booking portal journey comes with the portal's pages (task 7.11). Paying for a subscription comes with self-service billing (CR).
 - **Tenant isolation** (§13.4 rule 9, the Phase 3 exit criterion) is covered three ways:
   - **pgTAP:** every tenant table, RLS and every function, as real users.
   - **The integration suite** (`tests/integration/tenant-isolation.test.ts`): two demo businesses whose members join through real invitations. It checks cross-business access through the API and PostgREST, header and cookie tampering, role escalation, read-only subscriptions, and suspended members and businesses.
@@ -666,6 +666,7 @@ How far ahead customers can book online, until when they can cancel or move a bo
 | `maxReschedules`        | moves allowed per booking (0: never)                                           | 2        |
 | `slotIntervalMin`       | start times offered every 5, 10, 15, 20, 30 or 60 minutes                      | 15       |
 | `reminderHours`         | customers are emailed a reminder this many hours before (0: none, at most 168) | 24       |
+| `onlineBooking`         | customers can book on the business's site ([booking portal](#booking-portal))  | off      |
 
 - **Where they come from:** a branch's own rules, else the business's, else the built-in ones (`BOOKING_POLICY_DEFAULTS`, the same as `app_private.default_booking_policy`). `effectiveBookingPolicy(policies, branchId)` and `app_private.effective_booking_policy(tenant, branch)` answer that.
 - **Versioned:** a change adds a version and marks the old one superseded; versions are never edited or deleted. Appointments (7.6) will point at the version they were booked under, so later changes don't move a customer's cut-off. Saving the same rules adds nothing. The reminder is the exception: a new `reminderHours` moves (or, for 0, cancels) the reminders of upcoming appointments where it is in force, as does a branch going back to the business's rules.
@@ -734,6 +735,25 @@ The **Calendar** page (`/calendar`, FR-APT-11) shows a branch's appointments on 
 - **Bill:** an appointment's details offer **Bill** (asking first). It makes the invoice and completes the appointment. Once billed, the details show the invoice's number, total and status, with **Open invoice** to take the payment there.
 - **Book:** click free time, or **New appointment**, to book there. You find or add the customer, pick the services (one after another) and who does each ("Anyone free"), and set the day, time and notes. Each booking dialog sends its own idempotency key. Booking needs `appointments.appointment.create` and access to customers.
 - The appointments are fetched with TanStack Query (`["appointments", tenant, branch, from, to]`). The day, view and branch are kept in the address (`?date=&view=&branchId=`).
+- **Online bookings** are marked **Online** on their block, and their details say "Booked online".
+
+## Booking portal
+
+Customers book one service on the business's own site, without an account (FR-APT-13, task 7.11). Code: `src/modules/appointments` (`portal.ts`, `services/portal.ts`), the adapters `src/services/captcha` (Cloudflare Turnstile) and `src/services/rate-limit`, and migration `20261210090000_booking_portal`. The customer-facing pages (`/book` on the business's site) come next.
+
+| Endpoint                                                            | Does                                                                                                                                                                             |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/public/booking`                                           | `{ data: { name, currency, branches: [{ id, name, address, phone, timeZone, services: [{ id, name, description, category, durationMin, price, staff }] }] } }`; 404 when closed  |
+| `GET /api/public/booking/slots?branchId=&serviceId=&date=&staffId=` | `{ data: [{ startAt, localStart }] }`: each free start time once (anyone, or that staff member)                                                                                  |
+| `POST /api/public/booking`                                          | `{ branchId, serviceId, staffId?, startAt, name, phone, email?, notes?, idempotencyKey?, captchaToken? }`; 201 `{ data: { id, status, startAt, endAt, localStart, staffName } }` |
+
+- **Where:** only on a business's own host (`<slug>.<platform>` or a verified custom domain). The business is the one the proxy resolved from the host (`x-mz-site-tenant-id`), never one named in the request. Anywhere else the endpoints answer 404.
+- **Open when:** the business is active, its subscription allows changes (trialing, active, past due or in grace), it has the Appointments module (paid for and on), and **Customers can book online** is on in its [booking rules](#booking-rules) (`onlineBooking`, off by default; per branch like the other rules). It offers the branches where it is on, with their online-bookable services that someone bookable performs there.
+- **The online rules:** the slot engine with `online`: online-bookable services, from `minAdvanceMin` after now to `maxAdvanceDays` ahead, on the grid. A booking must be one of those times and still free when it is placed (the same lock as the desk). Otherwise it is `409 SLOT_UNAVAILABLE` ("That time has just been taken"), without saying who is busy.
+- **The booking:** `booked`, `source: online`, waiting for the business to confirm it. Everyone who can change appointments at that branch is told in the app (`booking.online`, linking to that day in the calendar). The customer is emailed that the request is in (`booking.received`) when they gave an address, and gets the usual reminder.
+- **The customer:** the business's customer with that phone number, left as they are. A different name or email address typed goes into the appointment's notes, so the desk sees who booked. Otherwise a new customer (`source: booking`), with the email address unless another customer has it. Over the plan's customers or appointments per month: 402, "This business can't take online bookings right now".
+- **Abuse:** a Turnstile CAPTCHA (when `TURNSTILE_SECRET_KEY` is set) and rate limits counted in the database: 300 reads per IP per 10 minutes; 10 bookings per IP per hour, 5 per phone number per day and 60 per business per hour (`429 RATE_LIMITED` with `Retry-After`). Phone OTP comes with SMS (Phase 10). `idempotencyKey` makes a retry return the first booking.
+- **Storage:** `portal_business`, `portal_slots` and `portal_book` (security definer, executable by the service role only, so the checks above can't be skipped through the Data API), `take_rate_limits` and `app_private.rate_limit_hits` (hashed keys). Booking is audited as the system (`appointment.created`, `customer.created`, with the customer's IP).
 
 ## Tax and the GST engine
 

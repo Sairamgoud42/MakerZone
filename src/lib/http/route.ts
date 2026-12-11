@@ -42,7 +42,12 @@ export function errorResponse(error: AppError, requestId: string): Response {
       ? { code: error.code, message: ERROR_CODES[error.code].message, requestId }
       : { code: error.code, message: error.message, details: error.details, requestId },
   };
-  return Response.json(body, { status: error.status });
+  // Rate limited: when to try again, for clients that read the header.
+  const retryAfter = error.code === "RATE_LIMITED" ? error.details?.retryAfterSeconds : undefined;
+  return Response.json(body, {
+    status: error.status,
+    ...(typeof retryAfter === "number" ? { headers: { "retry-after": String(retryAfter) } } : {}),
+  });
 }
 
 function toResponse(result: unknown): Response {

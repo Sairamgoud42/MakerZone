@@ -49,3 +49,9 @@ export {
   setAppointmentStatus,
 } from "./services/appointments";
 export { listWorkingHours, type WorkingHours } from "./services/calendar";
+export {
+  bookOnline,
+  findPortalSlots,
+  getPortalBusiness,
+  type PortalCaller,
+} from "./services/portal";

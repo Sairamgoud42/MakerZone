@@ -121,6 +121,18 @@ export {
   type TargetStatus,
 } from "./appointments";
 export {
+  portalBookingSchema,
+  portalSlotsQuerySchema,
+  type PortalBooking,
+  type PortalBookingInput,
+  type PortalBranch,
+  type PortalBusiness,
+  type PortalService,
+  type PortalSlot,
+  type PortalSlotsQuery,
+  type PortalStaff,
+} from "./portal";
+export {
   addDays,
   dayLabel,
   dayOfWeek,
