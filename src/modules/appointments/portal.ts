@@ -61,6 +61,25 @@ export interface PortalBooking {
   staffName: string | null;
 }
 
+/** "2030-01-07T14:30:00" (wall clock at the branch) → "2:30 PM". */
+export function formatSlotTime(localStart: string): string {
+  const hour = Number(localStart.slice(11, 13));
+  const minute = localStart.slice(14, 16);
+  return `${hour % 12 || 12}:${minute} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/** "2030-01-07" → "Monday, 7 January 2030". */
+export function formatBookingDate(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 
 /** GET /api/public/booking/slots. */

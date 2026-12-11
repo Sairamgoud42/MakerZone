@@ -70,6 +70,11 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_SENTRY_DSN: optionalString(
     z.url({ protocol: /^https$/, error: "NEXT_PUBLIC_SENTRY_DSN must be an https URL" }),
   ),
+  // Cloudflare Turnstile site key: the booking portal shows its CAPTCHA with it (the server checks
+  // it with TURNSTILE_SECRET_KEY). Unset: no CAPTCHA. Public by design.
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalString(
+    z.string().min(10, { error: "NEXT_PUBLIC_TURNSTILE_SITE_KEY looks too short" }),
+  ),
   // https://<ref>.supabase.co in cloud projects; http://127.0.0.1:54321 for the CI local stack.
   NEXT_PUBLIC_SUPABASE_URL: required("NEXT_PUBLIC_SUPABASE_URL").pipe(
     z.url({

@@ -58,8 +58,9 @@ pnpm dev          # http://localhost:3000
     3. book a new customer from the calendar
     4. bill the appointment, and take the payment in cash
     5. find the payment in the sales report
-    6. check the trial on the subscription page
-    7. sign out, and sign in again
+    6. a customer books online on the business's site (`<slug>.localhost:3000/book`, signed out) for tomorrow, and the desk sees it in the calendar, marked as booked online
+    7. check the trial on the subscription page
+    8. sign out, and sign in again
   - The catalogue (a service, a stylist and her hours) is set up through the API. The setup screens have their own tests.
   - Booking must be later today, and billing waits for the appointment's day. So the test moves the business to a time zone where it is daytime when the test runs.
   - The CI job "E2E critical flows and restore drill" starts the stack, builds the app against it and serves it on port 3000, the Auth `site_url` the email links use. It needs Docker, so it doesn't run on dev machines.
@@ -70,7 +71,7 @@ pnpm dev          # http://localhost:3000
 
     See [Backups](#backups).
 
-  - The booking portal journey comes with the portal's pages (task 7.11). Paying for a subscription comes with self-service billing (CR).
+  - Paying for a subscription comes with self-service billing (CR).
 - **Tenant isolation** (§13.4 rule 9, the Phase 3 exit criterion) is covered three ways:
   - **pgTAP:** every tenant table, RLS and every function, as real users.
   - **The integration suite** (`tests/integration/tenant-isolation.test.ts`): two demo businesses whose members join through real invitations. It checks cross-business access through the API and PostgREST, header and cookie tampering, role escalation, read-only subscriptions, and suspended members and businesses.
@@ -739,7 +740,7 @@ The **Calendar** page (`/calendar`, FR-APT-11) shows a branch's appointments on 
 
 ## Booking portal
 
-Customers book one service on the business's own site, without an account (FR-APT-13, task 7.11). Code: `src/modules/appointments` (`portal.ts`, `services/portal.ts`), the adapters `src/services/captcha` (Cloudflare Turnstile) and `src/services/rate-limit`, and migration `20261210090000_booking_portal`. The customer-facing pages (`/book` on the business's site) come next.
+Customers book one service on the business's own site, without an account (FR-APT-13, task 7.11). Code: `src/modules/appointments` (`portal.ts`, `services/portal.ts`), the adapters `src/services/captcha` (Cloudflare Turnstile) and `src/services/rate-limit`, and migration `20261210090000_booking_portal`. Pages: `/book` on the business's site (`src/app/sites/[slug]/book`), linked from its home page while it takes bookings online.
 
 | Endpoint                                                            | Does                                                                                                                                                                             |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -747,12 +748,13 @@ Customers book one service on the business's own site, without an account (FR-AP
 | `GET /api/public/booking/slots?branchId=&serviceId=&date=&staffId=` | `{ data: [{ startAt, localStart }] }`: each free start time once (anyone, or that staff member)                                                                                  |
 | `POST /api/public/booking`                                          | `{ branchId, serviceId, staffId?, startAt, name, phone, email?, notes?, idempotencyKey?, captchaToken? }`; 201 `{ data: { id, status, startAt, endAt, localStart, staffName } }` |
 
+- **The page:** the customer picks a branch (when there are several), a service (by category, with its length and price), a staff member or "Anyone available", a day and one of the free times (fetched for that day; times are the branch's own). Then their name, phone number, and optionally an email address and a note, and **Request booking**. A time taken meanwhile: the message, the times fetched again, and the customer picks another. Then "Booking requested" with the day, time and who. The business's colour is used. Without online booking the page says so.
 - **Where:** only on a business's own host (`<slug>.<platform>` or a verified custom domain). The business is the one the proxy resolved from the host (`x-mz-site-tenant-id`), never one named in the request. Anywhere else the endpoints answer 404.
 - **Open when:** the business is active, its subscription allows changes (trialing, active, past due or in grace), it has the Appointments module (paid for and on), and **Customers can book online** is on in its [booking rules](#booking-rules) (`onlineBooking`, off by default; per branch like the other rules). It offers the branches where it is on, with their online-bookable services that someone bookable performs there.
 - **The online rules:** the slot engine with `online`: online-bookable services, from `minAdvanceMin` after now to `maxAdvanceDays` ahead, on the grid. A booking must be one of those times and still free when it is placed (the same lock as the desk). Otherwise it is `409 SLOT_UNAVAILABLE` ("That time has just been taken"), without saying who is busy.
 - **The booking:** `booked`, `source: online`, waiting for the business to confirm it. Everyone who can change appointments at that branch is told in the app (`booking.online`, linking to that day in the calendar). The customer is emailed that the request is in (`booking.received`) when they gave an address, and gets the usual reminder.
 - **The customer:** the business's customer with that phone number, left as they are. A different name or email address typed goes into the appointment's notes, so the desk sees who booked. Otherwise a new customer (`source: booking`), with the email address unless another customer has it. Over the plan's customers or appointments per month: 402, "This business can't take online bookings right now".
-- **Abuse:** a Turnstile CAPTCHA (when `TURNSTILE_SECRET_KEY` is set) and rate limits counted in the database: 300 reads per IP per 10 minutes; 10 bookings per IP per hour, 5 per phone number per day and 60 per business per hour (`429 RATE_LIMITED` with `Retry-After`). Phone OTP comes with SMS (Phase 10). `idempotencyKey` makes a retry return the first booking.
+- **Abuse:** a Turnstile CAPTCHA (when `TURNSTILE_SECRET_KEY` is set; the page shows the widget when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set, and the CSP allows Cloudflare's script and frame only then) and rate limits counted in the database: 300 reads per IP per 10 minutes; 10 bookings per IP per hour, 5 per phone number per day and 60 per business per hour (`429 RATE_LIMITED` with `Retry-After`). Phone OTP comes with SMS (Phase 10). `idempotencyKey` makes a retry return the first booking.
 - **Storage:** `portal_business`, `portal_slots` and `portal_book` (security definer, executable by the service role only, so the checks above can't be skipped through the Data API), `take_rate_limits` and `app_private.rate_limit_hits` (hashed keys). Booking is audited as the system (`appointment.created`, `customer.created`, with the customer's IP).
 
 ## Tax and the GST engine
@@ -1007,7 +1009,7 @@ The proxy (`src/proxy.ts`) resolves every request's Host header (§18.1):
 | anything else (`api.`, `a.b.`, unknown domains, failed lookups)              | `404 Site not found`: a host never falls back to a business |
 
 - **Platform domain:** `NEXT_PUBLIC_PLATFORM_DOMAIN` (default `localhost`). Locally, open `http://<slug>.localhost:3000`; browsers send `*.localhost` to your machine.
-- **Business sites:** served from `src/app/sites/[slug]` through a rewrite. That route can't be reached directly. For now it's a placeholder; the booking portal and store come later.
+- **Business sites:** served from `src/app/sites/[slug]` through a rewrite. That route can't be reached directly. Its home page is a placeholder that links to the [booking portal](#booking-portal) (`/book`) while the business takes bookings online; the store comes later.
 - **Lookups:** `public_site_by_slug` / `public_site_by_hostname` return public fields only. They are cached per server instance: found sites for 60 s, misses for 10 s, errors never. Call `invalidateHostCache()` after changing a slug, domain or status.
 - **Headers:** the proxy sets `x-mz-host-kind` and `x-mz-site-tenant-id` on the request after removing any copies the client sent.
 

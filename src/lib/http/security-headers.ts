@@ -7,7 +7,8 @@
  * inlines its bootstrap and the page data, and a nonce would make every page
  * render per request (no Partial Prerendering, which this app uses; see the
  * Next.js CSP guide). Everything else is locked to the app itself and the
- * services it talks to: Supabase (API, Storage, Realtime) and Sentry. React's
+ * services it talks to: Supabase (API, Storage, Realtime), Sentry and, when
+ * the booking portal's CAPTCHA is configured, Cloudflare Turnstile. React's
  * escaping remains the first defence against XSS; tenants can't add HTML.
  */
 
@@ -20,7 +21,15 @@ export interface SecurityHeaderOptions {
   development: boolean;
   /** Served over https only (Vercel): add HSTS and upgrade stray http requests. */
   secure: boolean;
+  /**
+   * NEXT_PUBLIC_TURNSTILE_SITE_KEY is set: the booking portal loads Cloudflare
+   * Turnstile's script, which shows its challenge in a frame from the same origin.
+   */
+  captcha?: boolean;
 }
+
+/** Cloudflare Turnstile (the booking portal's CAPTCHA): its script and challenge frame. */
+export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 export interface Header {
   key: string;
@@ -35,7 +44,14 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
 
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
-    ["script-src", "'self'", "'unsafe-inline'", ...(options.development ? ["'unsafe-eval'"] : [])],
+    [
+      "script-src",
+      "'self'",
+      "'unsafe-inline'",
+      ...(options.development ? ["'unsafe-eval'"] : []),
+      ...(options.captcha ? [TURNSTILE_ORIGIN] : []),
+    ],
+    ...(options.captcha ? [["frame-src", TURNSTILE_ORIGIN] as [string, string]] : []),
     ["style-src", "'self'", "'unsafe-inline'"],
     ["img-src", "'self'", "data:", "blob:", supabase],
     ["font-src", "'self'", "data:"],
