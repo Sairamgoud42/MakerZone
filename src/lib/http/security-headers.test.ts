@@ -54,6 +54,17 @@ describe("contentSecurityPolicy", () => {
       "'self'",
       "'unsafe-inline'",
     ]);
+    expect(directive(contentSecurityPolicy(production), "frame-src")).toBeUndefined();
+  });
+
+  it("allows Cloudflare Turnstile's script and frame when the CAPTCHA is configured", () => {
+    const csp = contentSecurityPolicy({ ...production, captcha: true });
+    expect(directive(csp, "script-src")).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "https://challenges.cloudflare.com",
+    ]);
+    expect(directive(csp, "frame-src")).toEqual(["https://challenges.cloudflare.com"]);
   });
 
   it("allows eval and the dev server's websocket under next dev, and plain http locally", () => {

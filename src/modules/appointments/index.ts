@@ -121,6 +121,8 @@ export {
   type TargetStatus,
 } from "./appointments";
 export {
+  formatBookingDate,
+  formatSlotTime,
   portalBookingSchema,
   portalSlotsQuerySchema,
   type PortalBooking,

@@ -74,7 +74,7 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 - **Done:** the public booking portal (`/api/public/booking*`, task 7.11) counts requests in the database (`public.take_rate_limits`, fixed windows, keys stored as SHA-256), so every server instance shares the counts:
   - reading the offer and free times: 300 per IP per 10 minutes;
   - booking: 10 per IP per hour, 5 per phone number per day, 60 per business per hour.
-  - Over a limit: `429 RATE_LIMITED` with `Retry-After`. Booking also needs a Cloudflare Turnstile CAPTCHA when `TURNSTILE_SECRET_KEY` is set (the release workflow requires it in production). Its database functions are executable by the service role only, so neither check can be skipped through the Data API.
+  - Over a limit: `429 RATE_LIMITED` with `Retry-After`. Booking also needs a Cloudflare Turnstile CAPTCHA when `TURNSTILE_SECRET_KEY` is set (the release workflow requires it and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in production). The CSP allows `https://challenges.cloudflare.com` (`script-src`, `frame-src`) only when the site key is set. Its database functions are executable by the service role only, so neither check can be skipped through the Data API.
 - **Action:** in Vercel Firewall, add rate-limit rules for:
   - the auth pages
   - `/api/v1/auth/*`

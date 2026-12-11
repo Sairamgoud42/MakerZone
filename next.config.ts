@@ -18,6 +18,7 @@ const security: SecurityHeaderOptions = {
   development: process.env.NODE_ENV === "development",
   // Vercel serves every deployment over https.
   secure: process.env.VERCEL === "1",
+  captcha: Boolean(publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY),
 };
 
 const nextConfig: NextConfig = {

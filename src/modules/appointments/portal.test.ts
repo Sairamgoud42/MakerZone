@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { portalBookingSchema, portalSlotsQuerySchema } from "./portal";
+import {
+  formatBookingDate,
+  formatSlotTime,
+  portalBookingSchema,
+  portalSlotsQuerySchema,
+} from "./portal";
 
 const BRANCH = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
 const SERVICE = "6fa459ea-ee8a-4ca4-894e-db77e160355e";
@@ -83,5 +88,21 @@ describe("portalSlotsQuerySchema", () => {
     expect(portalSlotsQuerySchema.safeParse({ branchId: BRANCH, serviceId: SERVICE }).success).toBe(
       false,
     );
+  });
+});
+
+describe("formatSlotTime", () => {
+  it("writes the branch's wall-clock time on a 12-hour clock", () => {
+    expect(formatSlotTime("2030-01-07T00:15:00")).toBe("12:15 AM");
+    expect(formatSlotTime("2030-01-07T09:30:00")).toBe("9:30 AM");
+    expect(formatSlotTime("2030-01-07T12:00:00")).toBe("12:00 PM");
+    expect(formatSlotTime("2030-01-07T23:45:00")).toBe("11:45 PM");
+  });
+});
+
+describe("formatBookingDate", () => {
+  it("writes the day in full, whatever the reader's time zone", () => {
+    expect(formatBookingDate("2030-01-07")).toBe("Monday, 7 January 2030");
+    expect(formatBookingDate("2027-12-31")).toBe("Friday, 31 December 2027");
   });
 });

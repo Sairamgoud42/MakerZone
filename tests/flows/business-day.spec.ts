@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { addDays } from "@/modules/appointments/calendar";
+import { formatBookingDate } from "@/modules/appointments/portal";
 import { formatMoney } from "@/modules/core/catalog";
 
 import { daytimeSlot, emailLink, expectOk, saveJourney } from "./support";
@@ -7,13 +9,15 @@ import { daytimeSlot, emailLink, expectOk, saveJourney } from "./support";
 /*
  * The critical journey (requirements §22): a new owner signs up, creates the
  * business, books a customer, bills the appointment, takes the payment and
- * finds it in the reports, then signs in again. Everything a person does goes
+ * finds it in the reports. A customer books online on the business's own site
+ * and the desk sees it. Then the owner signs in again. Everything a person does goes
  * through the UI. The catalogue (a service, a stylist and her hours) is set up
  * through the API, as the setup screens have their own tests, and doing it by
  * hand would only make this one slower.
  */
 test("a new business signs up, books, bills, takes payment and sees it in reports", async ({
   page,
+  browser,
 }) => {
   const run = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
   const email = `owner-${run}@example.com`;
@@ -142,6 +146,58 @@ test("a new business signs up, books, bills, takes payment and sees it in report
     const cash = methods.getByRole("row").filter({ hasText: "Cash" });
     // Payments, then amount, written the way the app writes money ("₹500", "₹590.50").
     await expect(cash.getByRole("cell")).toHaveText(["1", formatMoney(Number(paid))]);
+  });
+
+  // Tomorrow, so it can't clash with today's bookings (this one's, and the
+  // restore drill's an hour after it).
+  const onlineDay = addDays(slot.date, 1);
+  const onlineCustomer = `Kavya ${run}`;
+
+  await test.step("a customer books online on the business's site", async () => {
+    await expectOk(
+      await api.put("/api/v1/booking-policies/business", { data: { onlineBooking: true } }),
+    );
+    const business = (await (await expectOk(await api.get("/api/v1/business"))).json()) as {
+      profile: { slug: string };
+    };
+    // The platform domain is localhost here, and Chromium sends *.localhost to this machine.
+    const site = new URL(page.url());
+    site.hostname = `${business.profile.slug}.localhost`;
+    site.pathname = "/";
+
+    // A visitor: a browser context of their own, not signed in.
+    const visitor = await browser.newContext();
+    try {
+      const shop = await visitor.newPage();
+      await shop.goto(site.href);
+      await shop.getByRole("link", { name: "Book an appointment" }).click();
+      await expect(shop).toHaveURL(/\/book$/);
+
+      await shop.getByRole("radio", { name: /^Haircut/ }).check();
+      await shop.getByLabel("Staff member").selectOption({ label: "Asha" });
+      await shop.getByRole("button", { name: "Next day" }).click();
+      await expect(shop.getByLabel("Day", { exact: true })).toHaveValue(onlineDay);
+      await shop.getByRole("button", { name: "10:00 AM", exact: true }).click();
+      await shop.getByLabel("Your name").fill(onlineCustomer);
+      // A new number each run: the portal limits bookings per phone number.
+      await shop.getByLabel("Phone number").fill(`9${Date.now().toString().slice(-9)}`);
+      await shop.getByRole("button", { name: "Request booking" }).click();
+
+      await expect(shop.getByRole("region", { name: "Booking requested" })).toContainText(
+        `Haircut on ${formatBookingDate(onlineDay)} at 10:00 AM with Asha.`,
+      );
+    } finally {
+      await visitor.close();
+    }
+  });
+
+  await test.step("the desk sees the online booking in the calendar", async () => {
+    await page.goto(`/calendar?date=${onlineDay}&view=day`);
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`^10:00 to .*${onlineCustomer}.*booked online$`),
+      }),
+    ).toBeVisible();
   });
 
   await test.step("see the trial on the subscription page", async () => {
