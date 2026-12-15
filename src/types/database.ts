@@ -3863,6 +3863,15 @@ export type Database = {
         Returns: Json;
       };
       prepare_file_upload: { Args: { p_data: Json; p_tenant_id: string }; Returns: Json };
+      provider_plan: {
+        Args: {
+          p_amount_minor: number;
+          p_billing_cycle: string;
+          p_currency: string;
+          p_provider: string;
+        };
+        Returns: string;
+      };
       provision_tenant: {
         Args: {
           p_branch_name?: string;
@@ -3972,6 +3981,16 @@ export type Database = {
         Returns: undefined;
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
+      save_provider_plan: {
+        Args: {
+          p_amount_minor: number;
+          p_billing_cycle: string;
+          p_currency: string;
+          p_provider: string;
+          p_provider_plan_id: string;
+        };
+        Returns: string;
+      };
       search_customers: {
         Args: {
           p_limit?: number;

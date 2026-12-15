@@ -43,6 +43,23 @@ describe("validateEnv", () => {
   it("allows ordinary public names", () => {
     expect(() => validateEnv({ ...valid, NEXT_PUBLIC_MAPBOX_TOKEN: "pk.x" })).not.toThrow();
   });
+
+  it("takes the Razorpay key id and secret together, or neither", () => {
+    const keys = {
+      RAZORPAY_KEY_ID: "rzp_test_1DP5mmOlF5G5ag",
+      RAZORPAY_KEY_SECRET: "s".repeat(24),
+    };
+    expect(() => validateEnv({ ...valid, ...keys })).not.toThrow();
+    expect(() => validateEnv({ ...valid, RAZORPAY_KEY_ID: keys.RAZORPAY_KEY_ID })).toThrow(
+      /RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET together/,
+    );
+    expect(() => validateEnv({ ...valid, RAZORPAY_KEY_SECRET: keys.RAZORPAY_KEY_SECRET })).toThrow(
+      EnvError,
+    );
+    expect(() => validateEnv({ ...valid, ...keys, RAZORPAY_KEY_ID: "key_123" })).toThrow(
+      /rzp_test_… or rzp_live_…/,
+    );
+  });
 });
 
 describe("serverEnvSchema", () => {

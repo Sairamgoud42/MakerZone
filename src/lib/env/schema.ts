@@ -117,6 +117,22 @@ export const serverEnvSchema = z.object({
   TURNSTILE_SECRET_KEY: optionalString(
     z.string().min(20, { error: "TURNSTILE_SECRET_KEY looks too short" }),
   ),
+  // Razorpay (platform subscriptions, §16.3): the API key pair, set together
+  // (Dashboard → Account & Settings → API Keys; rzp_test_… keys for test mode).
+  // Unset: no self-service billing (plans are assigned by Super Admin).
+  RAZORPAY_KEY_ID: optionalString(
+    z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]+$/, {
+      error: "RAZORPAY_KEY_ID must be a Razorpay key id (rzp_test_… or rzp_live_…)",
+    }),
+  ),
+  RAZORPAY_KEY_SECRET: optionalString(
+    z.string().min(16, { error: "RAZORPAY_KEY_SECRET looks too short" }),
+  ),
+  // The secret of the webhook (Dashboard → Webhooks) that calls /api/webhooks/razorpay.
+  // Unset: that endpoint answers 404.
+  RAZORPAY_WEBHOOK_SECRET: optionalString(
+    z.string().min(8, { error: "RAZORPAY_WEBHOOK_SECRET looks too short" }),
+  ),
   // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
   VERCEL_URL: optionalString(z.string()),
   VERCEL_BRANCH_URL: optionalString(z.string()),
@@ -171,5 +187,10 @@ export function validateEnv(source: Record<string, string | undefined>): void {
     );
   }
   // One combined parse so every problem is reported at once.
-  parseEnv(publicEnvSchema.extend(serverEnvSchema.shape), source, "");
+  const env = parseEnv(publicEnvSchema.extend(serverEnvSchema.shape), source, "");
+  if (Boolean(env.RAZORPAY_KEY_ID) !== Boolean(env.RAZORPAY_KEY_SECRET)) {
+    throw new EnvError(
+      "Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET together (the key id and its secret).",
+    );
+  }
 }

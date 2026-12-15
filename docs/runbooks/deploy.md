@@ -57,6 +57,7 @@ In this order. Each step is done once.
      - `TURNSTILE_SECRET_KEY`: the booking portal's CAPTCHA. In Cloudflare → Turnstile, add a widget (managed) for the platform domain and copy its secret key, and its site key into `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (set both, or the portal shows no CAPTCHA while the server asks for one). Businesses' custom domains must be added to the widget too; check how many hostnames your Turnstile plan allows before custom domains go live.
    - Domains: `app.<domain>`, `admin.<domain>` and `*.<domain>`.
    - The Release workflow refuses to run until every one of these variables is set.
+   - Not needed until businesses pay for themselves (Phase 9; until then Super Admin assigns plans): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. In Razorpay (after its KYC), use the live key pair, and add a webhook to `https://app.<domain>/api/webhooks/razorpay` with a secret of your own and the subscription and payment events. Previews and staging use the test-mode pair and a test-mode webhook.
 4. **The notification schedule** you chose, calling `/api/internal/notifications/dispatch` with `CRON_SECRET`.
 5. **GitHub → Settings → Environments → `production`:**
    - secrets:

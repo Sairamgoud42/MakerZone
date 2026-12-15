@@ -14,7 +14,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   ('public.discount_approval_codes'),
   -- Daily summaries (8.4): kept by triggers, read through report functions.
   ('public.daily_sales_summary'), ('public.daily_payment_summary'), ('public.daily_appointment_summary'),
-  ('public.daily_customer_summary');
+  ('public.daily_customer_summary'),
+  -- The payment provider's plans (9.1): through provider_plan() / save_provider_plan().
+  ('platform.provider_plans');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity
