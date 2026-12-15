@@ -422,7 +422,7 @@ Data comes from `subscription_overview()`, because plans and prices live in the 
 
 ## Payment provider (Razorpay)
 
-Businesses will pay for their subscription themselves through Razorpay (§16.3, Phase 9). Task 9.1 lays the ground: the adapter, the webhook endpoint and the provider's plans. Checkout and activation come with 9.2. Until then, Super Admin assigns plans by hand.
+Businesses pay for their subscription themselves through Razorpay (§16.3, Phase 9). Task 9.1 laid the ground: the adapter, the webhook endpoint and the provider's plans. Task 9.2 adds checkout and activation (below); the subscription page's Pay button comes next. Super Admin can still assign plans by hand.
 
 - **Adapter:** `src/services/payments` (`razorpay.ts`, plain `fetch`, no SDK). Routes reach it through `@/modules/subscriptions/server`.
   - `PaymentProvider`: `createPlan`, `createSubscription`, `fetchSubscription`, `cancelSubscription`, `refund`, `verifyCheckout`. Stripe can come later behind the same interface.
@@ -434,10 +434,40 @@ Businesses will pay for their subscription themselves through Razorpay (§16.3, 
   1. is refused if over 256 KB, if the signature doesn't match (401) or if it isn't an event (422);
   2. is refused if its signed `created_at` is more than 72 hours old: Razorpay stops retrying after 24, so it would be a replay;
   3. is stored in `webhook_events` once per event id. An event already handled or ignored just gets its 200 again;
-  4. is handled by its event type's handler, then marked `processed`. Types without a handler are marked `ignored`; the subscription events get theirs in 9.2.
+  4. is handled by its event type's handler, then marked `processed`. Types without a handler, and events a handler finds aren't ours, are marked `ignored`. Only `subscription.charged` has a handler so far; failed charges and cancellations come with 9.3.
   - A failing handler marks the event `failed` (`attempts`, `last_error`) and the answer is 500. Razorpay retries anything but 2xx for 24 hours, so the event runs again. Handlers must be idempotent and key on Razorpay's ids.
   - Razorpay waits 5 seconds for an answer, so handlers must stay quick.
 - **Tests:** `razorpay.test.ts` (signatures, parsing, API calls), `webhooks.test.ts`, `provider-plans.test.ts`, the route, pgTAP `066_payment_provider` and `tests/integration/payment-webhooks.test.ts`. Nothing calls Razorpay in tests.
+
+### Subscribing online (Task 9.2)
+
+| Endpoint                                      | Does                                                                          | Needs                 |
+| --------------------------------------------- | ----------------------------------------------------------------------------- | --------------------- |
+| `GET /api/v1/subscription/quote?plan=&cycle=` | what the plan costs each cycle: plan, add-ons kept, GST, total                | `subscription.view`   |
+| `POST /api/v1/subscription/checkout`          | `{ planKey, billingCycle }` → what Razorpay Checkout opens with               | `subscription.manage` |
+| `POST /api/v1/subscription/checkout/verify`   | `{ subscriptionId, paymentId, signature }` from Checkout → `pending` / `paid` | `subscription.manage` |
+
+All three work while the subscription has lapsed, so a business can pay to come back. Without Razorpay keys, checkout answers 404 `FEATURE_DISABLED` ("Paying online isn't set up yet").
+
+1. **Price.** `start_subscription_checkout` prices the choice in the database: the plan's current price for the cycle, the add-on modules the business has (those the new plan doesn't include) at their current prices, and GST (`billing.gst_rate_percent`). It saves a pending `subscription_changes` row with those lines. Only public, active, non-custom plans with a price can be bought. The browser never sends an amount.
+2. **Razorpay.** The app finds or makes the Razorpay plan for that total (`ensureProviderPlan`), creates a Razorpay subscription (120 monthly or 10 yearly cycles, notes `tenant_id` and `change_id`), and attaches it to the change (`attach_checkout_subscription`, service role).
+   - The same choice again within a day returns the same checkout, so a reload or a second click doesn't make a second Razorpay subscription.
+   - A different choice abandons the pending one and cancels its Razorpay subscription.
+3. **Pay.** The page opens Razorpay Checkout on that subscription. `verify` checks Checkout's signature so the page can say "payment received". It changes nothing.
+4. **Activate.** Razorpay sends `subscription.charged`. `apply_subscription_payment` (service role, one transaction):
+   - The first payment of a checkout puts the business on that plan and cycle: the live subscription becomes `active` for the period Razorpay charged (a trial ends, grace and read-only clear), or a new one starts after expiry. The plan and add-on items take the checkout's prices.
+   - Later payments of the same Razorpay subscription renew the period. It only ever moves forward.
+   - Each payment is recorded once in `subscription_payments` (unique per Razorpay payment id), so a repeated webhook is a `duplicate`. Then: a `payment_received` history event, an audit entry, entitlements recomputed, and an in-app "Payment received" for the owners.
+   - A charge for a Razorpay subscription we didn't make is ignored. A payment after the subscription ended is recorded without reactivating it.
+   - If the business paid through an earlier Razorpay subscription, that one is cancelled.
+
+**Decisions:**
+
+- The first charge is taken at once: a business still in its trial gives up the days left.
+- Once a business pays online, checkout refuses another plan (409); upgrades and downgrades come with 9.4.
+- Failed renewals, `halted` and cancellations come with 9.3. GST invoices for these payments come with 9.5.
+
+Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscription_checkout` and `tests/integration/subscription-checkout.test.ts` (checkout → signed webhook → on Growth, with a stand-in for Razorpay).
 
 ## Branding
 

@@ -1,7 +1,7 @@
 // GET /api/v1/subscription (FR-BA-10): the active business's plan, status and
 // dates, price, modules, add-ons, usage against limits and recent changes
-// (business_admin.subscription.view). View only: plan changes go through
-// support until self-service billing (CR).
+// (business_admin.subscription.view). Paying online: ./quote and ./checkout
+// (Task 9.2); Super Admin can still assign plans by hand.
 import { AppError } from "@/lib/errors";
 import { route } from "@/lib/http";
 import {
