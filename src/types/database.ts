@@ -2649,6 +2649,91 @@ export type Database = {
           },
         ];
       };
+      subscription_changes: {
+        Row: {
+          billing_cycle: string;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          id: string;
+          kind: string;
+          lines: NonNullable<Json>;
+          paid_at: string | null;
+          plan_id: string;
+          provider: string;
+          provider_plan_id: string | null;
+          provider_subscription_id: string | null;
+          status: string;
+          subscription_id: string | null;
+          subtotal: number;
+          tax_amount: number;
+          tax_rate: number;
+          tenant_id: string;
+          total: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          billing_cycle: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          kind?: string;
+          lines: NonNullable<Json>;
+          paid_at?: string | null;
+          plan_id: string;
+          provider?: string;
+          provider_plan_id?: string | null;
+          provider_subscription_id?: string | null;
+          status?: string;
+          subscription_id?: string | null;
+          subtotal: number;
+          tax_amount: number;
+          tax_rate: number;
+          tenant_id: string;
+          total: number;
+          updated_at?: string;
+        };
+        Update: {
+          billing_cycle?: string;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          id?: string;
+          kind?: string;
+          lines?: NonNullable<Json>;
+          paid_at?: string | null;
+          plan_id?: string;
+          provider?: string;
+          provider_plan_id?: string | null;
+          provider_subscription_id?: string | null;
+          status?: string;
+          subscription_id?: string | null;
+          subtotal?: number;
+          tax_amount?: number;
+          tax_rate?: number;
+          tenant_id?: string;
+          total?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_changes_subscription_fkey";
+            columns: ["tenant_id", "subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "subscriptions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_changes_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       subscription_events: {
         Row: {
           actor_id: string | null;
@@ -2739,6 +2824,83 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "subscriptions";
             referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      subscription_payments: {
+        Row: {
+          amount: number;
+          change_id: string | null;
+          created_at: string;
+          currency: string;
+          id: string;
+          method: string | null;
+          paid_at: string;
+          period_end: string | null;
+          period_start: string | null;
+          provider: string;
+          provider_invoice_id: string | null;
+          provider_payment_id: string;
+          provider_subscription_id: string | null;
+          subscription_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          change_id?: string | null;
+          created_at?: string;
+          currency: string;
+          id?: string;
+          method?: string | null;
+          paid_at: string;
+          period_end?: string | null;
+          period_start?: string | null;
+          provider: string;
+          provider_invoice_id?: string | null;
+          provider_payment_id: string;
+          provider_subscription_id?: string | null;
+          subscription_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number;
+          change_id?: string | null;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          method?: string | null;
+          paid_at?: string;
+          period_end?: string | null;
+          period_start?: string | null;
+          provider?: string;
+          provider_invoice_id?: string | null;
+          provider_payment_id?: string;
+          provider_subscription_id?: string | null;
+          subscription_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_payments_change_fkey";
+            columns: ["tenant_id", "change_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_changes";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_payments_subscription_fkey";
+            columns: ["tenant_id", "subscription_id"];
+            isOneToOne: false;
+            referencedRelation: "subscriptions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_payments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -3688,6 +3850,18 @@ export type Database = {
         Returns: undefined;
       };
       admin_usage_alerts: { Args: { p_limit?: number }; Returns: Json };
+      apply_subscription_payment: {
+        Args: { p_payment: Json; p_provider: string; p_subscription: Json };
+        Returns: Json;
+      };
+      attach_checkout_subscription: {
+        Args: {
+          p_change_id: string;
+          p_provider_plan_id: string;
+          p_provider_subscription_id: string;
+        };
+        Returns: undefined;
+      };
       available_slots: {
         Args: {
           p_branch_id: string;
@@ -4040,7 +4214,15 @@ export type Database = {
       };
       set_staff_services: { Args: { p_services: Json; p_staff_id: string }; Returns: undefined };
       slug_availability: { Args: { p_slug: string }; Returns: string };
+      start_subscription_checkout: {
+        Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };
+        Returns: Json;
+      };
       subscription_overview: { Args: { p_tenant_id: string }; Returns: Json };
+      subscription_quote: {
+        Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };
+        Returns: Json;
+      };
       take_rate_limits: { Args: { p_limits: Json }; Returns: number };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };

@@ -129,6 +129,13 @@ begin
   insert into public.tags (id, tenant_id, name) values (p_tenant, p_tenant, 'Regular');
   insert into public.customer_tags (tenant_id, customer_id, tag_id)
   select p_tenant, c.id, p_tenant from public.customers c where c.tenant_id = p_tenant limit 1;
+  -- Subscription checkout and payments (9.2).
+  insert into public.subscription_changes (id, tenant_id, plan_id, billing_cycle, lines, subtotal, tax_rate,
+                                           tax_amount, total)
+  select p_tenant, p_tenant, id, 'monthly', '[]', 499, 18, 89.82, 588.82 from platform.plans where key = 'starter';
+  insert into public.subscription_payments (tenant_id, subscription_id, change_id, provider, provider_payment_id,
+                                            amount, currency, paid_at)
+  values (p_tenant, v_sub, p_tenant, 'razorpay', 'pay_' || p_slug, 588.82, 'INR', now());
 end;
 $$;
 

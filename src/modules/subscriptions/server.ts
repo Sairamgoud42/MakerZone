@@ -1,7 +1,18 @@
 /** Server-only API of the subscriptions module. Client code imports "@/modules/subscriptions". */
 import "server-only";
 
+export {
+  TOTAL_COUNT,
+  getCheckoutQuote,
+  startCheckout,
+  verifyCheckoutPayment,
+} from "./services/checkout";
 export { chargeName, ensureProviderPlan, type Charge } from "./services/provider-plans";
+export {
+  applySubscriptionPayment,
+  subscriptionChargedHandler,
+  type AppliedPayment,
+} from "./services/subscription-payments";
 export {
   WEBHOOK_HANDLERS,
   handleWebhook,

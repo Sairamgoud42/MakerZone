@@ -145,6 +145,19 @@ describe("handleWebhook", () => {
     expect(charged).toHaveBeenCalledTimes(1);
   });
 
+  it("marks an event ignored when its handler finds it isn't ours", async () => {
+    const handlers = { "subscription.charged": vi.fn<WebhookHandler>(async () => "ignored") };
+    await expect(
+      handleWebhook(receiver, "subscription.charged", signed("evt_4"), handlers),
+    ).resolves.toEqual({
+      eventId: "evt_4",
+      type: "subscription.charged",
+      status: "ignored",
+      duplicate: false,
+    });
+    expect(row("evt_4")).toMatchObject({ status: "ignored", attempts: 1 });
+  });
+
   it("marks a failed event and answers 500, so the provider's retry runs it again", async () => {
     const charged = vi
       .fn<WebhookHandler>()

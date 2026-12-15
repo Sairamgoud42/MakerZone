@@ -27,10 +27,15 @@ import { toAppErrorFromDatabase } from "@/lib/supabase/errors";
 import { getWebhookReceiver, type ProviderEvent, type WebhookReceiver } from "@/services/payments";
 import type { Json } from "@/types/database";
 
-export type WebhookHandler = (event: ProviderEvent) => Promise<void>;
+import { subscriptionChargedHandler } from "./subscription-payments";
 
-/** What each event type does. Subscription payments come with Task 9.2. */
-export const WEBHOOK_HANDLERS: Readonly<Record<string, WebhookHandler>> = {};
+/** Handles one event; "ignored" when it turns out not to concern us. */
+export type WebhookHandler = (event: ProviderEvent) => Promise<void | "ignored">;
+
+/** What each event type does. Failed charges and cancellations come with Task 9.3. */
+export const WEBHOOK_HANDLERS: Readonly<Record<string, WebhookHandler>> = {
+  "subscription.charged": subscriptionChargedHandler(),
+};
 
 export interface WebhookOutcome {
   eventId: string;
@@ -139,16 +144,18 @@ export async function handleWebhook(
     return { eventId: event.id, type: event.type, status: "ignored", duplicate: false };
   }
 
+  let result: void | "ignored";
   try {
-    await handler(event);
+    result = await handler(event);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     await finish(stored, "failed", message);
     throw new AppError("INTERNAL", { message: "The webhook could not be handled.", cause });
   }
-  await finish(stored, "processed");
-  logger.info("webhook handled", fields);
-  return { eventId: event.id, type: event.type, status: "processed", duplicate: false };
+  const status = result === "ignored" ? "ignored" : "processed";
+  await finish(stored, status);
+  logger.info(status === "ignored" ? "webhook ignored" : "webhook handled", fields);
+  return { eventId: event.id, type: event.type, status, duplicate: false };
 }
 
 /** A delivery to /api/webhooks/razorpay; null when no webhook secret is set. */
