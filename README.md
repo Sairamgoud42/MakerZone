@@ -420,6 +420,25 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 
 Data comes from `subscription_overview()`, because plans and prices live in the `platform` schema, which the API doesn't expose. It is also available as `GET /api/v1/subscription`. Plan changes go through support until self-service billing (CR).
 
+## Payment provider (Razorpay)
+
+Businesses will pay for their subscription themselves through Razorpay (§16.3, Phase 9). Task 9.1 lays the ground: the adapter, the webhook endpoint and the provider's plans. Checkout and activation come with 9.2. Until then, Super Admin assigns plans by hand.
+
+- **Adapter:** `src/services/payments` (`razorpay.ts`, plain `fetch`, no SDK). Routes reach it through `@/modules/subscriptions/server`.
+  - `PaymentProvider`: `createPlan`, `createSubscription`, `fetchSubscription`, `cancelSubscription`, `refund`, `verifyCheckout`. Stripe can come later behind the same interface.
+  - `WebhookReceiver`: `verify` (the HMAC-SHA256 of the raw body) and `parse` (the event, with its subscription and payment).
+  - Amounts are in paise, as Razorpay counts them. Its errors come back as `PaymentProviderError` (`status`, `code`, `field`).
+- **Configuration:** `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, set together (`rzp_test_…` outside production). Without them there is no provider. `RAZORPAY_WEBHOOK_SECRET` is the secret you give the webhook in Razorpay; without it, the endpoint answers 404.
+- **Plans per charge:** a Razorpay subscription charges one Razorpay plan's amount every cycle. A business pays its plan, its add-on modules and GST, so its charge is its own. `ensureProviderPlan(provider, { cycle, amountMinor, currency })` finds the plan for that charge in `platform.provider_plans`, or creates it at Razorpay ("₹1,178.82 a month") and saves it. Razorpay plans can't be changed, so a new amount is a new plan. Two requests at once: the first plan saved is the one used.
+- **Webhooks:** `POST /api/webhooks/razorpay`. Point a Razorpay webhook at `https://app.<domain>/api/webhooks/razorpay`. Each delivery:
+  1. is refused if over 256 KB, if the signature doesn't match (401) or if it isn't an event (422);
+  2. is refused if its signed `created_at` is more than 72 hours old: Razorpay stops retrying after 24, so it would be a replay;
+  3. is stored in `webhook_events` once per event id. An event already handled or ignored just gets its 200 again;
+  4. is handled by its event type's handler, then marked `processed`. Types without a handler are marked `ignored`; the subscription events get theirs in 9.2.
+  - A failing handler marks the event `failed` (`attempts`, `last_error`) and the answer is 500. Razorpay retries anything but 2xx for 24 hours, so the event runs again. Handlers must be idempotent and key on Razorpay's ids.
+  - Razorpay waits 5 seconds for an answer, so handlers must stay quick.
+- **Tests:** `razorpay.test.ts` (signatures, parsing, API calls), `webhooks.test.ts`, `provider-plans.test.ts`, the route, pgTAP `066_payment_provider` and `tests/integration/payment-webhooks.test.ts`. Nothing calls Razorpay in tests.
+
 ## Branding
 
 `/settings/branding` (FR-BA-03) needs `business_admin.settings.view` to see and `business_admin.settings.update` to change. It covers the app name, main and accent colours, customer theme, email sender name, invoice footer, logo and favicon.

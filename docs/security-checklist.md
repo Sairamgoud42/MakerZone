@@ -26,7 +26,7 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 | [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                    |
 | [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                |
 | [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                        |
-| [Webhook security](#webhook-security)                   | Later      | No external webhooks yet; the internal dispatch endpoint uses a constant-time secret check.                                              |
+| [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                       |
 | [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                            |
 | [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                           |
 
@@ -180,7 +180,12 @@ Roles are permission-based (`004_rbac`), and a new member gets only what their r
 
 ## Webhook security
 
-- **No external webhooks yet.** Razorpay and messaging webhooks arrive with billing (CR). They need HMAC on the raw body, a timestamp tolerance, and idempotency keys.
+- **Razorpay** (`POST /api/webhooks/razorpay`, task 9.1):
+  - The `X-Razorpay-Signature` HMAC-SHA256 is checked on the raw body, in constant time, before the body is parsed. A bad signature is refused (401) and nothing is stored.
+  - Each event is stored once (`webhook_events`, unique per provider and event id) and handled once; a repeat delivery only gets its 200 again.
+  - Only the body is signed, not the event id header. So events whose signed `created_at` is more than 72 hours old are refused (Razorpay retries for 24), and handlers key their work on Razorpay's own ids (a payment is applied once).
+  - Bodies over 256 KB are refused before they are read. Without `RAZORPAY_WEBHOOK_SECRET` the endpoint answers 404.
+- **Messaging webhooks** (SMS, WhatsApp, delivery receipts) come with Phase 10, the same way.
 - **The internal endpoint** `/api/internal/notifications/dispatch` (cron) checks its shared secret with `timingSafeEqual`.
 
 ## Dependency security
