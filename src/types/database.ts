@@ -2657,7 +2657,7 @@ export type Database = {
           currency: string;
           id: string;
           kind: string;
-          lines: Json;
+          lines: NonNullable<Json>;
           paid_at: string | null;
           plan_id: string;
           provider: string;
@@ -2680,7 +2680,7 @@ export type Database = {
           currency?: string;
           id?: string;
           kind?: string;
-          lines: Json;
+          lines: NonNullable<Json>;
           paid_at?: string | null;
           plan_id: string;
           provider?: string;
@@ -2702,7 +2702,7 @@ export type Database = {
           currency?: string;
           id?: string;
           kind?: string;
-          lines?: Json;
+          lines?: NonNullable<Json>;
           paid_at?: string | null;
           plan_id?: string;
           provider?: string;
