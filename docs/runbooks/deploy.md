@@ -57,10 +57,12 @@ In this order. Each step is done once.
      - `TURNSTILE_SECRET_KEY`: the booking portal's CAPTCHA. In Cloudflare → Turnstile, add a widget (managed) for the platform domain and copy its secret key, and its site key into `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (set both, or the portal shows no CAPTCHA while the server asks for one). Businesses' custom domains must be added to the widget too; check how many hostnames your Turnstile plan allows before custom domains go live.
    - Domains: `app.<domain>`, `admin.<domain>` and `*.<domain>`.
    - The Release workflow refuses to run until every one of these variables is set.
-   - Not needed until businesses pay for themselves (Phase 9; until then Super Admin assigns plans): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. In Razorpay (after its KYC), use the live key pair, and add a webhook to `https://app.<domain>/api/webhooks/razorpay` with a secret of your own and the subscription and payment events. Previews and staging use the test-mode pair and a test-mode webhook.
+   - Not needed until businesses pay for themselves (Phase 9; until then Super Admin assigns plans): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. In Razorpay (after its KYC), use the live key pair, and add a webhook to `https://app.<domain>/api/webhooks/razorpay` with a secret of your own and the subscription and payment events. The app acts on `subscription.charged`, `pending`, `halted`, `cancelled` and `completed`; the rest are stored and ignored. Previews and staging use the test-mode pair and a test-mode webhook.
      - The Content-Security-Policy allows Razorpay Checkout only when `RAZORPAY_KEY_ID` is set at build time. After adding or removing the keys, redeploy.
      - Before going live, pay once in test mode on staging from **Settings → Subscription**, with the browser console open. Check that the CSP blocks nothing, that the webhook arrives (`webhook_events` row `processed`), and that the plan shows as active. Razorpay doesn't publish the origins Checkout needs, so this is the check.
-4. **The notification schedule** you chose, calling `/api/internal/notifications/dispatch` with `CRON_SECRET`.
+4. **The schedules** you chose (see the monitoring runbook), each calling with `CRON_SECRET`:
+   - `/api/internal/notifications/dispatch`, at least every 5 minutes;
+   - `/api/internal/subscriptions/lifecycle`, hourly: ends trials, moves unpaid subscriptions through grace, read-only and suspended, and sends trial and renewal reminders.
 5. **GitHub → Settings → Environments → `production`:**
    - secrets:
      - `PRODUCTION_DB_URL` (the session pooler URL with the password);

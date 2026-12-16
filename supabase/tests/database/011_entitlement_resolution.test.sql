@@ -38,11 +38,15 @@ select ok(
     and not ('reporting' = any (pg_temp.entitled('00000000-0000-0000-0000-00000000bb01'))),
   'optional (soft) dependencies are not entitled automatically'
 );
+-- Paid by hand: the period end plus the plan's grace days, the grace the
+-- lifecycle job then starts (Task 9.3).
 select is(
   (select valid_until from public.tenant_entitlements
    where tenant_id = '00000000-0000-0000-0000-00000000bb01' and module_key = 'appointments'),
-  (select current_period_end from public.subscriptions where id = '00000000-0000-0000-0000-00000000cc01'),
-  'an active subscription entitles until the end of the current period'
+  (select s.current_period_end + make_interval(days => p.grace_days)
+   from public.subscriptions s join platform.plans p on p.id = s.plan_id
+   where s.id = '00000000-0000-0000-0000-00000000cc01'),
+  'an active subscription entitles until the end of the current period and its grace'
 );
 
 -- Recomputing again gives exactly the same result.

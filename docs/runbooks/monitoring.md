@@ -81,6 +81,8 @@ Do these once production exists. Each is a dashboard step, not code. The Sentry 
 
    This is decided with the production deploy. After the first production run, Sentry shows the cron monitor `notifications-dispatch` (the free plan includes one). Add an issue alert for it: tag `monitor.slug` equals `notifications-dispatch`, email.
 
+   **Subscription lifecycle schedule.** The same scheduler calls `GET /api/internal/subscriptions/lifecycle`, with the same header, **hourly**. It has no cron monitor, because the free plan's one is the dispatch's. A failed run is still a `request failed` issue. A missed run delays reminders and status emails, but not access: access already applies the end dates. On a paid Sentry plan, add a monitor the way the dispatch route does.
+
 4. **Vercel budget** (Pro): Settings → Spend Management → a budget with email notifications.
 5. **Test the alerts that would fail silently.** Do it once, and again after any change to them:
    - Uptime: point the monitor at `/api/health/missing` (404) until the email arrives, then point it back.
@@ -118,6 +120,15 @@ Do these once production exists. Each is a dashboard step, not code. The Sentry 
   - the `pg_cron` job was removed;
   - `CRON_SECRET` was changed in one place but not the other.
 - **Failed:** the run threw. A `request failed` issue with route `/api/internal/notifications/dispatch` has the stack.
+
+### The subscription lifecycle failed
+
+- A `request failed` issue with route `/api/internal/subscriptions/lifecycle` has the stack. The log line `subscription lifecycle run` gives `{ moved, reminded }` for each run that worked.
+- Once the cause is fixed, run it by hand. It catches up in one run, and running it twice is harmless:
+
+  ```sh
+  curl -H "Authorization: Bearer $CRON_SECRET" https://<platform domain>/api/internal/subscriptions/lifecycle
+  ```
 
 ### A Sentry issue (new, or a spike)
 

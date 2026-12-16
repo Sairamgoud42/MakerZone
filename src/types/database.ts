@@ -3850,6 +3850,15 @@ export type Database = {
         Returns: undefined;
       };
       admin_usage_alerts: { Args: { p_limit?: number }; Returns: Json };
+      apply_subscription_event: {
+        Args: {
+          p_event: string;
+          p_event_at: string;
+          p_provider: string;
+          p_provider_subscription_id: string;
+        };
+        Returns: Json;
+      };
       apply_subscription_payment: {
         Args: { p_payment: Json; p_provider: string; p_subscription: Json };
         Returns: Json;
@@ -4155,6 +4164,7 @@ export type Database = {
         Returns: undefined;
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
+      run_subscription_lifecycle: { Args: { p_now?: string }; Returns: Json };
       save_provider_plan: {
         Args: {
           p_amount_minor: number;

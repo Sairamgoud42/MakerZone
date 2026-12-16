@@ -27,14 +27,20 @@ import { toAppErrorFromDatabase } from "@/lib/supabase/errors";
 import { getWebhookReceiver, type ProviderEvent, type WebhookReceiver } from "@/services/payments";
 import type { Json } from "@/types/database";
 
+import { SUBSCRIPTION_EVENTS, subscriptionEventHandler } from "./lifecycle";
 import { subscriptionChargedHandler } from "./subscription-payments";
 
 /** Handles one event; "ignored" when it turns out not to concern us. */
 export type WebhookHandler = (event: ProviderEvent) => Promise<void | "ignored">;
 
-/** What each event type does. Failed charges and cancellations come with Task 9.3. */
+const onSubscriptionEvent = subscriptionEventHandler();
+
+/** What each event type does. */
 export const WEBHOOK_HANDLERS: Readonly<Record<string, WebhookHandler>> = {
   "subscription.charged": subscriptionChargedHandler(),
+  ...Object.fromEntries(
+    Object.keys(SUBSCRIPTION_EVENTS).map((type) => [type, onSubscriptionEvent]),
+  ),
 };
 
 export interface WebhookOutcome {

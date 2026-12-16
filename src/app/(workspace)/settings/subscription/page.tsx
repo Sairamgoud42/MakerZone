@@ -36,12 +36,14 @@ function daysUntil(iso: string): number {
 const moduleName = (key: string) => (isModuleKey(key) ? moduleRegistry[key].name : key);
 const fmt = (iso: string) => date.format(new Date(iso));
 
-// The events written by the Super Admin subscription functions (Task 4.6) and
-// by payments (Task 9.2).
+// The events written by the Super Admin subscription functions (Task 4.6), by
+// payments (Task 9.2) and by the lifecycle (Task 9.3).
 const EVENT_LABEL: Record<string, string> = {
   plan_assigned: "Plan changed",
   plan_changed: "Plan changed",
   status_changed: "Status changed",
+  cancel_scheduled: "Cancelled at the period end",
+  cancel_undone: "Cancellation undone",
   trial_extended: "Trial extended",
   comped: "Made complimentary",
   addon_added: "Add-on added",
@@ -63,9 +65,12 @@ const methodLabel = (method: string | null) =>
 
 function StatusLine({
   overview,
+  provider,
   canPay,
 }: {
   overview: SubscriptionOverview;
+  /** Who takes the payments: manual (by hand, nothing renews) or razorpay. */
+  provider: string | null;
   /** This member can pay online below. */
   canPay: boolean;
 }) {
@@ -89,13 +94,31 @@ function StatusLine({
     );
   }
   if (status === "active") {
+    const end = fmt(overview.currentPeriodEnd);
     return (
       <p className="flex items-center gap-2 text-sm">
         <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
         Active.{" "}
         {overview.cancelAtPeriodEnd
-          ? `Ends on ${fmt(overview.currentPeriodEnd)}.`
-          : `Renews on ${fmt(overview.currentPeriodEnd)}.`}
+          ? `Ends on ${end}${canPay ? ": choose a plan below and pay to continue after that" : ""}.`
+          : provider === "manual"
+            ? `Paid until ${end}.`
+            : `Renews on ${end}.`}
+      </p>
+    );
+  }
+  if (status === "past_due") {
+    return (
+      <p
+        role="alert"
+        className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400"
+      >
+        <AlertTriangle aria-hidden className="size-4" />
+        Payment due. The renewal on {fmt(overview.currentPeriodEnd)} didn&apos;t go through, and
+        Razorpay will try again.{" "}
+        {canPay
+          ? "If your card or UPI has changed, choose a plan below and pay again."
+          : "Everything works meanwhile."}
       </p>
     );
   }
@@ -226,7 +249,7 @@ async function Subscription() {
           )}
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <StatusLine overview={overview} canPay={canPay} />
+          <StatusLine overview={overview} provider={online.provider} canPay={canPay} />
           <div className="flex flex-col gap-1.5">
             <h3 className="text-sm font-medium">Included modules</h3>
             {overview.planModules.length === 0 ? (
