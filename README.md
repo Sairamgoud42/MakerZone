@@ -471,13 +471,13 @@ Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscript
 
 **The subscription page** (`/settings/subscription`):
 
-- **Who sees Pay:** owners (`subscription.manage`) see **Choose a plan** when Razorpay is configured and the business doesn't already pay online with a subscription that renews. Otherwise the plans are listed with what to do instead (contact support, ask the owner, or "you pay online").
-- **Status:** a trial shows the days left. Active shows "Renews on" (Razorpay), "Paid until" (paid by hand) or "Ends on" (cancelled). Past due says the renewal failed and Razorpay will try again. Grace, read-only, suspended and expired say what still works and how to pay.
+- **Who sees Pay:** owners (`subscription.manage`) see **Choose a plan** when Razorpay is configured, or **Change plan** when the business already pays online (Task 9.4). Otherwise the plans are listed with what to do instead (contact support, or ask the owner).
+- **Status:** a trial shows the days left. Active shows "Renews on" (Razorpay), "Paid until" (paid by hand), "Ends on" (cancelled), or the plan it changes to and when (a scheduled change). Past due says the renewal failed and Razorpay will try again. Grace, read-only, suspended and expired say what still works and how to pay.
 - **Choosing:** Monthly or Yearly, then the plan. The price comes from the quote endpoint: each line, GST and the total per cycle. A trial business is told that paying ends the trial.
 - **Paying:** **Pay ₹…** starts the checkout and loads `checkout.js` (only then). It opens Razorpay Checkout on our subscription, with the business name and the owner's email filled in.
   - If a payment fails, Checkout stays open so the owner can try another way. Closing it lets them start again.
   - After paying, the page sends Razorpay's response to `verify`, with our subscription id, since the signature is checked against it. It asks every 3 seconds, up to 10 times, until the webhook has applied the payment, then reloads the page's data. If the webhook is slower, it says the plan updates within a few minutes.
-- **Payments:** the last 12 payments, with date, amount (GST included), method and paid-until date.
+- **Payments:** the last 12 payments, with date, amount (GST included), method and paid-until date. Then refunds of upgrade credits, with where each one is.
 - **Security headers:** with Razorpay configured, the CSP allows Checkout's script, frame and calls, and `Cross-Origin-Opener-Policy` becomes `same-origin-allow-popups` for payment popups. See [the security checklist](docs/security-checklist.md#xss).
 - **Before going live:** Razorpay doesn't publish the origins Checkout needs. Make one test-mode payment on staging with the browser console open (see the deploy runbook).
 
@@ -530,9 +530,13 @@ Razorpay can't change the plan of a subscription paid by UPI or e-mandate. So ev
 - **Cancel:** `POST /api/v1/subscription/cancel` (`subscription.manage`, active plans) → `{ endsAt }`. Everything works until the period ends, and nothing is refunded. Pending changes go, and Razorpay is told not to renew. Cancelling again changes nothing.
 - **Resume:** `POST /api/v1/subscription/resume` undoes the cancellation of a plan paid by hand. Razorpay can't renew a subscription told to stop, so a plan paid online is kept by choosing it again: a scheduled change from the period end. Resume answers 409 there.
 - **Telling Razorpay:** cancelling and stopping renewals are best effort. `subscriptions.provider_cancel_requested_at` records that Razorpay was told, or ended the subscription itself. The hourly lifecycle job sends what is still owed (`stopped`) and the refunds due (`refunds`). Razorpay's own `cancelled` or `completed` event for a subscription we stopped is expected and changes nothing.
-- **Not yet on the page:** the subscription page offers these choices in the next part of 9.4.
+- **On the page:** the plan the business is on is marked **Your plan**. Choosing another follows the quote:
+  - **Upgrade: pay ₹…**, with about how much comes back for the unused days;
+  - **Change on (date)**: the owner authorises the payment now; nothing changes until then. Afterwards the status line names the next plan and its price;
+  - the plan the business is on offers nothing to buy, and a plan it has outgrown lists what is over its limits instead of a button.
+  - **Cancel plan** (owners, active plans) asks first: the end date, nothing refunded, and a scheduled change that won't happen. **Undo the cancellation** appears for a plan paid by hand; for one paid online, the status line says to choose a plan to keep it.
 
-Tests: `plan-changes.test.ts`, `provider-subscriptions.test.ts`, `checkout.test.ts`, `subscription-payments.test.ts`, the lifecycle route's test and pgTAP `069_subscription_plan_changes`.
+Tests: `manage-plan.test.tsx` and `pay-for-plan.test.tsx` (the page), `online-payments.test.ts`, `plan-changes.test.ts`, `provider-subscriptions.test.ts`, `checkout.test.ts`, `subscription-payments.test.ts`, the lifecycle route's test and pgTAP `069_subscription_plan_changes`.
 
 ## Branding
 

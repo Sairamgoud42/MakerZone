@@ -1,22 +1,27 @@
 "use client";
 
 /**
- * Choosing a plan and paying for it online (§16.3, Task 9.2). The price comes
- * from the server (GET /api/v1/subscription/quote); Pay starts a checkout
+ * Choosing a plan and paying for it online (§16.3, Tasks 9.2 and 9.4). The
+ * price, and how the change would happen, come from the server
+ * (GET /api/v1/subscription/quote): pay now, upgrade now (the unused days
+ * come back), change when the paid period ends, or nothing (the plan the
+ * business is on, or one it has outgrown). The button starts a checkout
  * (POST /api/v1/subscription/checkout) and opens Razorpay Checkout on it.
  * After the payment, the page asks the server to check Razorpay's response
- * (…/checkout/verify) until Razorpay's webhook has activated the plan, then
- * reloads the page's data. The page never activates anything itself.
+ * (…/checkout/verify) until Razorpay's webhook has activated the plan (or
+ * the change is scheduled), then reloads the page's data. The page never
+ * activates anything itself.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { formatUsage } from "@/components/shared/usage-meter";
 import { Button } from "@/components/ui/button";
 import { apiFetch, isApiError } from "@/lib/query";
 import { formatMoney } from "@/modules/core";
 import type { BillingCycle } from "@/modules/saas";
-import type { Checkout, CheckoutQuote, CheckoutVerified } from "@/modules/subscriptions";
+import type { Checkout, CheckoutQuote, CheckoutVerified, OverLimit } from "@/modules/subscriptions";
 
 import { loadRazorpay, type RazorpaySuccess } from "./razorpay";
 
@@ -55,6 +60,7 @@ export function PayForPlan({
   initialPlan,
   initialCycle,
   trialing,
+  currentPlanKey,
   confirmEveryMs = 3000,
 }: {
   tenantId: string;
@@ -63,6 +69,8 @@ export function PayForPlan({
   initialCycle: BillingCycle;
   /** Paying now ends the free trial: the page says so. */
   trialing: boolean;
+  /** The plan the business is on, marked on its card. */
+  currentPlanKey?: string;
   /** Between checks that the payment has been applied (tests pass 0). */
   confirmEveryMs?: number;
 }) {
@@ -151,7 +159,10 @@ export function PayForPlan({
       key: checkout.keyId,
       subscription_id: checkout.subscriptionId,
       name: "MakerZone",
-      description: `${checkout.planName} plan, paid ${cycle}`,
+      description:
+        checkout.kind === "scheduled" && checkout.startsAt
+          ? `${checkout.planName} plan, paid ${cycle}, from ${DATE.format(new Date(checkout.startsAt))}`
+          : `${checkout.planName} plan, paid ${cycle}`,
       prefill: { name: checkout.prefill.name, email: checkout.prefill.email ?? undefined },
       notes: { change_id: checkout.changeId },
       handler: (response) => void confirm(checkout, response),
@@ -219,6 +230,9 @@ export function PayForPlan({
                     className="accent-primary"
                   />
                   {plan.name}
+                  {plan.key === currentPlanKey && (
+                    <span className="ml-auto text-xs font-normal text-primary">Your plan</span>
+                  )}
                 </span>
                 <span className="text-sm tabular-nums">
                   {price === null ? (
@@ -280,18 +294,73 @@ export function PayForPlan({
               </tbody>
             </table>
             <p className="text-sm text-muted-foreground">
-              Charged now, then every {PER[cycle]} by Razorpay (UPI, card or netbanking).
-              {trialing && " Paying now ends your free trial: your first paid period starts today."}
+              {howItHappens(quote.data, PER[cycle])}
+              {trialing &&
+                quote.data.kind === "subscribe" &&
+                " Paying now ends your free trial: your first paid period starts today."}
             </p>
-            <div>
-              <Button type="button" onClick={() => void pay()} disabled={busy || finished}>
-                {phase.kind === "opening" ? "Opening…" : `Pay ${formatMoney(quote.data.total)}`}
-              </Button>
-            </div>
+            {quote.data.overLimits.length > 0 && (
+              <OverLimits planName={quote.data.planName} overLimits={quote.data.overLimits} />
+            )}
+            {quote.data.kind !== "current" && quote.data.overLimits.length === 0 && (
+              <div>
+                <Button type="button" onClick={() => void pay()} disabled={busy || finished}>
+                  {phase.kind === "opening" ? "Opening…" : actionLabel(quote.data)}
+                </Button>
+              </div>
+            )}
           </>
         )}
         <PhaseMessage phase={phase} />
       </section>
+    </div>
+  );
+}
+
+const startsOn = (quote: CheckoutQuote) =>
+  quote.startsAt ? DATE.format(new Date(quote.startsAt)) : "the end of your current period";
+
+/** When the plan starts and what is charged, for the kind of change. */
+function howItHappens(quote: CheckoutQuote, per: string): string {
+  switch (quote.kind) {
+    case "current":
+      return "This is your plan.";
+    case "upgrade":
+      return (
+        `Starts now: charged now, then every ${per} by Razorpay.` +
+        (quote.creditEstimate > 0
+          ? ` About ${formatMoney(quote.creditEstimate)} for the unused days of your current plan comes back to the account you paid from.`
+          : "")
+      );
+    case "scheduled":
+      return `Starts on ${startsOn(quote)}, when your current period ends: charged then, then every ${per}. You authorise the payment now with UPI, card or netbanking; nothing changes until then.`;
+    default:
+      return `Charged now, then every ${per} by Razorpay (UPI, card or netbanking).`;
+  }
+}
+
+function actionLabel(quote: CheckoutQuote): string {
+  const total = formatMoney(quote.total);
+  if (quote.kind === "upgrade") return `Upgrade: pay ${total}`;
+  if (quote.kind === "scheduled") return `Change on ${startsOn(quote)}`;
+  return `Pay ${total}`;
+}
+
+/** What the business uses beyond the plan's limits: it can't be chosen until reduced. */
+function OverLimits({ planName, overLimits }: { planName: string; overLimits: OverLimit[] }) {
+  const amount = (o: OverLimit, n: number) =>
+    formatUsage(n, o.metric === "storage_bytes" ? "bytes" : "count");
+  return (
+    <div role="alert" className="flex flex-col gap-1 text-sm text-destructive">
+      <p>Your business uses more than the {planName} plan allows:</p>
+      <ul className="list-disc pl-5">
+        {overLimits.map((o) => (
+          <li key={o.metric}>
+            {o.name}: {amount(o, o.used)} (the plan allows {amount(o, o.limit)})
+          </li>
+        ))}
+      </ul>
+      <p>Reduce these to choose it. Nothing is deleted for you.</p>
     </div>
   );
 }

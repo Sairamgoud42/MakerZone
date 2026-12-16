@@ -79,15 +79,20 @@ let opened: RazorpayOptions | undefined;
 let onFailed: ((response: RazorpayFailure) => void) | undefined;
 const open = vi.fn();
 
+/** How choosing each plan would happen (Task 9.4); by default, paying now. */
+let terms: Record<string, Partial<CheckoutQuote>> = {};
+
 /** The API: quotes by query string, checkout and verify by path. */
 let verifyAnswers: ({ status: "pending" | "paid" | "scheduled" } | Error)[] = [];
 let checkoutAnswer: Checkout = CHECKOUT;
 function api(input: string | URL, init?: { method?: string; json?: unknown }) {
   const url = new URL(String(input), "http://app.test");
   if (url.pathname === "/api/v1/subscription/quote") {
-    return Promise.resolve(
-      quote(url.searchParams.get("plan")!, url.searchParams.get("cycle") as "monthly" | "yearly"),
-    );
+    const plan = url.searchParams.get("plan")!;
+    return Promise.resolve({
+      ...quote(plan, url.searchParams.get("cycle") as "monthly" | "yearly"),
+      ...terms[plan],
+    });
   }
   if (url.pathname === "/api/v1/subscription/checkout" && init?.method === "POST") {
     return Promise.resolve(checkoutAnswer);
@@ -130,6 +135,7 @@ beforeEach(() => {
   onFailed = undefined;
   verifyAnswers = [];
   checkoutAnswer = CHECKOUT;
+  terms = {};
   window.Razorpay = vi.fn(function (this: unknown, options: RazorpayOptions) {
     opened = options;
     return {
@@ -282,5 +288,52 @@ describe("PayForPlan", () => {
       true,
     );
     expect(screen.getByText("Not offered yearly")).toBeTruthy();
+  });
+
+  describe("changing the plan of a business that pays online (Task 9.4)", () => {
+    it("marks the plan the business is on, and offers nothing to buy for it", async () => {
+      terms = { growth: { kind: "current" } };
+      renderPay({ initialPlan: "growth", currentPlanKey: "growth", trialing: false });
+      expect(await screen.findByText("This is your plan.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Pay|Upgrade|Change on/ })).toBeNull();
+      expect(
+        screen.getByRole("radio", { name: /^Growth/ }).closest("label")?.textContent,
+      ).toContain("Your plan");
+    });
+
+    it("upgrades now, saying about how much comes back", async () => {
+      terms = { growth: { kind: "upgrade", creditEstimate: 312.5 } };
+      renderPay({ initialPlan: "growth", currentPlanKey: "starter", trialing: true });
+      expect(await screen.findByRole("button", { name: "Upgrade: pay ₹1,413.64" })).toBeTruthy();
+      expect(
+        screen.getByText(/About ₹312\.50 for the unused days of your current plan/),
+      ).toBeTruthy();
+      // Not a trial ending: the trial note is for paying from a trial only.
+      expect(screen.queryByText(/ends your free trial/)).toBeNull();
+    });
+
+    it("schedules a change for the end of the paid period", async () => {
+      terms = { starter: { kind: "scheduled", startsAt: "2027-01-16T06:00:00Z" } };
+      renderPay({ initialPlan: "starter", currentPlanKey: "growth", trialing: false });
+      expect(await screen.findByRole("button", { name: /^Change on 16.Jan.2027$/ })).toBeTruthy();
+      expect(screen.getByText(/You authorise the payment now/)).toBeTruthy();
+    });
+
+    it("says which counts are over the plan's limits, and offers nothing to buy", async () => {
+      terms = {
+        starter: {
+          overLimits: [
+            { metric: "branches", name: "Branches", used: 2, limit: 1 },
+            { metric: "storage_bytes", name: "File storage", used: 2147483648, limit: 1073741824 },
+          ],
+        },
+      };
+      renderPay({ initialPlan: "starter", trialing: false });
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain("Your business uses more than the Starter plan allows");
+      expect(alert.textContent).toContain("Branches: 2 (the plan allows 1)");
+      expect(alert.textContent).toContain("File storage: 2 GB (the plan allows 1 GB)");
+      expect(screen.queryByRole("button", { name: /^Pay/ })).toBeNull();
+    });
   });
 });
