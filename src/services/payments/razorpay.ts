@@ -109,6 +109,7 @@ function toRefund(entity: Entity): ProviderRefund {
     paymentId: required(entity, "payment_id", "refund"),
     amountMinor: count(entity.amount) ?? 0,
     status: required(entity, "status", "refund"),
+    notes: notesOf(entity.notes),
   };
 }
 
@@ -263,6 +264,12 @@ export function razorpayProvider(config: RazorpayConfig): PaymentProvider {
           ...(input.notes ? { notes: input.notes } : {}),
         }),
       );
+    },
+
+    async listRefunds(paymentId) {
+      const list = await call("GET", `/payments/${encodeURIComponent(paymentId)}/refunds`);
+      const items = Array.isArray(list.items) ? (list.items as Entity[]) : [];
+      return items.map(toRefund);
     },
 
     verifyCheckout({ subscriptionId, paymentId, signature }) {

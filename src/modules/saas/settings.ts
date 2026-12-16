@@ -26,6 +26,11 @@ export const SETTINGS = {
     kind: "number",
     schema: z.coerce.number().min(0).max(100),
   },
+  "billing.upgrade_credit_percent": {
+    label: "Upgrade credit: share of the unused period refunded (%)",
+    kind: "number",
+    schema: z.coerce.number().min(0).max(100),
+  },
   "tenants.max_owned_per_user": {
     label: "Businesses one person may own",
     kind: "number",

@@ -17,6 +17,17 @@ export {
   type SubscriptionEvent,
 } from "./services/lifecycle";
 export { getOnlinePayments, onlinePaymentsEnabled } from "./services/online-payments";
+export {
+  cancelSubscription,
+  confirmScheduledChange,
+  processPlanChanges,
+  processRefunds,
+  resumeSubscription,
+  subscriptionAuthenticatedHandler,
+  type ConfirmedChange,
+  type PlanChangesRun,
+  type RefundRun,
+} from "./services/plan-changes";
 export { chargeName, ensureProviderPlan, type Charge } from "./services/provider-plans";
 export {
   applySubscriptionPayment,

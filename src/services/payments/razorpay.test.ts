@@ -273,6 +273,7 @@ describe("razorpayProvider", () => {
       paymentId: "pay_1",
       amountMinor: 5000,
       status: "processed",
+      notes: {},
     });
     expect(request(0)).toMatchObject({
       url: "https://razorpay.test/v1/payments/pay_1/refund",
@@ -280,6 +281,43 @@ describe("razorpayProvider", () => {
     });
     await provider.refund("pay_1", { amountMinor: 5000 });
     expect(request(1).body).toEqual({ amount: 5000 });
+  });
+
+  it("lists a payment's refunds, with their notes", async () => {
+    const { provider, request } = setup([
+      {
+        body: {
+          entity: "collection",
+          count: 2,
+          items: [
+            { id: "rfnd_1", payment_id: "pay_1", amount: 5000, status: "processed", notes: [] },
+            {
+              id: "rfnd_2",
+              payment_id: "pay_1",
+              amount: 2500,
+              status: "pending",
+              notes: { refund_id: "r-1" },
+            },
+          ],
+        },
+      },
+      { body: { entity: "collection", count: 0, items: [] } },
+    ]);
+    await expect(provider.listRefunds("pay_1")).resolves.toEqual([
+      { id: "rfnd_1", paymentId: "pay_1", amountMinor: 5000, status: "processed", notes: {} },
+      {
+        id: "rfnd_2",
+        paymentId: "pay_1",
+        amountMinor: 2500,
+        status: "pending",
+        notes: { refund_id: "r-1" },
+      },
+    ]);
+    expect(request(0)).toMatchObject({
+      url: "https://razorpay.test/v1/payments/pay_1/refunds",
+      method: "GET",
+    });
+    await expect(provider.listRefunds("pay_2")).resolves.toEqual([]);
   });
 
   it("throws Razorpay's own error", async () => {

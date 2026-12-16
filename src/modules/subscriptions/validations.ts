@@ -35,7 +35,25 @@ export interface CheckoutLine {
   amount: number;
 }
 
-/** What a plan costs the business each cycle. */
+/**
+ * How choosing a plan happens (Task 9.4):
+ *   subscribe  starts now, charged in full (a trial, a plan paid by hand, past due, lapsed)
+ *   upgrade    a higher plan while paying online: starts now, charged in full, and the
+ *              unused part of the last payment is refunded
+ *   scheduled  a lower plan, the other cycle, or keeping a cancelled plan: starts when
+ *              the paid period ends; the owner only authorises the payment now
+ */
+export type ChangeKind = "subscribe" | "upgrade" | "scheduled";
+
+/** A count the business is over on a plan, which stops it from choosing that plan. */
+export interface OverLimit {
+  metric: string;
+  name: string;
+  used: number;
+  limit: number;
+}
+
+/** What a plan costs the business each cycle, and how choosing it would happen. */
 export interface CheckoutQuote {
   planKey: string;
   planName: string;
@@ -49,10 +67,19 @@ export interface CheckoutQuote {
   taxAmount: number;
   /** Charged every cycle. */
   total: number;
+  /** current: the plan and cycle the business already pays for. */
+  kind: ChangeKind | "current";
+  /** scheduled: when the new plan starts. */
+  startsAt: string | null;
+  /** upgrade: about what would be refunded if paid now (GST included). */
+  creditEstimate: number;
+  /** Counts over this plan's limits: the plan can't be chosen until they're reduced. */
+  overLimits: OverLimit[];
 }
 
 /** Everything the page needs to open Razorpay Checkout. */
-export interface Checkout extends CheckoutQuote {
+export interface Checkout extends Omit<CheckoutQuote, "kind" | "overLimits"> {
+  kind: ChangeKind;
   changeId: string;
   /** The provider's public key. */
   keyId: string;
@@ -90,6 +117,15 @@ export interface OnlinePayments {
 }
 
 export interface CheckoutVerified {
-  /** paid: the webhook has already applied the payment; pending: it will shortly. */
-  status: "pending" | "paid";
+  /**
+   * paid: the webhook has already applied the payment; pending: it will
+   * shortly; scheduled: the authorisation is recorded, the plan starts later.
+   */
+  status: "pending" | "paid" | "scheduled";
+}
+
+/** POST /api/v1/subscription/cancel */
+export interface CancelledSubscription {
+  /** Everything works until then. */
+  endsAt: string;
 }

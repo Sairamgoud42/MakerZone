@@ -28,6 +28,7 @@ import { getWebhookReceiver, type ProviderEvent, type WebhookReceiver } from "@/
 import type { Json } from "@/types/database";
 
 import { SUBSCRIPTION_EVENTS, subscriptionEventHandler } from "./lifecycle";
+import { subscriptionAuthenticatedHandler } from "./plan-changes";
 import { subscriptionChargedHandler } from "./subscription-payments";
 
 /** Handles one event; "ignored" when it turns out not to concern us. */
@@ -38,6 +39,8 @@ const onSubscriptionEvent = subscriptionEventHandler();
 /** What each event type does. */
 export const WEBHOOK_HANDLERS: Readonly<Record<string, WebhookHandler>> = {
   "subscription.charged": subscriptionChargedHandler(),
+  // A plan change that starts later: authorised now, charged when it starts.
+  "subscription.authenticated": subscriptionAuthenticatedHandler(),
   ...Object.fromEntries(
     Object.keys(SUBSCRIPTION_EVENTS).map((type) => [type, onSubscriptionEvent]),
   ),

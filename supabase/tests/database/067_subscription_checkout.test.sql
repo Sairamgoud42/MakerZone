@@ -203,8 +203,8 @@ select is((select count(*)::int from public.subscription_events
 
 -- ── Already paying, visibility ─────────────────────────────────────────────
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000006701'); end $$;
-select throws_ok($$ select public.start_subscription_checkout(pg_temp.t(), 'professional', 'monthly') $$,
-  'MZ008', null, 'a business that already pays online changes plan another way');
+select throws_ok($$ select public.start_subscription_checkout(pg_temp.t(), 'growth', 'yearly') $$,
+  'MZ008', null, 'a business already paying for the plan does not check out for it again');
 select is((select count(*)::int from public.subscription_payments), 3, 'the owner sees the payments');
 reset role;
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000006702'); end $$;

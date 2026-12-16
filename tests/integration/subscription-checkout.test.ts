@@ -155,10 +155,13 @@ describe.skipIf(!INTEGRATION)("subscribing online", () => {
     const again = await client.from("subscription_payments").select("id");
     expect(again.data).toHaveLength(1);
 
-    // Paying online already: another checkout waits for plan changes (Task 9.4).
+    // On this plan now: nothing to buy. A higher plan is an upgrade (Task 9.4).
+    await expect(startCheckout(client, business, input, provider)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
     await expect(
       startCheckout(client, business, { ...input, planKey: "professional" }, provider),
-    ).rejects.toMatchObject({ code: "CONFLICT" });
+    ).resolves.toMatchObject({ kind: "upgrade", startsAt: null });
   });
 
   it("ignores a charge for a subscription made elsewhere", async () => {

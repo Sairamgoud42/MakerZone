@@ -36,6 +36,8 @@ type Phase =
   | { kind: "paying" }
   | { kind: "confirming" }
   | { kind: "done"; planName: string }
+  /** A change from the end of the period paid for: authorised, nothing charged yet. */
+  | { kind: "scheduled"; planName: string; startsAt: string | null }
   | { kind: "received" }
   | { kind: "failed"; message: string }
   | { kind: "error"; message: string };
@@ -44,6 +46,7 @@ type Phase =
 const CONFIRM_ATTEMPTS = 10;
 
 const PER: Record<BillingCycle, string> = { monthly: "month", yearly: "year" };
+const DATE = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function PayForPlan({
@@ -79,7 +82,7 @@ export function PayForPlan({
   });
 
   const busy = phase.kind === "opening" || phase.kind === "paying" || phase.kind === "confirming";
-  const finished = phase.kind === "done" || phase.kind === "received";
+  const finished = phase.kind === "done" || phase.kind === "scheduled" || phase.kind === "received";
 
   async function confirm(checkout: Checkout, response: RazorpaySuccess) {
     setPhase({ kind: "confirming" });
@@ -105,6 +108,11 @@ export function PayForPlan({
       }
       if (result.status === "paid") {
         setPhase({ kind: "done", planName: checkout.planName });
+        router.refresh();
+        return;
+      }
+      if (result.status === "scheduled") {
+        setPhase({ kind: "scheduled", planName: checkout.planName, startsAt: checkout.startsAt });
         router.refresh();
         return;
       }
@@ -311,6 +319,16 @@ function PhaseMessage({ phase }: { phase: Phase }) {
           Your {phase.planName} plan is active. Thank you!
         </p>
       );
+    case "scheduled": {
+      const when = phase.startsAt
+        ? `on ${DATE.format(new Date(phase.startsAt))}`
+        : "when your current period ends";
+      return (
+        <p role="status" className="text-sm">
+          {`Done. Your ${phase.planName} plan starts ${when}, and is charged then. Nothing changes until then.`}
+        </p>
+      );
+    }
     case "received":
       return (
         <p role="status" className="text-sm">

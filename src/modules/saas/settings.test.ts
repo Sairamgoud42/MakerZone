@@ -5,6 +5,7 @@ import { isSettingKey, parseSettingValue } from "./settings";
 describe("parseSettingValue", () => {
   it.each([
     ["billing.gst_rate_percent", "18", 18],
+    ["billing.upgrade_credit_percent", "50", 50],
     ["tenants.max_owned_per_user", 3, 3],
     ["email.sender_name", " MakerZone ", "MakerZone"],
     ["support.email", "", null],
@@ -15,6 +16,7 @@ describe("parseSettingValue", () => {
 
   it.each([
     ["billing.gst_rate_percent", 150],
+    ["billing.upgrade_credit_percent", -1],
     ["tenants.max_owned_per_user", 2.5],
     ["email.sender_name", "Evil <x@y.com>"],
     ["support.email", "not-an-email"],

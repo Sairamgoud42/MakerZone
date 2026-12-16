@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => vi.fn());
+const processRefunds = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
+vi.mock("./plan-changes", () => ({ processRefunds }));
 
 import type {
   PaymentProvider,
@@ -52,6 +54,7 @@ const handler = subscriptionChargedHandler(() => provider);
 beforeEach(() => {
   rpc.mockReset();
   cancelSubscription.mockReset().mockResolvedValue({} as never);
+  processRefunds.mockReset().mockResolvedValue({ processed: 1, retrying: 0, failed: 0 });
 });
 
 describe("applySubscriptionPayment", () => {
@@ -121,6 +124,50 @@ describe("subscription.charged", () => {
     cancelSubscription.mockRejectedValue(new Error("Razorpay is down"));
     await expect(handler(event())).resolves.toBeUndefined();
     await expect(subscriptionChargedHandler(() => null)(event())).resolves.toBeUndefined();
+  });
+
+  it("cancels the other checkouts the payment made pointless", async () => {
+    rpc.mockResolvedValue({
+      data: {
+        status: "applied",
+        kind: "subscribed",
+        change_kind: "upgrade",
+        replaced_provider_subscription_id: "sub_OLD",
+        cancel_provider_subscription_ids: ["sub_LATER"],
+      },
+      error: null,
+    });
+    await expect(handler(event())).resolves.toBeUndefined();
+    expect(cancelSubscription).toHaveBeenCalledWith("sub_OLD", { atCycleEnd: false });
+    expect(cancelSubscription).toHaveBeenCalledWith("sub_LATER", { atCycleEnd: false });
+    expect(processRefunds).not.toHaveBeenCalled();
+  });
+
+  it("refunds an upgrade's credit straight away", async () => {
+    rpc.mockResolvedValue({
+      data: { status: "applied", kind: "subscribed", change_kind: "upgrade", refund_id: "r-1" },
+      error: null,
+    });
+    await expect(handler(event())).resolves.toBeUndefined();
+    expect(processRefunds).toHaveBeenCalledWith(provider, ["r-1"]);
+  });
+
+  it("still succeeds when the refund can't be sent (the hourly job retries it)", async () => {
+    rpc.mockResolvedValue({
+      data: { status: "applied", kind: "subscribed", change_kind: "upgrade", refund_id: "r-1" },
+      error: null,
+    });
+    processRefunds.mockRejectedValue(new Error("database busy"));
+    await expect(handler(event())).resolves.toBeUndefined();
+  });
+
+  it("leaves refunds to the hourly job without a payment provider", async () => {
+    rpc.mockResolvedValue({
+      data: { status: "applied", kind: "subscribed", change_kind: "upgrade", refund_id: "r-1" },
+      error: null,
+    });
+    await expect(subscriptionChargedHandler(() => null)(event())).resolves.toBeUndefined();
+    expect(processRefunds).not.toHaveBeenCalled();
   });
 
   it("fails when the database does, so Razorpay sends it again", async () => {

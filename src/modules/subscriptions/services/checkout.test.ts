@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const adminRpc = vi.hoisted(() => vi.fn());
 const ensureProviderPlan = vi.hoisted(() => vi.fn());
+const confirmScheduledChange = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc: adminRpc }) }));
 vi.mock("./provider-plans", () => ({ ensureProviderPlan }));
+vi.mock("./plan-changes", () => ({ confirmScheduledChange }));
 
 import type { PaymentProvider } from "@/services/payments";
 
@@ -33,9 +35,18 @@ const QUOTE = {
   tax_rate: 18,
   tax_amount: 215.64,
   total: 1413.64,
+  starts_at: null,
+  credit_estimate: 0,
 };
+const quoted = (overrides: Record<string, unknown> = {}) => ({
+  ...QUOTE,
+  kind: "subscribe",
+  over_limits: [],
+  ...overrides,
+});
 const started = (overrides: Record<string, unknown> = {}) => ({
   ...QUOTE,
+  kind: "subscribe",
   change_id: "chg-1",
   reused: false,
   provider_subscription_id: null,
@@ -44,7 +55,7 @@ const started = (overrides: Record<string, unknown> = {}) => ({
 });
 
 /** The caller's client: rpc, and subscription_changes looked up by provider subscription. */
-function userClient(rpcResult: unknown, change: { status: string } | null = null) {
+function userClient(rpcResult: unknown, change: { status: string; kind?: string } | null = null) {
   const rpc = vi.fn(async () => rpcResult);
   const filters: [string, unknown][] = [];
   const query = {
@@ -68,11 +79,12 @@ beforeEach(() => {
   createSubscription.mockReset();
   cancelSubscription.mockReset().mockResolvedValue({} as never);
   verifyCheckout.mockReset();
+  confirmScheduledChange.mockReset().mockResolvedValue({ status: "confirmed" });
 });
 
 describe("getCheckoutQuote", () => {
   it("asks the database for the price", async () => {
-    const { client, rpc } = userClient({ data: QUOTE, error: null });
+    const { client, rpc } = userClient({ data: quoted(), error: null });
     await expect(getCheckoutQuote(client, "t-1", "growth", "monthly")).resolves.toEqual({
       planKey: "growth",
       planName: "Growth",
@@ -83,11 +95,39 @@ describe("getCheckoutQuote", () => {
       taxRate: 18,
       taxAmount: 215.64,
       total: 1413.64,
+      kind: "subscribe",
+      startsAt: null,
+      creditEstimate: 0,
+      overLimits: [],
     });
     expect(rpc).toHaveBeenCalledWith("subscription_quote", {
       p_tenant_id: "t-1",
       p_plan_key: "growth",
       p_billing_cycle: "monthly",
+    });
+  });
+
+  it("says how the change would happen, and what stands in its way", async () => {
+    const { client } = userClient({
+      data: quoted({
+        kind: "upgrade",
+        credit_estimate: "312.50",
+        over_limits: [{ metric: "staff", name: "Staff", used: 7, limit: 5 }],
+      }),
+      error: null,
+    });
+    await expect(getCheckoutQuote(client, "t-1", "growth", "monthly")).resolves.toMatchObject({
+      kind: "upgrade",
+      startsAt: null,
+      creditEstimate: 312.5,
+      overLimits: [{ metric: "staff", name: "Staff", used: 7, limit: 5 }],
+    });
+  });
+
+  it("says when the plan is the one the business already has", async () => {
+    const { client } = userClient({ data: quoted({ kind: "current" }), error: null });
+    await expect(getCheckoutQuote(client, "t-1", "growth", "monthly")).resolves.toMatchObject({
+      kind: "current",
     });
   });
 
@@ -135,6 +175,7 @@ describe("startCheckout", () => {
       totalCount: 120,
       notes: { tenant_id: "t-1", change_id: "chg-1" },
     });
+    expect(createSubscription.mock.calls[0]?.[0]).not.toHaveProperty("startAt");
     expect(adminRpc).toHaveBeenCalledWith("attach_checkout_subscription", {
       p_change_id: "chg-1",
       p_provider_plan_id: "plan_X",
@@ -142,6 +183,7 @@ describe("startCheckout", () => {
     });
     expect(cancelSubscription).toHaveBeenCalledWith("sub_OLD", { atCycleEnd: false });
     expect(checkout).toMatchObject({
+      kind: "subscribe",
       changeId: "chg-1",
       keyId: "rzp_test_abc",
       subscriptionId: "sub_NEW",
@@ -149,6 +191,38 @@ describe("startCheckout", () => {
       total: 1413.64,
       prefill: { name: "Glow Salon", email: "owner@example.com" },
     });
+  });
+
+  it("starts a scheduled change's subscription when the paid period ends", async () => {
+    const startsAt = "2027-01-16T00:00:00+00:00";
+    const { client } = userClient({
+      data: started({ kind: "scheduled", starts_at: startsAt }),
+      error: null,
+    });
+    createSubscription.mockResolvedValue({ id: "sub_LATER" } as never);
+
+    const checkout = await startCheckout(client, BUSINESS, INPUT, provider);
+    expect(createSubscription).toHaveBeenCalledWith({
+      planId: "plan_X",
+      totalCount: 120,
+      startAt: new Date(startsAt),
+      notes: { tenant_id: "t-1", change_id: "chg-1" },
+    });
+    expect(checkout).toMatchObject({ kind: "scheduled", startsAt, subscriptionId: "sub_LATER" });
+  });
+
+  it("answers an upgrade with the credit it expects to refund", async () => {
+    const { client } = userClient({
+      data: started({ kind: "upgrade", credit_estimate: 480 }),
+      error: null,
+    });
+    createSubscription.mockResolvedValue({ id: "sub_UP" } as never);
+    await expect(startCheckout(client, BUSINESS, INPUT, provider)).resolves.toMatchObject({
+      kind: "upgrade",
+      startsAt: null,
+      creditEstimate: 480,
+    });
+    expect(createSubscription.mock.calls[0]?.[0]).not.toHaveProperty("startAt");
   });
 
   it("reopens the same checkout without asking Razorpay again", async () => {
@@ -216,14 +290,48 @@ describe("startCheckout", () => {
     });
   });
 
-  it("refuses a business that already pays online", async () => {
+  it("refuses the plan the business already has", async () => {
     const { client } = userClient({
       data: null,
-      error: { code: "MZ008", message: "you already pay online; changing the plan comes later" },
+      error: { code: "MZ008", message: "you are on this plan already" },
     });
     await expect(startCheckout(client, BUSINESS, INPUT, provider)).rejects.toMatchObject({
       code: "CONFLICT",
-      message: "You already pay online; changing the plan comes later.",
+      message: "You are on this plan already.",
+    });
+    expect(createSubscription).not.toHaveBeenCalled();
+  });
+
+  it("refuses a plan the business has outgrown, saying which counts are over", async () => {
+    const over = [{ metric: "staff", name: "Staff", used: 7, limit: 5 }];
+    const { client } = userClient({
+      data: null,
+      error: {
+        code: "MZ026",
+        message: "your business uses more than the Starter plan allows",
+        details: JSON.stringify(over),
+      },
+    });
+    await expect(startCheckout(client, BUSINESS, INPUT, provider)).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "Your business uses more than the Starter plan allows. Reduce it first.",
+      details: { overLimits: over },
+    });
+    expect(createSubscription).not.toHaveBeenCalled();
+  });
+
+  it("still refuses an outgrown plan when the details can't be read", async () => {
+    const { client } = userClient({
+      data: null,
+      error: {
+        code: "MZ026",
+        message: "your business uses more than the Starter plan allows",
+        details: "?",
+      },
+    });
+    await expect(startCheckout(client, BUSINESS, INPUT, provider)).rejects.toMatchObject({
+      code: "CONFLICT",
+      details: { overLimits: [] },
     });
   });
 });
@@ -251,6 +359,33 @@ describe("verifyCheckoutPayment", () => {
     await expect(verifyCheckoutPayment(client, "t-1", RESPONSE, provider)).resolves.toEqual({
       status: "paid",
     });
+  });
+
+  it("records the owner's authorisation of a scheduled change", async () => {
+    const { client } = userClient(null, { status: "pending", kind: "scheduled" });
+    verifyCheckout.mockReturnValue(true);
+    await expect(verifyCheckoutPayment(client, "t-1", RESPONSE, provider)).resolves.toEqual({
+      status: "scheduled",
+    });
+    expect(confirmScheduledChange).toHaveBeenCalledWith(provider, "sub_NEW");
+  });
+
+  it("leaves a scheduled change the database won't confirm as pending", async () => {
+    const { client } = userClient(null, { status: "pending", kind: "scheduled" });
+    verifyCheckout.mockReturnValue(true);
+    confirmScheduledChange.mockResolvedValue({ status: "ignored" });
+    await expect(verifyCheckoutPayment(client, "t-1", RESPONSE, provider)).resolves.toEqual({
+      status: "pending",
+    });
+  });
+
+  it("confirms nothing on a response Razorpay didn't sign", async () => {
+    const { client } = userClient(null, { status: "pending", kind: "scheduled" });
+    verifyCheckout.mockReturnValue(false);
+    await expect(verifyCheckoutPayment(client, "t-1", RESPONSE, provider)).rejects.toMatchObject({
+      code: "VALIDATION_FAILED",
+    });
+    expect(confirmScheduledChange).not.toHaveBeenCalled();
   });
 
   it("refuses another business's checkout", async () => {
