@@ -464,14 +464,15 @@ All three work while the subscription has lapsed, so a business can pay to come 
 **Decisions:**
 
 - The first charge is taken at once: a business still in its trial gives up the days left.
-- Once a business pays online, checkout refuses another plan (409); upgrades and downgrades come with 9.4.
-- Failed renewals, `halted` and cancellations come with 9.3. GST invoices for these payments come with 9.5.
+- While a business pays online and its subscription renews, checkout refuses another plan (409); upgrades and downgrades come with 9.4. Past due, or cancelled at Razorpay, the owner may pay again: the new Razorpay subscription replaces the old one.
+- GST invoices for these payments come with 9.5.
 
 Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscription_checkout` and `tests/integration/subscription-checkout.test.ts` (checkout → signed webhook → on Growth, with a stand-in for Razorpay).
 
 **The subscription page** (`/settings/subscription`):
 
-- **Who sees Pay:** owners (`subscription.manage`) see **Choose a plan** when Razorpay is configured and the business doesn't already pay online. Otherwise the plans are listed with what to do instead (contact support, ask the owner, or "you pay online").
+- **Who sees Pay:** owners (`subscription.manage`) see **Choose a plan** when Razorpay is configured and the business doesn't already pay online with a subscription that renews. Otherwise the plans are listed with what to do instead (contact support, ask the owner, or "you pay online").
+- **Status:** a trial shows the days left. Active shows "Renews on" (Razorpay), "Paid until" (paid by hand) or "Ends on" (cancelled). Past due says the renewal failed and Razorpay will try again. Grace, read-only, suspended and expired say what still works and how to pay.
 - **Choosing:** Monthly or Yearly, then the plan. The price comes from the quote endpoint: each line, GST and the total per cycle. A trial business is told that paying ends the trial.
 - **Paying:** **Pay ₹…** starts the checkout and loads `checkout.js` (only then). It opens Razorpay Checkout on our subscription, with the business name and the owner's email filled in.
   - If a payment fails, Checkout stays open so the owner can try another way. Closing it lets them start again.
@@ -479,6 +480,29 @@ Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscript
 - **Payments:** the last 12 payments, with date, amount (GST included), method and paid-until date.
 - **Security headers:** with Razorpay configured, the CSP allows Checkout's script, frame and calls, and `Cross-Origin-Opener-Policy` becomes `same-origin-allow-popups` for payment popups. See [the security checklist](docs/security-checklist.md#xss).
 - **Before going live:** Razorpay doesn't publish the origins Checkout needs. Make one test-mode payment on staging with the browser console open (see the deploy runbook).
+
+### Renewals and the lifecycle (Task 9.3)
+
+A subscription moves through its statuses (§16.2) in two ways: Razorpay's webhooks, and a scheduled job. Each move is one transaction. It sets `status_changed_at`, writes a history event and an audit entry (`subscription.status_changed`, with the source), recomputes entitlements, and tells the owners in the app and by email. Each message is sent once.
+
+| From                   | To          | When                                                                                    |
+| ---------------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `trialing`             | `expired`   | the trial ends unpaid                                                                   |
+| `active`, cancelled    | `expired`   | the period ends                                                                         |
+| `active`, paid by hand | `grace`     | the period ends (nothing renews it); grace runs from the period end                     |
+| `active`, Razorpay     | `past_due`  | `subscription.pending` (a renewal charge failed), or no renewal 2 days after the period |
+| `active` / `past_due`  | `grace`     | `subscription.halted` (Razorpay's retries used up), or still past due 10 days after     |
+| `grace`                | `read_only` | `grace_days` (7) later                                                                  |
+| `read_only`            | `suspended` | `read_only_days` (30) later                                                             |
+| any of these           | `active`    | a payment (`subscription.charged`, Task 9.2)                                            |
+
+- **Cancelled at Razorpay** (`subscription.cancelled`, or `completed` after the last cycle): the subscription stays active and is flagged `cancel_at_period_end`. It ends with the period, and the owners are told when.
+- **Out of order:** a `pending` or `halted` event older than the last recorded payment changes nothing (`stale`). An event for a Razorpay subscription we don't have (a replaced or abandoned one) is ignored.
+- **Reminders:** 3 days before a trial ends, and 7 days before a plan paid by hand ends.
+- **Modules** (`tenant_entitlements.valid_until`) follow the same dates, so nothing is lost between runs. An active subscription keeps them through the period plus its leeway: 2 days for Razorpay, the grace days when paid by hand, none once cancelled. Past due keeps them 10 days past the period. Grace and read-only keep them to their end.
+- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded }`. Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
+
+Tests: `lifecycle.test.ts`, the route's test and pgTAP `068_subscription_lifecycle` (each transition, at chosen times).
 
 Tests: `pay-for-plan.test.tsx` (price, Checkout options, confirmation, retry, errors), `online-payments.test.ts` and `security-headers.test.ts`.
 

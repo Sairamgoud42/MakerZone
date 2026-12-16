@@ -18,8 +18,6 @@ type Client = SupabaseClient<Database>;
 
 /** Statuses of a live subscription (expired and closed ones are history). */
 const LIVE = ["trialing", "active", "past_due", "grace", "read_only", "suspended"];
-/** Paying through the provider already: checkout refuses (plan changes: Task 9.4). */
-const PAYING = ["active", "past_due"];
 const RECENT_PAYMENTS = 12;
 
 /** Whether businesses can pay online here (Razorpay keys configured). */
@@ -31,7 +29,7 @@ export async function getOnlinePayments(client: Client, tenantId: string): Promi
   const [live, payments] = await Promise.all([
     client
       .from("subscriptions")
-      .select("provider, status")
+      .select("provider, status, cancel_at_period_end")
       .eq("tenant_id", tenantId)
       .in("status", LIVE)
       .maybeSingle(),
@@ -45,10 +43,17 @@ export async function getOnlinePayments(client: Client, tenantId: string): Promi
   if (live.error) throw toAppErrorFromDatabase(live.error);
   if (payments.error) throw toAppErrorFromDatabase(payments.error);
 
+  const sub = live.data;
   return {
     enabled: onlinePaymentsEnabled(),
+    // Renewing through the provider: checkout refuses (plan changes: Task 9.4).
+    // Past due or cancelled there, paying again replaces that subscription.
     payingOnline:
-      live.data !== null && live.data.provider !== "manual" && PAYING.includes(live.data.status),
+      sub !== null &&
+      sub.provider !== "manual" &&
+      sub.status === "active" &&
+      !sub.cancel_at_period_end,
+    provider: sub?.provider ?? null,
     payments: payments.data.map((p) => ({
       id: p.id,
       amount: Number(p.amount),

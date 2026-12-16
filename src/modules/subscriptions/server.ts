@@ -7,6 +7,15 @@ export {
   startCheckout,
   verifyCheckoutPayment,
 } from "./services/checkout";
+export {
+  SUBSCRIPTION_EVENTS,
+  applySubscriptionEvent,
+  runSubscriptionLifecycle,
+  subscriptionEventHandler,
+  type AppliedEvent,
+  type LifecycleRun,
+  type SubscriptionEvent,
+} from "./services/lifecycle";
 export { getOnlinePayments, onlinePaymentsEnabled } from "./services/online-payments";
 export { chargeName, ensureProviderPlan, type Charge } from "./services/provider-plans";
 export {

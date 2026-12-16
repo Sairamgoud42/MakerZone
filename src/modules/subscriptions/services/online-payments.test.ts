@@ -6,7 +6,13 @@ vi.mock("@/services/payments", () => ({ getPaymentProvider }));
 import { getOnlinePayments, onlinePaymentsEnabled } from "./online-payments";
 
 /** The caller's client: the live subscription and the payments, by table. */
-function client(live: { provider: string; status: string } | null, payments: unknown[] = []) {
+interface Live {
+  provider: string;
+  status: string;
+  cancel_at_period_end?: boolean;
+}
+
+function client(live: Live | null, payments: unknown[] = []) {
   const calls: Record<string, unknown[][]> = {};
   const from = (table: string) => {
     const record = (name: string, ...args: unknown[]) => {
@@ -22,7 +28,10 @@ function client(live: { provider: string; status: string } | null, payments: unk
         record("limit", ...a);
         return { data: payments, error: null };
       },
-      maybeSingle: async () => ({ data: live, error: null }),
+      maybeSingle: async () => ({
+        data: live && { cancel_at_period_end: false, ...live },
+        error: null,
+      }),
     };
     return query;
   };
@@ -54,6 +63,7 @@ describe("getOnlinePayments", () => {
     await expect(getOnlinePayments(c, "t-1")).resolves.toEqual({
       enabled: true,
       payingOnline: false,
+      provider: "manual",
       payments: [
         {
           id: "p-1",
@@ -70,15 +80,23 @@ describe("getOnlinePayments", () => {
     expect(calls["subscriptions.eq"]).toEqual([["tenant_id", "t-1"]]);
   });
 
-  it("knows a business that already pays online", async () => {
+  it("knows a business that already pays online and renews", async () => {
+    const paying = (live: Live | null) =>
+      getOnlinePayments(client(live).client, "t-1").then((online) => online.payingOnline);
+
+    await expect(paying({ provider: "razorpay", status: "active" })).resolves.toBe(true);
+    await expect(paying({ provider: "manual", status: "active" })).resolves.toBe(false);
+    await expect(paying(null)).resolves.toBe(false);
+  });
+
+  it("lets a business pay again when a renewal failed or it was cancelled at Razorpay", async () => {
+    const paying = (live: Live) =>
+      getOnlinePayments(client(live).client, "t-1").then((online) => online.payingOnline);
+
+    await expect(paying({ provider: "razorpay", status: "past_due" })).resolves.toBe(false);
+    await expect(paying({ provider: "razorpay", status: "grace" })).resolves.toBe(false);
     await expect(
-      getOnlinePayments(client({ provider: "razorpay", status: "active" }).client, "t-1"),
-    ).resolves.toMatchObject({ payingOnline: true });
-    await expect(
-      getOnlinePayments(client({ provider: "razorpay", status: "grace" }).client, "t-1"),
-    ).resolves.toMatchObject({ payingOnline: false });
-    await expect(getOnlinePayments(client(null).client, "t-1")).resolves.toMatchObject({
-      payingOnline: false,
-    });
+      paying({ provider: "razorpay", status: "active", cancel_at_period_end: true }),
+    ).resolves.toBe(false);
   });
 });

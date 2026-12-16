@@ -77,8 +77,14 @@ export interface SubscriptionPayment {
 export interface OnlinePayments {
   /** A payment provider is configured. */
   enabled: boolean;
-  /** The business already pays through it: checkout is refused until plan changes (9.4). */
+  /**
+   * The business pays through it and the subscription renews (active, not
+   * cancelled): checkout is refused until plan changes (9.4). Past due or
+   * cancelled, the owner may pay again.
+   */
   payingOnline: boolean;
+  /** Who takes the payments of the live subscription: manual (by hand) or razorpay. */
+  provider: string | null;
   /** Most recent first. */
   payments: SubscriptionPayment[];
 }

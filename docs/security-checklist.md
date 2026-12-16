@@ -191,9 +191,9 @@ Roles are permission-based (`004_rbac`), and a new member gets only what their r
   - Each event is stored once (`webhook_events`, unique per provider and event id) and handled once; a repeat delivery only gets its 200 again.
   - Only the body is signed, not the event id header. So events whose signed `created_at` is more than 72 hours old are refused (Razorpay retries for 24), and handlers key their work on Razorpay's own ids (a payment is applied once).
   - Bodies over 256 KB are refused before they are read. Without `RAZORPAY_WEBHOOK_SECRET` the endpoint answers 404.
-  - Only the verified webhook (`subscription.charged`, task 9.2) activates or renews a subscription. The checkout's success response in the browser is checked (`verifyCheckout`, HMAC with the key secret) only to update the page. The amount charged is priced in the database (`start_subscription_checkout`), never taken from the browser.
+  - Only the verified webhook (`subscription.charged`, task 9.2) activates or renews a subscription. `subscription.pending`, `halted`, `cancelled` and `completed` (task 9.3) only move it toward ending, and one older than the last payment changes nothing. The checkout's success response in the browser is checked (`verifyCheckout`, HMAC with the key secret) only to update the page. The amount charged is priced in the database (`start_subscription_checkout`), never taken from the browser.
 - **Messaging webhooks** (SMS, WhatsApp, delivery receipts) come with Phase 10, the same way.
-- **The internal endpoint** `/api/internal/notifications/dispatch` (cron) checks its shared secret with `timingSafeEqual`.
+- **The internal endpoints** `/api/internal/notifications/dispatch` and `/api/internal/subscriptions/lifecycle` (cron) check their shared secret with `timingSafeEqual` (`isCronRequest`, `src/lib/http/cron.ts`).
 
 ## Dependency security
 
