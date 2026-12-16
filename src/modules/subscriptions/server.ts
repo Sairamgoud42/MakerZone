@@ -7,6 +7,7 @@ export {
   startCheckout,
   verifyCheckoutPayment,
 } from "./services/checkout";
+export { getOnlinePayments, onlinePaymentsEnabled } from "./services/online-payments";
 export { chargeName, ensureProviderPlan, type Charge } from "./services/provider-plans";
 export {
   applySubscriptionPayment,

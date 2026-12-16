@@ -67,6 +67,40 @@ describe("contentSecurityPolicy", () => {
     expect(directive(csp, "frame-src")).toEqual(["https://challenges.cloudflare.com"]);
   });
 
+  it("allows Razorpay Checkout's script, frame and calls when payments are configured", () => {
+    const csp = contentSecurityPolicy({ ...production, payments: true });
+    expect(directive(csp, "script-src")).toEqual([
+      "'self'",
+      "'unsafe-inline'",
+      "https://checkout.razorpay.com",
+    ]);
+    expect(directive(csp, "frame-src")).toEqual([
+      "https://api.razorpay.com",
+      "https://checkout.razorpay.com",
+    ]);
+    expect(directive(csp, "connect-src")).toEqual([
+      "'self'",
+      "https://abcd.supabase.co",
+      "wss://abcd.supabase.co",
+      "https://o42.ingest.us.sentry.io",
+      "https://api.razorpay.com",
+      "https://lumberjack.razorpay.com",
+    ]);
+    expect(directive(contentSecurityPolicy(production), "script-src")).not.toContain(
+      "https://checkout.razorpay.com",
+    );
+  });
+
+  it("lists every frame source once when both are configured", () => {
+    const csp = contentSecurityPolicy({ ...production, captcha: true, payments: true });
+    expect(directive(csp, "frame-src")).toEqual([
+      "https://challenges.cloudflare.com",
+      "https://api.razorpay.com",
+      "https://checkout.razorpay.com",
+    ]);
+    expect(csp.match(/frame-src/g)).toHaveLength(1);
+  });
+
   it("allows eval and the dev server's websocket under next dev, and plain http locally", () => {
     const csp = contentSecurityPolicy({
       supabaseUrl: "http://127.0.0.1:54321",
@@ -108,7 +142,15 @@ describe("security headers", () => {
       expect.arrayContaining([
         { key: "Content-Security-Policy", value: contentSecurityPolicy(production) },
         { key: "X-Frame-Options", value: "DENY" },
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
       ]),
     );
+  });
+
+  it("lets payment popups report back to the page when payments are configured", () => {
+    expect(pageSecurityHeaders({ ...production, payments: true })).toContainEqual({
+      key: "Cross-Origin-Opener-Policy",
+      value: "same-origin-allow-popups",
+    });
   });
 });

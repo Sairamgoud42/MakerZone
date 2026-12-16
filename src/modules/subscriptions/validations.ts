@@ -62,6 +62,27 @@ export interface Checkout extends CheckoutQuote {
   prefill: { name: string; email: string | null };
 }
 
+/** A payment for the subscription, as charged (GST included). */
+export interface SubscriptionPayment {
+  id: string;
+  amount: number;
+  currency: string;
+  /** upi, card, netbanking, … as the provider reports it. */
+  method: string | null;
+  paidAt: string;
+  /** The end of the period it paid for (null when it reactivated nothing). */
+  paidUntil: string | null;
+}
+
+export interface OnlinePayments {
+  /** A payment provider is configured. */
+  enabled: boolean;
+  /** The business already pays through it: checkout is refused until plan changes (9.4). */
+  payingOnline: boolean;
+  /** Most recent first. */
+  payments: SubscriptionPayment[];
+}
+
 export interface CheckoutVerified {
   /** paid: the webhook has already applied the payment; pending: it will shortly. */
   status: "pending" | "paid";

@@ -8,8 +8,12 @@
  * render per request (no Partial Prerendering, which this app uses; see the
  * Next.js CSP guide). Everything else is locked to the app itself and the
  * services it talks to: Supabase (API, Storage, Realtime), Sentry and, when
- * the booking portal's CAPTCHA is configured, Cloudflare Turnstile. React's
- * escaping remains the first defence against XSS; tenants can't add HTML.
+ * configured, Cloudflare Turnstile (the booking portal's CAPTCHA) and Razorpay
+ * Checkout (paying for the subscription). React's escaping remains the first
+ * defence against XSS; tenants can't add HTML.
+ *
+ * Each document keeps the headers it was loaded with through client-side
+ * navigation, so these allowances are app-wide, not per page.
  */
 
 export interface SecurityHeaderOptions {
@@ -26,10 +30,28 @@ export interface SecurityHeaderOptions {
    * Turnstile's script, which shows its challenge in a frame from the same origin.
    */
   captcha?: boolean;
+  /**
+   * RAZORPAY_KEY_ID is set: the subscription page loads Razorpay Checkout. Its
+   * script opens the payment form in a frame, reports to Razorpay, and some
+   * payment methods (netbanking, card checks) continue in a popup that must
+   * be able to report back, so popups keep their opener.
+   */
+  payments?: boolean;
 }
 
 /** Cloudflare Turnstile (the booking portal's CAPTCHA): its script and challenge frame. */
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
+/**
+ * Razorpay Checkout. Razorpay doesn't publish a CSP list: these are where
+ * checkout.js comes from, the payment frame, and the calls the script makes.
+ * Check a test-mode payment with the browser console open after changing them.
+ */
+export const RAZORPAY_ORIGINS = {
+  checkout: "https://checkout.razorpay.com",
+  api: "https://api.razorpay.com",
+  events: "https://lumberjack.razorpay.com",
+} as const;
 
 export interface Header {
   key: string;
@@ -41,6 +63,10 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
   const realtime = supabase.replace(/^http/, "ws");
   // A DSN carries its key as user info; the origin is where events are sent.
   const sentry = options.sentryDsn ? new URL(options.sentryDsn).origin : undefined;
+  const frames = [
+    ...(options.captcha ? [TURNSTILE_ORIGIN] : []),
+    ...(options.payments ? [RAZORPAY_ORIGINS.api, RAZORPAY_ORIGINS.checkout] : []),
+  ];
 
   const directives: [string, ...string[]][] = [
     ["default-src", "'self'"],
@@ -50,8 +76,9 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
       "'unsafe-inline'",
       ...(options.development ? ["'unsafe-eval'"] : []),
       ...(options.captcha ? [TURNSTILE_ORIGIN] : []),
+      ...(options.payments ? [RAZORPAY_ORIGINS.checkout] : []),
     ],
-    ...(options.captcha ? [["frame-src", TURNSTILE_ORIGIN] as [string, string]] : []),
+    ...(frames.length > 0 ? [["frame-src", ...frames] as [string, ...string[]]] : []),
     ["style-src", "'self'", "'unsafe-inline'"],
     ["img-src", "'self'", "data:", "blob:", supabase],
     ["font-src", "'self'", "data:"],
@@ -61,6 +88,7 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions): string {
       supabase,
       realtime,
       ...(sentry ? [sentry] : []),
+      ...(options.payments ? [RAZORPAY_ORIGINS.api, RAZORPAY_ORIGINS.events] : []),
       ...(options.development ? ["ws:"] : []),
     ],
     ["worker-src", "'self'", "blob:"],
@@ -96,6 +124,9 @@ export function pageSecurityHeaders(options: SecurityHeaderOptions): Header[] {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy(options) },
     { key: "X-Frame-Options", value: "DENY" },
-    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    {
+      key: "Cross-Origin-Opener-Policy",
+      value: options.payments ? "same-origin-allow-popups" : "same-origin",
+    },
   ];
 }

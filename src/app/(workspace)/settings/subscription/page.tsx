@@ -4,7 +4,10 @@ import { Suspense } from "react";
 
 import { UsageMeter, formatUsage } from "@/components/shared/usage-meter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatMoney } from "@/modules/core";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
+import type { SubscriptionPayment } from "@/modules/subscriptions";
+import { getOnlinePayments } from "@/modules/subscriptions/server";
 import { effectiveSubscriptionStatus } from "@/modules/tenants";
 import {
   getSubscriptionOverview,
@@ -13,6 +16,7 @@ import {
 } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { PayForPlan, type PayablePlan } from "./pay-for-plan";
 
 export const metadata: Metadata = { title: "Subscription" };
 
@@ -32,17 +36,39 @@ function daysUntil(iso: string): number {
 const moduleName = (key: string) => (isModuleKey(key) ? moduleRegistry[key].name : key);
 const fmt = (iso: string) => date.format(new Date(iso));
 
-// The events written by the Super Admin subscription functions (Task 4.6).
+// The events written by the Super Admin subscription functions (Task 4.6) and
+// by payments (Task 9.2).
 const EVENT_LABEL: Record<string, string> = {
   plan_assigned: "Plan changed",
+  plan_changed: "Plan changed",
+  status_changed: "Status changed",
   trial_extended: "Trial extended",
   comped: "Made complimentary",
   addon_added: "Add-on added",
   addon_removed: "Add-on removed",
+  payment_received: "Payment received",
 };
 const eventLabel = (type: string) => EVENT_LABEL[type] ?? type.replace(/[._]/g, " ");
 
-function StatusLine({ overview }: { overview: SubscriptionOverview }) {
+const METHOD_LABEL: Record<string, string> = {
+  upi: "UPI",
+  card: "Card",
+  netbanking: "Netbanking",
+  wallet: "Wallet",
+  emandate: "Bank mandate",
+  nach: "Bank mandate",
+};
+const methodLabel = (method: string | null) =>
+  method ? (METHOD_LABEL[method] ?? method) : "Online";
+
+function StatusLine({
+  overview,
+  canPay,
+}: {
+  overview: SubscriptionOverview;
+  /** This member can pay online below. */
+  canPay: boolean;
+}) {
   const status = effectiveSubscriptionStatus({
     status: overview.status,
     planKey: overview.plan.key,
@@ -86,8 +112,55 @@ function StatusLine({ overview }: { overview: SubscriptionOverview }) {
       {until}.{" "}
       {status === "read_only"
         ? "You can look things up, but not make changes until it is renewed."
-        : "Contact MakerZone support to renew."}
+        : canPay
+          ? "Choose a plan below and pay to renew."
+          : "Contact MakerZone support to renew."}
     </p>
+  );
+}
+
+function Payments({ payments }: { payments: SubscriptionPayment[] }) {
+  return (
+    <section aria-labelledby="payments" className="flex flex-col gap-3">
+      <h2 id="payments" className="font-heading text-lg font-semibold">
+        Payments
+      </h2>
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/50 text-left text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-4 py-2 font-medium">
+                Date
+              </th>
+              <th scope="col" className="px-4 py-2 text-right font-medium">
+                Amount
+              </th>
+              <th scope="col" className="px-4 py-2 font-medium">
+                Method
+              </th>
+              <th scope="col" className="px-4 py-2 font-medium">
+                Paid until
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {payments.map((payment) => (
+              <tr key={payment.id}>
+                <td className="px-4 py-3">{fmt(payment.paidAt)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">
+                  {formatMoney(payment.amount, payment.currency)}
+                </td>
+                <td className="px-4 py-3">{methodLabel(payment.method)}</td>
+                <td className="px-4 py-3">{payment.paidUntil ? fmt(payment.paidUntil) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Amounts include GST. GST invoices for these payments are coming soon.
+      </p>
+    </section>
   );
 }
 
@@ -100,14 +173,37 @@ async function Subscription() {
       </p>
     );
   }
-  const [overview, plans] = await Promise.all([
+  const [overview, plans, online] = await Promise.all([
     getSubscriptionOverview(ctx.client, ctx.tenant.id),
     listTrialPlans(ctx.client),
+    getOnlinePayments(ctx.client, ctx.tenant.id),
   ]);
   if (!overview) {
     return <p className="text-sm text-muted-foreground">This business has no subscription.</p>;
   }
   const cycle = overview.billingCycle === "yearly" ? "year" : "month";
+
+  // Paying online: owners (subscription.manage), when Razorpay is configured and
+  // the business doesn't pay through it already (plan changes: Task 9.4).
+  const payable: PayablePlan[] = plans
+    .filter((plan) => plan.monthlyPrice !== null || plan.yearlyPrice !== null)
+    .map((plan) => ({
+      key: plan.key,
+      name: plan.name,
+      description: plan.description,
+      monthlyPrice: plan.monthlyPrice,
+      yearlyPrice: plan.yearlyPrice,
+      modules: plan.modules.map(moduleName),
+    }));
+  const canManage = ctx.permissions.has("business_admin.subscription.manage");
+  const canPay = online.enabled && canManage && !online.payingOnline && payable.length > 0;
+  const initialCycle = payable.some((p) =>
+    overview.billingCycle === "yearly" ? p.yearlyPrice !== null : p.monthlyPrice !== null,
+  )
+    ? overview.billingCycle
+    : "monthly";
+  const initialPlan =
+    payable.find((p) => p.key === overview.plan.key)?.key ?? payable[0]?.key ?? overview.plan.key;
 
   return (
     <div className="flex flex-col gap-6">
@@ -130,7 +226,7 @@ async function Subscription() {
           )}
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <StatusLine overview={overview} />
+          <StatusLine overview={overview} canPay={canPay} />
           <div className="flex flex-col gap-1.5">
             <h3 className="text-sm font-medium">Included modules</h3>
             {overview.planModules.length === 0 ? (
@@ -220,7 +316,20 @@ async function Subscription() {
         </div>
       </section>
 
-      {plans.length > 0 && (
+      {canPay ? (
+        <section aria-labelledby="plans" className="flex flex-col gap-3">
+          <h2 id="plans" className="font-heading text-lg font-semibold">
+            Choose a plan
+          </h2>
+          <PayForPlan
+            tenantId={ctx.tenant.id}
+            plans={payable}
+            initialPlan={initialPlan}
+            initialCycle={initialCycle}
+            trialing={overview.status === "trialing"}
+          />
+        </section>
+      ) : plans.length > 0 ? (
         <section aria-labelledby="plans" className="flex flex-col gap-3">
           <h2 id="plans" className="font-heading text-lg font-semibold">
             Plans
@@ -255,11 +364,18 @@ async function Subscription() {
             })}
           </ul>
           <p className="text-sm text-muted-foreground">
-            To change your plan or add modules, contact MakerZone support. Online upgrades and
-            invoices are coming soon.
+            {!online.enabled
+              ? "To change your plan or add modules, contact MakerZone support. Paying online is coming soon."
+              : online.payingOnline
+                ? "You pay online through Razorpay. To change your plan or add modules, contact MakerZone support for now: changing it here is coming soon."
+                : !canManage
+                  ? "Only the business owner can choose and pay for a plan."
+                  : "To change your plan or add modules, contact MakerZone support."}
           </p>
         </section>
-      )}
+      ) : null}
+
+      {online.payments.length > 0 && <Payments payments={online.payments} />}
 
       {overview.events.length > 0 && (
         <section aria-labelledby="history" className="flex flex-col gap-2">

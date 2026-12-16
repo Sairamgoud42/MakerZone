@@ -19,6 +19,8 @@ const security: SecurityHeaderOptions = {
   // Vercel serves every deployment over https.
   secure: process.env.VERCEL === "1",
   captcha: Boolean(publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY),
+  // Razorpay Checkout on the subscription page (validated with its secret above).
+  payments: Boolean(process.env.RAZORPAY_KEY_ID),
 };
 
 const nextConfig: NextConfig = {
