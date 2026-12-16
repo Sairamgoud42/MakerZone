@@ -6,9 +6,13 @@ import { UsageMeter, formatUsage } from "@/components/shared/usage-meter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney } from "@/modules/core";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
-import type { SubscriptionPayment } from "@/modules/subscriptions";
+import type {
+  ScheduledChange,
+  SubscriptionPayment,
+  SubscriptionRefund,
+} from "@/modules/subscriptions";
 import { getOnlinePayments } from "@/modules/subscriptions/server";
-import { effectiveSubscriptionStatus } from "@/modules/tenants";
+import { effectiveSubscriptionStatus, type SubscriptionStatus } from "@/modules/tenants";
 import {
   getSubscriptionOverview,
   listTrialPlans,
@@ -16,6 +20,7 @@ import {
 } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { CancelPlan, ResumePlan } from "./manage-plan";
 import { PayForPlan, type PayablePlan } from "./pay-for-plan";
 
 export const metadata: Metadata = { title: "Subscription" };
@@ -65,25 +70,24 @@ const methodLabel = (method: string | null) =>
 
 function StatusLine({
   overview,
+  status,
   provider,
   canPay,
+  canManage,
+  scheduledChange,
 }: {
   overview: SubscriptionOverview;
+  /** As access applies it (end dates passed count even before the job runs). */
+  status: SubscriptionStatus | null;
   /** Who takes the payments: manual (by hand, nothing renews) or razorpay. */
   provider: string | null;
   /** This member can pay online below. */
   canPay: boolean;
+  /** This member can cancel the plan or undo that. */
+  canManage: boolean;
+  /** An authorised change waiting for the period end. */
+  scheduledChange: ScheduledChange | null;
 }) {
-  const status = effectiveSubscriptionStatus({
-    status: overview.status,
-    planKey: overview.plan.key,
-    trialEndsAt: overview.trialEndsAt,
-    currentPeriodEnd: overview.currentPeriodEnd,
-    graceEndsAt: overview.graceEndsAt,
-    readOnlyEndsAt: overview.readOnlyEndsAt,
-    cancelAtPeriodEnd: overview.cancelAtPeriodEnd,
-  });
-
   if (status === "trialing" && overview.trialEndsAt) {
     const days = daysUntil(overview.trialEndsAt);
     return (
@@ -100,10 +104,23 @@ function StatusLine({
         <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
         Active.{" "}
         {overview.cancelAtPeriodEnd
-          ? `Ends on ${end}${canPay ? ": choose a plan below and pay to continue after that" : ""}.`
-          : provider === "manual"
-            ? `Paid until ${end}.`
-            : `Renews on ${end}.`}
+          ? `Ends on ${end}.${
+              provider === "manual"
+                ? canManage
+                  ? " Undo the cancellation to keep it."
+                  : ""
+                : canPay
+                  ? " To keep it, choose a plan below: it starts then."
+                  : ""
+            }`
+          : scheduledChange
+            ? `Until ${end}. Then the ${scheduledChange.planName} plan, ${formatMoney(
+                scheduledChange.total,
+                scheduledChange.currency,
+              )} a ${scheduledChange.billingCycle === "yearly" ? "year" : "month"} with GST.`
+            : provider === "manual"
+              ? `Paid until ${end}.`
+              : `Renews on ${end}.`}
       </p>
     );
   }
@@ -142,44 +159,78 @@ function StatusLine({
   );
 }
 
-function Payments({ payments }: { payments: SubscriptionPayment[] }) {
+const REFUND_STATUS: Record<SubscriptionRefund["status"], string> = {
+  pending: "Being sent",
+  processing: "Being sent",
+  processed: "Sent: it reaches your account in 5 to 7 working days",
+  failed: "Not sent yet: MakerZone support will be in touch",
+};
+
+function Refunds({ refunds }: { refunds: SubscriptionRefund[] }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="text-sm font-medium">Refunds</h3>
+      <ul className="flex flex-col gap-1 text-sm">
+        {refunds.map((refund) => (
+          <li key={refund.id}>
+            {fmt(refund.processedAt ?? refund.createdAt)} ·{" "}
+            <span className="tabular-nums">{formatMoney(refund.amount, refund.currency)}</span> for
+            the unused days of the plan you upgraded from.{" "}
+            <span className="text-muted-foreground">{REFUND_STATUS[refund.status]}.</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Payments({
+  payments,
+  refunds,
+}: {
+  payments: SubscriptionPayment[];
+  refunds: SubscriptionRefund[];
+}) {
   return (
     <section aria-labelledby="payments" className="flex flex-col gap-3">
       <h2 id="payments" className="font-heading text-lg font-semibold">
         Payments
       </h2>
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Date
-              </th>
-              <th scope="col" className="px-4 py-2 text-right font-medium">
-                Amount
-              </th>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Method
-              </th>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Paid until
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {payments.map((payment) => (
-              <tr key={payment.id}>
-                <td className="px-4 py-3">{fmt(payment.paidAt)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">
-                  {formatMoney(payment.amount, payment.currency)}
-                </td>
-                <td className="px-4 py-3">{methodLabel(payment.method)}</td>
-                <td className="px-4 py-3">{payment.paidUntil ? fmt(payment.paidUntil) : "—"}</td>
+      {payments.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/50 text-left text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Date
+                </th>
+                <th scope="col" className="px-4 py-2 text-right font-medium">
+                  Amount
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Method
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Paid until
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y">
+              {payments.map((payment) => (
+                <tr key={payment.id}>
+                  <td className="px-4 py-3">{fmt(payment.paidAt)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {formatMoney(payment.amount, payment.currency)}
+                  </td>
+                  <td className="px-4 py-3">{methodLabel(payment.method)}</td>
+                  <td className="px-4 py-3">{payment.paidUntil ? fmt(payment.paidUntil) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {refunds.length > 0 && <Refunds refunds={refunds} />}
       <p className="text-sm text-muted-foreground">
         Amounts include GST. GST invoices for these payments are coming soon.
       </p>
@@ -205,9 +256,18 @@ async function Subscription() {
     return <p className="text-sm text-muted-foreground">This business has no subscription.</p>;
   }
   const cycle = overview.billingCycle === "yearly" ? "year" : "month";
+  const status = effectiveSubscriptionStatus({
+    status: overview.status,
+    planKey: overview.plan.key,
+    trialEndsAt: overview.trialEndsAt,
+    currentPeriodEnd: overview.currentPeriodEnd,
+    graceEndsAt: overview.graceEndsAt,
+    readOnlyEndsAt: overview.readOnlyEndsAt,
+    cancelAtPeriodEnd: overview.cancelAtPeriodEnd,
+  });
 
-  // Paying online: owners (subscription.manage), when Razorpay is configured and
-  // the business doesn't pay through it already (plan changes: Task 9.4).
+  // Paying online: owners (subscription.manage), when Razorpay is configured.
+  // A business already paying through it changes plan the same way (Task 9.4).
   const payable: PayablePlan[] = plans
     .filter((plan) => plan.monthlyPrice !== null || plan.yearlyPrice !== null)
     .map((plan) => ({
@@ -219,7 +279,12 @@ async function Subscription() {
       modules: plan.modules.map(moduleName),
     }));
   const canManage = ctx.permissions.has("business_admin.subscription.manage");
-  const canPay = online.enabled && canManage && !online.payingOnline && payable.length > 0;
+  const canPay = online.enabled && canManage && payable.length > 0;
+  // Cancelling: a paid plan, until the period ends. Undoing it: a plan paid by
+  // hand (Razorpay can't renew a subscription told to stop: choose a plan instead).
+  const canCancel = canManage && status === "active" && !overview.cancelAtPeriodEnd;
+  const canResume =
+    canManage && status === "active" && overview.cancelAtPeriodEnd && online.provider === "manual";
   const initialCycle = payable.some((p) =>
     overview.billingCycle === "yearly" ? p.yearlyPrice !== null : p.monthlyPrice !== null,
   )
@@ -249,7 +314,27 @@ async function Subscription() {
           )}
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <StatusLine overview={overview} provider={online.provider} canPay={canPay} />
+          <StatusLine
+            overview={overview}
+            status={status}
+            provider={online.provider}
+            canPay={canPay}
+            canManage={canManage}
+            scheduledChange={online.scheduledChange}
+          />
+          {(canCancel || canResume) && (
+            <div className="flex flex-wrap gap-2">
+              {canCancel && (
+                <CancelPlan
+                  tenantId={ctx.tenant.id}
+                  planName={overview.plan.name}
+                  endsAt={overview.currentPeriodEnd}
+                  scheduledPlanName={online.scheduledChange?.planName}
+                />
+              )}
+              {canResume && <ResumePlan tenantId={ctx.tenant.id} />}
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <h3 className="text-sm font-medium">Included modules</h3>
             {overview.planModules.length === 0 ? (
@@ -342,7 +427,7 @@ async function Subscription() {
       {canPay ? (
         <section aria-labelledby="plans" className="flex flex-col gap-3">
           <h2 id="plans" className="font-heading text-lg font-semibold">
-            Choose a plan
+            {online.payingOnline ? "Change plan" : "Choose a plan"}
           </h2>
           <PayForPlan
             tenantId={ctx.tenant.id}
@@ -350,6 +435,7 @@ async function Subscription() {
             initialPlan={initialPlan}
             initialCycle={initialCycle}
             trialing={overview.status === "trialing"}
+            currentPlanKey={overview.plan.key}
           />
         </section>
       ) : plans.length > 0 ? (
@@ -389,16 +475,16 @@ async function Subscription() {
           <p className="text-sm text-muted-foreground">
             {!online.enabled
               ? "To change your plan or add modules, contact MakerZone support. Paying online is coming soon."
-              : online.payingOnline
-                ? "You pay online through Razorpay. To change your plan or add modules, contact MakerZone support for now: changing it here is coming soon."
-                : !canManage
-                  ? "Only the business owner can choose and pay for a plan."
-                  : "To change your plan or add modules, contact MakerZone support."}
+              : !canManage
+                ? "Only the business owner can choose and pay for a plan."
+                : "To change your plan or add modules, contact MakerZone support."}
           </p>
         </section>
       ) : null}
 
-      {online.payments.length > 0 && <Payments payments={online.payments} />}
+      {(online.payments.length > 0 || online.refunds.length > 0) && (
+        <Payments payments={online.payments} refunds={online.refunds} />
+      )}
 
       {overview.events.length > 0 && (
         <section aria-labelledby="history" className="flex flex-col gap-2">

@@ -101,19 +101,44 @@ export interface SubscriptionPayment {
   paidUntil: string | null;
 }
 
+/** A plan change the owner authorised, starting when the paid period ends (Task 9.4). */
+export interface ScheduledChange {
+  planName: string;
+  billingCycle: BillingCycle;
+  startsAt: string;
+  /** Charged each cycle from then, GST included. */
+  total: number;
+  currency: string;
+}
+
+/** A refund of a subscription payment (an upgrade's credit for the unused days). */
+export interface SubscriptionRefund {
+  id: string;
+  amount: number;
+  currency: string;
+  /** pending and processing: being sent; processed: sent; failed: support looks into it. */
+  status: "pending" | "processing" | "processed" | "failed";
+  createdAt: string;
+  processedAt: string | null;
+}
+
 export interface OnlinePayments {
   /** A payment provider is configured. */
   enabled: boolean;
   /**
    * The business pays through it and the subscription renews (active, not
-   * cancelled): checkout is refused until plan changes (9.4). Past due or
-   * cancelled, the owner may pay again.
+   * cancelled): choosing a plan changes it (an upgrade now, or a change from
+   * the period end). Otherwise choosing a plan pays for it now.
    */
   payingOnline: boolean;
   /** Who takes the payments of the live subscription: manual (by hand) or razorpay. */
   provider: string | null;
+  /** The authorised change waiting for the period end, if any. */
+  scheduledChange: ScheduledChange | null;
   /** Most recent first. */
   payments: SubscriptionPayment[];
+  /** Most recent first. */
+  refunds: SubscriptionRefund[];
 }
 
 export interface CheckoutVerified {
