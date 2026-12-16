@@ -436,9 +436,8 @@ select throws_ok($$ select public.cancel_subscription(pg_temp.t('usage')) $$,
   'MZ008', 'there is no paid plan to cancel', 'a trial has nothing to cancel');
 reset role;
 
-insert into public.usage_counters (tenant_id, metric_key, period, used)
-values (pg_temp.t('usage'), 'customers', 'all', 1200)
-on conflict (tenant_id, metric_key, period) do update set used = excluded.used;
+-- A second branch: Starter allows one, Growth two.
+insert into public.tenant_branches (tenant_id, name, code) values (pg_temp.t('usage'), 'Second', 'SECOND');
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000006901'); end $$;
 insert into results select 'over-starter', public.subscription_quote(pg_temp.t('usage'), 'starter', 'monthly');
 insert into results select 'over-growth', public.subscription_quote(pg_temp.t('usage'), 'growth', 'monthly');
@@ -449,14 +448,14 @@ insert into results select 'over-detail', to_jsonb(pg_temp.error_detail(
 reset role;
 select results_eq(
   $$ select r -> 'over_limits', r ->> 'kind' from results where name = 'over-starter' $$,
-  $$ values ('[{"metric": "customers", "name": "Customers", "used": 1200, "limit": 1000}]'::jsonb, 'subscribe'::text) $$,
+  $$ values ('[{"metric": "branches", "name": "Branches", "used": 2, "limit": 1}]'::jsonb, 'subscribe'::text) $$,
   'the quote says which counts are over the plan''s limits');
 select is(pg_temp.r('over-growth') -> 'over_limits', '[]'::jsonb, 'a bigger plan has room');
 select is((pg_temp.r('over-detail') #>> '{}')::jsonb, pg_temp.r('over-starter') -> 'over_limits',
   'the refusal carries the same list');
 
 insert into public.subscription_items (tenant_id, subscription_id, item_type, ref_key, quantity)
-values (pg_temp.t('usage'), (pg_temp.sub('usage')).id, 'quota_pack', 'customers', 500);
+values (pg_temp.t('usage'), (pg_temp.sub('usage')).id, 'quota_pack', 'branches', 1);
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000006901'); end $$;
 select lives_ok($$ select public.start_subscription_checkout(pg_temp.t('usage'), 'starter', 'monthly') $$,
   'quota packs count towards the limit');
