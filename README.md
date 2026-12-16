@@ -422,7 +422,7 @@ Data comes from `subscription_overview()`, because plans and prices live in the 
 
 ## Payment provider (Razorpay)
 
-Businesses pay for their subscription themselves through Razorpay (§16.3, Phase 9). Task 9.1 laid the ground: the adapter, the webhook endpoint and the provider's plans. Task 9.2 adds checkout and activation (below); the subscription page's Pay button comes next. Super Admin can still assign plans by hand.
+Businesses pay for their subscription themselves through Razorpay (§16.3, Phase 9). Task 9.1 laid the ground: the adapter, the webhook endpoint and the provider's plans. Task 9.2 adds checkout, activation and the Pay button on the subscription page (below). Super Admin can still assign plans by hand.
 
 - **Adapter:** `src/services/payments` (`razorpay.ts`, plain `fetch`, no SDK). Routes reach it through `@/modules/subscriptions/server`.
   - `PaymentProvider`: `createPlan`, `createSubscription`, `fetchSubscription`, `cancelSubscription`, `refund`, `verifyCheckout`. Stripe can come later behind the same interface.
@@ -468,6 +468,19 @@ All three work while the subscription has lapsed, so a business can pay to come 
 - Failed renewals, `halted` and cancellations come with 9.3. GST invoices for these payments come with 9.5.
 
 Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscription_checkout` and `tests/integration/subscription-checkout.test.ts` (checkout → signed webhook → on Growth, with a stand-in for Razorpay).
+
+**The subscription page** (`/settings/subscription`):
+
+- **Who sees Pay:** owners (`subscription.manage`) see **Choose a plan** when Razorpay is configured and the business doesn't already pay online. Otherwise the plans are listed with what to do instead (contact support, ask the owner, or "you pay online").
+- **Choosing:** Monthly or Yearly, then the plan. The price comes from the quote endpoint: each line, GST and the total per cycle. A trial business is told that paying ends the trial.
+- **Paying:** **Pay ₹…** starts the checkout and loads `checkout.js` (only then). It opens Razorpay Checkout on our subscription, with the business name and the owner's email filled in.
+  - If a payment fails, Checkout stays open so the owner can try another way. Closing it lets them start again.
+  - After paying, the page sends Razorpay's response to `verify`, with our subscription id, since the signature is checked against it. It asks every 3 seconds, up to 10 times, until the webhook has applied the payment, then reloads the page's data. If the webhook is slower, it says the plan updates within a few minutes.
+- **Payments:** the last 12 payments, with date, amount (GST included), method and paid-until date.
+- **Security headers:** with Razorpay configured, the CSP allows Checkout's script, frame and calls, and `Cross-Origin-Opener-Policy` becomes `same-origin-allow-popups` for payment popups. See [the security checklist](docs/security-checklist.md#xss).
+- **Before going live:** Razorpay doesn't publish the origins Checkout needs. Make one test-mode payment on staging with the browser console open (see the deploy runbook).
+
+Tests: `pay-for-plan.test.tsx` (price, Checkout options, confirmation, retry, errors), `online-payments.test.ts` and `security-headers.test.ts`.
 
 ## Branding
 

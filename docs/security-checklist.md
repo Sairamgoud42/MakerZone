@@ -115,13 +115,19 @@ Server Actions have Next.js's built-in Origin check.
   - images only from the site, `data:`, `blob:` and the Supabase project
   - connections only to the site, Supabase (https and wss) and Sentry
   - `upgrade-insecure-requests` on Vercel
+  - **Razorpay Checkout, only when `RAZORPAY_KEY_ID` is set** (task 9.2):
+    - `script-src` adds `https://checkout.razorpay.com`.
+    - `frame-src` adds `https://api.razorpay.com` and `https://checkout.razorpay.com`.
+    - `connect-src` adds `https://api.razorpay.com` and `https://lumberjack.razorpay.com`.
+    - Razorpay publishes no CSP list, so these are the origins Checkout uses. Check them with a test-mode payment and the browser console open.
+    - The allowance is app-wide, not only on the subscription page, because a document keeps the headers it was loaded with through client-side navigation.
 - **Trade-off: `script-src 'self' 'unsafe-inline'` (no nonces).**
   - Next.js needs inline scripts. A nonce-based CSP makes every page render dynamically, which turns off Partial Prerendering and the `cacheComponents` caching this app uses (see the Next.js CSP guide).
   - So scripts are limited to our own origin plus inline. `'unsafe-eval'` is **not** allowed in production.
   - Zod's JIT would probe for eval, so it is turned off in the browser (`src/lib/zod-jitless.ts`).
   - Revisit nonces or hashes if Next.js supports them without dynamic rendering.
 - **Other headers.**
-  - Pages: `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`.
+  - Pages: `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`. With Razorpay configured, `same-origin-allow-popups` instead: some payment methods (netbanking, card checks) continue in a popup that reports back to Checkout. Pages still can't be opened and controlled by another site.
   - Every response, `/api` included: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone, geolocation and topics, and HSTS on Vercel.
   - `/api/*` gets no CSP, so the browser's own PDF viewer still opens invoice PDFs.
 - **Evidence:** `src/lib/http/security-headers.test.ts`. E2E: `tests/e2e/security.spec.ts` checks the headers, and checks that the login page runs with **no CSP violations**.

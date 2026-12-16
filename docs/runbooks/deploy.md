@@ -58,6 +58,8 @@ In this order. Each step is done once.
    - Domains: `app.<domain>`, `admin.<domain>` and `*.<domain>`.
    - The Release workflow refuses to run until every one of these variables is set.
    - Not needed until businesses pay for themselves (Phase 9; until then Super Admin assigns plans): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. In Razorpay (after its KYC), use the live key pair, and add a webhook to `https://app.<domain>/api/webhooks/razorpay` with a secret of your own and the subscription and payment events. Previews and staging use the test-mode pair and a test-mode webhook.
+     - The Content-Security-Policy allows Razorpay Checkout only when `RAZORPAY_KEY_ID` is set at build time. After adding or removing the keys, redeploy.
+     - Before going live, pay once in test mode on staging from **Settings → Subscription**, with the browser console open. Check that the CSP blocks nothing, that the webhook arrives (`webhook_events` row `processed`), and that the plan shows as active. Razorpay doesn't publish the origins Checkout needs, so this is the check.
 4. **The notification schedule** you chose, calling `/api/internal/notifications/dispatch` with `CRON_SECRET`.
 5. **GitHub → Settings → Environments → `production`:**
    - secrets:
