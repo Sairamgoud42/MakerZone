@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { runSubscriptionLifecycle } from "@/modules/subscriptions/server";
+import { processPlanChanges, runSubscriptionLifecycle } from "@/modules/subscriptions/server";
 
 import { GET } from "./route";
 
@@ -12,7 +12,10 @@ const env = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/env/server", () => ({ serverEnv: env }));
-vi.mock("@/modules/subscriptions/server", () => ({ runSubscriptionLifecycle: vi.fn() }));
+vi.mock("@/modules/subscriptions/server", () => ({
+  runSubscriptionLifecycle: vi.fn(),
+  processPlanChanges: vi.fn(),
+}));
 
 const call = (token?: string) =>
   GET(
@@ -22,10 +25,13 @@ const call = (token?: string) =>
     undefined,
   );
 
+const REFUNDS = { processed: 1, retrying: 0, failed: 0 };
+
 beforeEach(() => {
   env.CRON_SECRET = SECRET;
   env.NODE_ENV = "production";
   vi.mocked(runSubscriptionLifecycle).mockReset().mockResolvedValue({ moved: 1, reminded: 2 });
+  vi.mocked(processPlanChanges).mockReset().mockResolvedValue({ stopped: 3, refunds: REFUNDS });
 });
 
 describe("GET /api/internal/subscriptions/lifecycle", () => {
@@ -33,14 +39,16 @@ describe("GET /api/internal/subscriptions/lifecycle", () => {
     expect((await call()).status).toBe(404);
     expect((await call("guess-guess-guess-guess")).status).toBe(404);
     expect(runSubscriptionLifecycle).not.toHaveBeenCalled();
+    expect(processPlanChanges).not.toHaveBeenCalled();
   });
 
-  it("runs the lifecycle and answers what it did", async () => {
+  it("runs the lifecycle, then the plan changes, and answers what they did", async () => {
     const res = await call(SECRET);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ moved: 1, reminded: 2 });
+    expect(await res.json()).toEqual({ moved: 1, reminded: 2, stopped: 3, refunds: REFUNDS });
     expect(runSubscriptionLifecycle).toHaveBeenCalledOnce();
+    expect(processPlanChanges).toHaveBeenCalledOnce();
   });
 
   it("without a cron secret, only runs in development", async () => {

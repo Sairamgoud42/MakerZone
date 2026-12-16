@@ -425,7 +425,7 @@ Data comes from `subscription_overview()`, because plans and prices live in the 
 Businesses pay for their subscription themselves through Razorpay (§16.3, Phase 9). Task 9.1 laid the ground: the adapter, the webhook endpoint and the provider's plans. Task 9.2 adds checkout, activation and the Pay button on the subscription page (below). Super Admin can still assign plans by hand.
 
 - **Adapter:** `src/services/payments` (`razorpay.ts`, plain `fetch`, no SDK). Routes reach it through `@/modules/subscriptions/server`.
-  - `PaymentProvider`: `createPlan`, `createSubscription`, `fetchSubscription`, `cancelSubscription`, `refund`, `verifyCheckout`. Stripe can come later behind the same interface.
+  - `PaymentProvider`: `createPlan`, `createSubscription`, `fetchSubscription`, `cancelSubscription`, `refund`, `listRefunds`, `verifyCheckout`. Stripe can come later behind the same interface.
   - `WebhookReceiver`: `verify` (the HMAC-SHA256 of the raw body) and `parse` (the event, with its subscription and payment).
   - Amounts are in paise, as Razorpay counts them. Its errors come back as `PaymentProviderError` (`status`, `code`, `field`).
 - **Configuration:** `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, set together (`rzp_test_…` outside production). Without them there is no provider. `RAZORPAY_WEBHOOK_SECRET` is the secret you give the webhook in Razorpay; without it, the endpoint answers 404.
@@ -434,7 +434,7 @@ Businesses pay for their subscription themselves through Razorpay (§16.3, Phase
   1. is refused if over 256 KB, if the signature doesn't match (401) or if it isn't an event (422);
   2. is refused if its signed `created_at` is more than 72 hours old: Razorpay stops retrying after 24, so it would be a replay;
   3. is stored in `webhook_events` once per event id. An event already handled or ignored just gets its 200 again;
-  4. is handled by its event type's handler, then marked `processed`. Types without a handler, and events a handler finds aren't ours, are marked `ignored`. Only `subscription.charged` has a handler so far; failed charges and cancellations come with 9.3.
+  4. is handled by its event type's handler, then marked `processed`. Types without a handler, and events a handler finds aren't ours, are marked `ignored`. Handled: `subscription.charged` (9.2), `subscription.pending`, `halted`, `cancelled` and `completed` (9.3), and `subscription.authenticated` (9.4).
   - A failing handler marks the event `failed` (`attempts`, `last_error`) and the answer is 500. Razorpay retries anything but 2xx for 24 hours, so the event runs again. Handlers must be idempotent and key on Razorpay's ids.
   - Razorpay waits 5 seconds for an answer, so handlers must stay quick.
 - **Tests:** `razorpay.test.ts` (signatures, parsing, API calls), `webhooks.test.ts`, `provider-plans.test.ts`, the route, pgTAP `066_payment_provider` and `tests/integration/payment-webhooks.test.ts`. Nothing calls Razorpay in tests.
@@ -464,7 +464,7 @@ All three work while the subscription has lapsed, so a business can pay to come 
 **Decisions:**
 
 - The first charge is taken at once: a business still in its trial gives up the days left.
-- While a business pays online and its subscription renews, checkout refuses another plan (409); upgrades and downgrades come with 9.4. Past due, or cancelled at Razorpay, the owner may pay again: the new Razorpay subscription replaces the old one.
+- A business that pays online and renews changes plan as described in [Task 9.4](#changing-plan-and-cancelling-task-94). Past due, or after the period, the owner pays again: the new Razorpay subscription replaces the old one.
 - GST invoices for these payments come with 9.5.
 
 Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscription_checkout` and `tests/integration/subscription-checkout.test.ts` (checkout → signed webhook → on Growth, with a stand-in for Razorpay).
@@ -500,11 +500,39 @@ A subscription moves through its statuses (§16.2) in two ways: Razorpay's webho
 - **Out of order:** a `pending` or `halted` event older than the last recorded payment changes nothing (`stale`). An event for a Razorpay subscription we don't have (a replaced or abandoned one) is ignored.
 - **Reminders:** 3 days before a trial ends, and 7 days before a plan paid by hand ends.
 - **Modules** (`tenant_entitlements.valid_until`) follow the same dates, so nothing is lost between runs. An active subscription keeps them through the period plus its leeway: 2 days for Razorpay, the grace days when paid by hand, none once cancelled. Past due keeps them 10 days past the period. Grace and read-only keep them to their end.
-- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded }`. Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
+- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded, stopped, refunds }` (the last two: Task 9.4). Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
 
 Tests: `lifecycle.test.ts`, the route's test and pgTAP `068_subscription_lifecycle` (each transition, at chosen times).
 
 Tests: `pay-for-plan.test.tsx` (price, Checkout options, confirmation, retry, errors), `online-payments.test.ts` and `security-headers.test.ts`.
+
+### Changing plan and cancelling (Task 9.4)
+
+Razorpay can't change the plan of a subscription paid by UPI or e-mandate. So every change is a new Razorpay subscription that replaces the old one. The quote and checkout (above) now say what `kind` of change a choice is:
+
+| Kind        | When                                                                                  | What happens                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `upgrade`   | paying through Razorpay, period running, a plan ranked higher (`platform.plans.sort`) | Starts now, charged in full. The unused part of the last payment is refunded once the new plan is charged (`creditEstimate`). |
+| `scheduled` | the same, choosing a lower plan, the other billing cycle, or a cancelled plan to keep | Starts when the paid period ends (`startsAt`). The owner authorises the payment now; nothing is charged until then.           |
+| `subscribe` | anything else: a trial, a plan paid by hand, past due, lapsed                         | As in 9.2: starts now, charged in full.                                                                                       |
+| `current`   | the plan and cycle the business has                                                   | Refused (409).                                                                                                                |
+
+- **Usage:** a plan whose limits are below what the business uses now (users, branches, customers, products, storage; with its overrides and quota packs) is refused with 409 and `details.overLimits` (`[{ metric, name, used, limit }]`). The quote lists the same as `overLimits`. Nothing is deleted to fit.
+- **Upgrade credit:** the unused share of the period's payment, times `billing.upgrade_credit_percent` (a Super Admin setting, 100 by default), less refunds already made from that payment. Nothing under ₹1.
+  - `apply_subscription_payment` records it in `subscription_refunds` when the upgrade is paid, and the webhook sends it straight away.
+  - The refund carries our id in its notes, and the sender looks for it at Razorpay first, so a crash never refunds twice.
+  - A refused refund is retried hourly. After 8 attempts it is `failed` and audited (`subscription.refund_failed`) for a person to look at. The owners are told when it is sent.
+- **Scheduled change:** the authorisation is recorded by `verify` (it answers `scheduled`) or by the `subscription.authenticated` webhook, whichever comes first (`confirm_scheduled_change`, once). Then:
+  - the current Razorpay subscription is told to stop at its cycle end;
+  - an earlier scheduled change is cancelled, and a cancelled plan is no longer cancelled;
+  - the owners are told when the new plan starts.
+  - The new subscription's first charge (`subscription.charged`) puts the business on the plan. Choosing again before then keeps the authorised change until the new one is authorised.
+- **Cancel:** `POST /api/v1/subscription/cancel` (`subscription.manage`, active plans) → `{ endsAt }`. Everything works until the period ends, and nothing is refunded. Pending changes go, and Razorpay is told not to renew. Cancelling again changes nothing.
+- **Resume:** `POST /api/v1/subscription/resume` undoes the cancellation of a plan paid by hand. Razorpay can't renew a subscription told to stop, so a plan paid online is kept by choosing it again: a scheduled change from the period end. Resume answers 409 there.
+- **Telling Razorpay:** cancelling and stopping renewals are best effort. `subscriptions.provider_cancel_requested_at` records that Razorpay was told, or ended the subscription itself. The hourly lifecycle job sends what is still owed (`stopped`) and the refunds due (`refunds`). Razorpay's own `cancelled` or `completed` event for a subscription we stopped is expected and changes nothing.
+- **Not yet on the page:** the subscription page offers these choices in the next part of 9.4.
+
+Tests: `plan-changes.test.ts`, `provider-subscriptions.test.ts`, `checkout.test.ts`, `subscription-payments.test.ts`, the lifecycle route's test and pgTAP `069_subscription_plan_changes`.
 
 ## Branding
 

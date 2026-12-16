@@ -58,11 +58,16 @@ const quote = (plan: string, cycle: "monthly" | "yearly"): CheckoutQuote => {
     taxRate: 18,
     taxAmount,
     total: subtotal + taxAmount,
+    kind: "subscribe",
+    startsAt: null,
+    creditEstimate: 0,
+    overLimits: [],
   };
 };
 
 const CHECKOUT: Checkout = {
   ...quote("growth", "monthly"),
+  kind: "subscribe",
   changeId: "chg-1",
   keyId: "rzp_test_abc",
   subscriptionId: "sub_OURS",
@@ -75,7 +80,8 @@ let onFailed: ((response: RazorpayFailure) => void) | undefined;
 const open = vi.fn();
 
 /** The API: quotes by query string, checkout and verify by path. */
-let verifyAnswers: ({ status: "pending" | "paid" } | Error)[] = [];
+let verifyAnswers: ({ status: "pending" | "paid" | "scheduled" } | Error)[] = [];
+let checkoutAnswer: Checkout = CHECKOUT;
 function api(input: string | URL, init?: { method?: string; json?: unknown }) {
   const url = new URL(String(input), "http://app.test");
   if (url.pathname === "/api/v1/subscription/quote") {
@@ -84,7 +90,7 @@ function api(input: string | URL, init?: { method?: string; json?: unknown }) {
     );
   }
   if (url.pathname === "/api/v1/subscription/checkout" && init?.method === "POST") {
-    return Promise.resolve(CHECKOUT);
+    return Promise.resolve(checkoutAnswer);
   }
   if (url.pathname === "/api/v1/subscription/checkout/verify") {
     const answer = verifyAnswers.shift() ?? { status: "paid" };
@@ -123,6 +129,7 @@ beforeEach(() => {
   opened = undefined;
   onFailed = undefined;
   verifyAnswers = [];
+  checkoutAnswer = CHECKOUT;
   window.Razorpay = vi.fn(function (this: unknown, options: RazorpayOptions) {
     opened = options;
     return {
@@ -194,6 +201,31 @@ describe("PayForPlan", () => {
     expect(
       fetchMock.mock.calls.filter(([url]) => url === "/api/v1/subscription/checkout/verify"),
     ).toHaveLength(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when a scheduled change starts, once its payment is authorised", async () => {
+    checkoutAnswer = {
+      ...CHECKOUT,
+      planName: "Starter",
+      kind: "scheduled",
+      startsAt: "2027-01-16T06:00:00Z",
+    };
+    verifyAnswers = [{ status: "scheduled" }];
+    renderPay({ trialing: false });
+    fireEvent.click(await screen.findByRole("button", { name: /^Pay/ }));
+    await waitFor(() => expect(open).toHaveBeenCalled());
+
+    opened!.handler(SUCCESS);
+    // The date's punctuation depends on the ICU version ("16 Jan 2027", "16-Jan-2027").
+    expect(
+      await screen.findByText(
+        /^Done\. Your Starter plan starts on 16.Jan.2027, and is charged then\. Nothing changes until then\.$/,
+      ),
+    ).toBeTruthy();
+    expect(
+      fetchMock.mock.calls.filter(([url]) => url === "/api/v1/subscription/checkout/verify"),
+    ).toHaveLength(1);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 

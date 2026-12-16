@@ -2651,6 +2651,7 @@ export type Database = {
       };
       subscription_changes: {
         Row: {
+          authorized_at: string | null;
           billing_cycle: string;
           created_at: string;
           created_by: string | null;
@@ -2663,6 +2664,8 @@ export type Database = {
           provider: string;
           provider_plan_id: string | null;
           provider_subscription_id: string | null;
+          replaces_provider_subscription_id: string | null;
+          starts_at: string | null;
           status: string;
           subscription_id: string | null;
           subtotal: number;
@@ -2674,6 +2677,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          authorized_at?: string | null;
           billing_cycle: string;
           created_at?: string;
           created_by?: string | null;
@@ -2686,6 +2690,8 @@ export type Database = {
           provider?: string;
           provider_plan_id?: string | null;
           provider_subscription_id?: string | null;
+          replaces_provider_subscription_id?: string | null;
+          starts_at?: string | null;
           status?: string;
           subscription_id?: string | null;
           subtotal: number;
@@ -2696,6 +2702,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          authorized_at?: string | null;
           billing_cycle?: string;
           created_at?: string;
           created_by?: string | null;
@@ -2708,6 +2715,8 @@ export type Database = {
           provider?: string;
           provider_plan_id?: string | null;
           provider_subscription_id?: string | null;
+          replaces_provider_subscription_id?: string | null;
+          starts_at?: string | null;
           status?: string;
           subscription_id?: string | null;
           subtotal?: number;
@@ -2904,6 +2913,86 @@ export type Database = {
           },
         ];
       };
+      subscription_refunds: {
+        Row: {
+          amount: number;
+          attempts: number;
+          change_id: string | null;
+          claimed_at: string | null;
+          created_at: string;
+          currency: string;
+          id: string;
+          last_error: string | null;
+          payment_id: string;
+          processed_at: string | null;
+          provider: string;
+          provider_refund_id: string | null;
+          reason: string;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          attempts?: number;
+          change_id?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          currency: string;
+          id?: string;
+          last_error?: string | null;
+          payment_id: string;
+          processed_at?: string | null;
+          provider: string;
+          provider_refund_id?: string | null;
+          reason?: string;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          attempts?: number;
+          change_id?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          currency?: string;
+          id?: string;
+          last_error?: string | null;
+          payment_id?: string;
+          processed_at?: string | null;
+          provider?: string;
+          provider_refund_id?: string | null;
+          reason?: string;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_refunds_change_fkey";
+            columns: ["tenant_id", "change_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_changes";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_refunds_payment_fkey";
+            columns: ["tenant_id", "payment_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_payments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_refunds_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       subscriptions: {
         Row: {
           billing_cycle: string;
@@ -2916,6 +3005,7 @@ export type Database = {
           id: string;
           plan_id: string;
           provider: string;
+          provider_cancel_requested_at: string | null;
           provider_subscription_id: string | null;
           read_only_ends_at: string | null;
           status: string;
@@ -2937,6 +3027,7 @@ export type Database = {
           id?: string;
           plan_id: string;
           provider?: string;
+          provider_cancel_requested_at?: string | null;
           provider_subscription_id?: string | null;
           read_only_ends_at?: string | null;
           status: string;
@@ -2957,6 +3048,7 @@ export type Database = {
           id?: string;
           plan_id?: string;
           provider?: string;
+          provider_cancel_requested_at?: string | null;
           provider_subscription_id?: string | null;
           read_only_ends_at?: string | null;
           status?: string;
@@ -3897,8 +3989,13 @@ export type Database = {
         Args: { p_invoice_id: string; p_reason: string };
         Returns: undefined;
       };
+      cancel_subscription: { Args: { p_tenant_id: string }; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
+        Returns: Json;
+      };
+      claim_subscription_refunds: {
+        Args: { p_ids?: string[]; p_limit?: number };
         Returns: Json;
       };
       clear_booking_policy: {
@@ -3912,6 +4009,10 @@ export type Database = {
       };
       complete_onboarding_step: {
         Args: { p_status?: string; p_step: string; p_tenant_id: string };
+        Returns: Json;
+      };
+      confirm_scheduled_change: {
+        Args: { p_provider: string; p_provider_subscription_id: string };
         Returns: Json;
       };
       create_appointment: {
@@ -4007,6 +4108,10 @@ export type Database = {
         Args: { p_entity: string; p_tenant_id: string; p_values: Json };
         Returns: Json;
       };
+      finish_subscription_refund: {
+        Args: { p_error?: string; p_provider_refund_id?: string; p_refund_id: string };
+        Returns: Json;
+      };
       grant_platform_admin: {
         Args: { p_email: string; p_role?: string };
         Returns: string;
@@ -4023,6 +4128,10 @@ export type Database = {
       };
       list_roles: { Args: { p_tenant_id: string }; Returns: Json };
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
+      mark_provider_cancel_requested: {
+        Args: { p_provider_subscription_id: string; p_subscription_id: string };
+        Returns: undefined;
+      };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       payment_summary: {
@@ -4159,6 +4268,7 @@ export type Database = {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;
       };
+      resume_subscription: { Args: { p_tenant_id: string }; Returns: undefined };
       reverse_payment: {
         Args: { p_payment_id: string; p_reason: string };
         Returns: undefined;
@@ -4233,6 +4343,7 @@ export type Database = {
         Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };
         Returns: Json;
       };
+      subscriptions_to_stop: { Args: Record<PropertyKey, never>; Returns: Json };
       take_rate_limits: { Args: { p_limits: Json }; Returns: number };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };

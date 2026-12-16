@@ -251,9 +251,15 @@ select throws_ok($$ select public.apply_subscription_event('razorpay', 'sub_F', 
 -- ── Webhooks: cancelled at Razorpay ────────────────────────────────────────
 do $$ begin perform pg_temp.set_sub('ending', 'active', 'razorpay', now() + interval '10 days', false, 'sub_E'); end $$;
 
+insert into results
+select 'ending-plan', jsonb_build_object('key', p.key, 'cycle', s.billing_cycle)
+from public.subscriptions s join platform.plans p on p.id = s.plan_id
+where s.id = (pg_temp.sub('ending')).id;
+grant execute on function pg_temp.r(text) to authenticated;
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000006802'); end $$;
-select throws_ok($$ select public.start_subscription_checkout(pg_temp.t('ending'), 'growth', 'monthly') $$,
-  'MZ008', null, 'a business renewing online does not check out again');
+select throws_ok($$ select public.start_subscription_checkout(pg_temp.t('ending'),
+                    pg_temp.r('ending-plan') ->> 'key', pg_temp.r('ending-plan') ->> 'cycle') $$,
+  'MZ008', null, 'a business renewing online does not check out for the same plan again');
 reset role;
 
 insert into results values ('ending-1', public.apply_subscription_event('razorpay', 'sub_E', 'cancelled', now()));

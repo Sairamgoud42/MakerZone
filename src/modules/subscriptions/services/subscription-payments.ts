@@ -20,14 +20,22 @@ import {
   type ProviderSubscription,
 } from "@/services/payments";
 
+import { processRefunds } from "./plan-changes";
+import { cancelQuietly } from "./provider-subscriptions";
 import type { WebhookHandler } from "./webhooks";
 
 const appliedSchema = z.object({
   status: z.enum(["applied", "duplicate", "unknown", "inactive"]),
   kind: z.enum(["subscribed", "renewed", "inactive"]).optional(),
+  /** The checkout's kind, for the first payment of one (Task 9.4). */
+  change_kind: z.enum(["subscribe", "upgrade", "scheduled"]).nullable().optional(),
   tenant_id: z.string().optional(),
   subscription_id: z.string().optional(),
   replaced_provider_subscription_id: z.string().nullable().optional(),
+  /** Other checkouts this one ended (a scheduled change that won't start). */
+  cancel_provider_subscription_ids: z.array(z.string()).optional(),
+  /** An upgrade's credit, to refund. */
+  refund_id: z.string().nullable().optional(),
 });
 export type AppliedPayment = z.infer<typeof appliedSchema>;
 
@@ -92,13 +100,17 @@ export function subscriptionChargedHandler(
       // Paid after the subscription ended: recorded, for a refund or a manual fix.
       logger.warn("payment for an ended subscription", fields);
     } else {
-      logger.info("subscription payment applied", { ...fields, kind: applied.kind ?? null });
+      logger.info("subscription payment applied", {
+        ...fields,
+        kind: applied.kind ?? null,
+        change_kind: applied.change_kind ?? null,
+      });
     }
 
     // The business now pays through a new provider subscription: end the old one.
     const replaced = applied.replaced_provider_subscription_id;
+    const provider = getProvider();
     if (replaced) {
-      const provider = getProvider();
       try {
         if (!provider) throw new Error("payment provider not configured");
         await provider.cancelSubscription(replaced, { atCycleEnd: false });
@@ -106,6 +118,22 @@ export function subscriptionChargedHandler(
         logger.warn("replaced provider subscription not cancelled", {
           ...fields,
           replaced_provider_subscription_id: replaced,
+          error: cause instanceof Error ? cause.message : String(cause),
+        });
+      }
+    }
+    if (!provider) return;
+    if (applied.cancel_provider_subscription_ids?.length) {
+      await cancelQuietly(provider, applied.cancel_provider_subscription_ids);
+    }
+    // An upgrade: refund the unused days now. If it fails, the hourly job retries.
+    if (applied.refund_id) {
+      try {
+        await processRefunds(provider, [applied.refund_id]);
+      } catch (cause) {
+        logger.warn("upgrade credit not refunded yet", {
+          ...fields,
+          refund_id: applied.refund_id,
           error: cause instanceof Error ? cause.message : String(cause),
         });
       }

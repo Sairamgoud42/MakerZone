@@ -48,6 +48,8 @@ export interface ProviderRefund {
   paymentId: string;
   amountMinor: number;
   status: string;
+  /** What we attached when refunding (e.g. our refund id). */
+  notes: Record<string, string>;
 }
 
 /** A webhook event, normalised. Other entities stay in `payload`. */
@@ -98,6 +100,8 @@ export interface PaymentProvider {
     paymentId: string,
     input?: { amountMinor?: number; notes?: Record<string, string> },
   ): Promise<ProviderRefund>;
+  /** The refunds made from a payment (to check one was sent before sending it again). */
+  listRefunds(paymentId: string): Promise<ProviderRefund[]>;
   /**
    * Whether the checkout's payment response is genuine. For the page only:
    * a subscription is activated by the verified webhook, never by this.

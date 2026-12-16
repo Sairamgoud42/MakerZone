@@ -9,6 +9,11 @@
  *
  * The first charge is taken at once: a business still in its trial gives up
  * the days left when it subscribes.
+ *
+ * Plan changes (Task 9.4) work the same way, as a new Razorpay subscription:
+ * an upgrade starts now (the unused days are refunded once it is paid); a
+ * scheduled change starts when the paid period ends (start_at), so the owner
+ * only authorises the payment, and verifyCheckoutPayment records that.
  */
 import "server-only";
 
@@ -27,19 +32,47 @@ import type {
   Checkout,
   CheckoutQuote,
   CheckoutVerified,
+  OverLimit,
   StartCheckoutInput,
   VerifyCheckoutInput,
 } from "../validations";
+import { confirmScheduledChange } from "./plan-changes";
 import { ensureProviderPlan } from "./provider-plans";
+import { cancelQuietly } from "./provider-subscriptions";
 
 type Client = SupabaseClient<Database>;
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1) + ".";
+
+const overLimitSchema = z.array(
+  z.object({
+    metric: z.string(),
+    name: z.string(),
+    used: z.coerce.number(),
+    limit: z.coerce.number(),
+  }),
+);
+
+/** MZ026's detail: the counts over the plan's limits (JSON). */
+function overLimitsOf(details: string | null | undefined): OverLimit[] {
+  try {
+    return overLimitSchema.parse(JSON.parse(details ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
 const ERRORS: DatabaseErrorOptions = {
   codes: {
     P0002: (e) => new AppError("NOT_FOUND", { message: sentence(e.message) }),
     MZ008: (e) => new AppError("CONFLICT", { message: sentence(e.message) }),
     MZ011: (e) => new AppError("VALIDATION_FAILED", { message: sentence(e.message) }),
+    // Usage over the plan's limits: reduce it first; nothing is deleted to fit.
+    MZ026: (e) =>
+      new AppError("CONFLICT", {
+        message: `${sentence(e.message)} Reduce it first.`,
+        details: { overLimits: overLimitsOf(e.details) },
+      }),
   },
 };
 const dbError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
@@ -70,15 +103,24 @@ const quoteSchema = z.object({
   tax_rate: z.coerce.number(),
   tax_amount: z.coerce.number(),
   total: z.coerce.number(),
+  starts_at: z.string().nullable(),
+  credit_estimate: z.coerce.number(),
 });
+const terms = {
+  kind: z.enum(["subscribe", "upgrade", "scheduled", "current"]),
+  over_limits: z.unknown(),
+};
 const startedSchema = quoteSchema.extend({
+  kind: z.enum(["subscribe", "upgrade", "scheduled"]),
   change_id: z.string(),
   reused: z.boolean(),
   provider_subscription_id: z.string().nullable(),
   abandoned_provider_subscription_ids: z.array(z.string()),
 });
 
-function toQuote(row: z.infer<typeof quoteSchema>): CheckoutQuote {
+type QuoteRow = z.infer<typeof quoteSchema>;
+
+function toPrice(row: QuoteRow) {
   return {
     planKey: row.plan_key,
     planName: row.plan_name,
@@ -89,10 +131,15 @@ function toQuote(row: z.infer<typeof quoteSchema>): CheckoutQuote {
     taxRate: row.tax_rate,
     taxAmount: row.tax_amount,
     total: row.total,
+    startsAt: row.starts_at,
+    creditEstimate: row.credit_estimate,
   };
 }
 
-/** What the plan would cost the business each cycle (subscription.view). */
+/**
+ * What the plan would cost the business each cycle, and how choosing it
+ * would happen (subscription.view).
+ */
 export async function getCheckoutQuote(
   client: Client,
   tenantId: string,
@@ -105,23 +152,8 @@ export async function getCheckoutQuote(
     p_billing_cycle: billingCycle,
   });
   if (error) throw dbError(error);
-  return toQuote(quoteSchema.parse(data));
-}
-
-/** Cancels provider subscriptions nobody will pay for. Failures are logged, not thrown. */
-async function cancelQuietly(provider: PaymentProvider, ids: readonly string[]): Promise<void> {
-  const results = await Promise.allSettled(
-    ids.map((id) => provider.cancelSubscription(id, { atCycleEnd: false })),
-  );
-  results.forEach((result, i) => {
-    if (result.status === "rejected") {
-      logger.warn("provider subscription not cancelled", {
-        provider: provider.name,
-        provider_subscription_id: ids[i],
-        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
-      });
-    }
-  });
+  const row = quoteSchema.extend(terms).parse(data);
+  return { ...toPrice(row), kind: row.kind, overLimits: overLimitSchema.parse(row.over_limits) };
 }
 
 /**
@@ -156,6 +188,8 @@ export async function startCheckout(
       const created = await provider.createSubscription({
         planId,
         totalCount: TOTAL_COUNT[started.billing_cycle],
+        // Scheduled: the first charge when the paid period ends.
+        ...(started.starts_at ? { startAt: new Date(started.starts_at) } : {}),
         notes: { tenant_id: business.tenantId, change_id: started.change_id },
       });
       subscriptionId = created.id;
@@ -178,6 +212,7 @@ export async function startCheckout(
     logger.info("checkout started", {
       tenant_id: business.tenantId,
       change_id: started.change_id,
+      kind: started.kind,
       provider_subscription_id: subscriptionId,
     });
   }
@@ -186,7 +221,8 @@ export async function startCheckout(
   }
 
   return {
-    ...toQuote(started),
+    ...toPrice(started),
+    kind: started.kind,
     changeId: started.change_id,
     keyId: provider.publicKey,
     subscriptionId,
@@ -195,8 +231,12 @@ export async function startCheckout(
 }
 
 /**
- * Checks the payment response Razorpay Checkout gave the page. For the page
- * only (to say "payment received"): the webhook applies the payment.
+ * Checks the payment response Razorpay Checkout gave the page. For a payment,
+ * the page only learns it was genuine: the webhook applies it. For a
+ * scheduled change, the genuine response is the owner's authorisation, which
+ * is recorded here (subscription.authenticated does the same, whichever comes
+ * first): the current subscription stops renewing, and the new plan starts at
+ * the end of the period.
  */
 export async function verifyCheckoutPayment(
   client: Client,
@@ -208,7 +248,7 @@ export async function verifyCheckoutPayment(
 
   const { data, error } = await client
     .from("subscription_changes")
-    .select("status")
+    .select("status, kind")
     .eq("tenant_id", tenantId)
     .eq("provider", provider.name)
     .eq("provider_subscription_id", input.subscriptionId)
@@ -224,6 +264,10 @@ export async function verifyCheckoutPayment(
     throw new AppError("VALIDATION_FAILED", {
       message: "The payment response doesn't match the checkout.",
     });
+  }
+  if (data.kind === "scheduled") {
+    const confirmed = await confirmScheduledChange(provider, input.subscriptionId);
+    if (confirmed.status === "confirmed") return { status: "scheduled" };
   }
   return { status: data.status === "paid" ? "paid" : "pending" };
 }

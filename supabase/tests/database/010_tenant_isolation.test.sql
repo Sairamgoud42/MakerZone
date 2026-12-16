@@ -136,6 +136,10 @@ begin
   insert into public.subscription_payments (tenant_id, subscription_id, change_id, provider, provider_payment_id,
                                             amount, currency, paid_at)
   values (p_tenant, v_sub, p_tenant, 'razorpay', 'pay_' || p_slug, 588.82, 'INR', now());
+  -- Upgrade credits refunded (9.4).
+  insert into public.subscription_refunds (tenant_id, payment_id, change_id, amount, currency, provider)
+  select p_tenant, sp.id, p_tenant, 100, 'INR', 'razorpay'
+  from public.subscription_payments sp where sp.tenant_id = p_tenant;
 end;
 $$;
 

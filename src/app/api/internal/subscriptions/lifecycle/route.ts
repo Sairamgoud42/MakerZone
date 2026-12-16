@@ -1,21 +1,25 @@
 // GET /api/internal/subscriptions/lifecycle: the subscription lifecycle job
 // (§16.2). Ends trials and cancelled periods, moves unpaid subscriptions
 // through past due, grace, read-only and suspended, and sends the trial and
-// renewal reminders. Call it hourly with "Authorization: Bearer $CRON_SECRET";
-// running it more often or twice at once is harmless. Without CRON_SECRET it
-// answers 404, except in development (manual runs).
+// renewal reminders. Then it sends the payment provider what is still owed
+// from plan changes (Task 9.4): renewals to stop and upgrade credits to
+// refund. Call it hourly with "Authorization: Bearer $CRON_SECRET"; running it
+// more often or twice at once is harmless. Without CRON_SECRET it answers 404,
+// except in development (manual runs).
 //
 // No Sentry Crons monitor: the free plan has one, used by the notification
 // dispatch. A failed run is still a "request failed" issue in Sentry, and
 // access stays right between runs (access.ts applies the same end dates).
 import { AppError } from "@/lib/errors";
 import { isCronRequest, route } from "@/lib/http";
-import { runSubscriptionLifecycle } from "@/modules/subscriptions/server";
+import { processPlanChanges, runSubscriptionLifecycle } from "@/modules/subscriptions/server";
 
 export const GET = route(
   async (request) => {
     if (!isCronRequest(request)) throw new AppError("NOT_FOUND");
-    return runSubscriptionLifecycle();
+    const lifecycle = await runSubscriptionLifecycle();
+    const changes = await processPlanChanges();
+    return { ...lifecycle, ...changes };
   },
   { name: "/api/internal/subscriptions/lifecycle", quiet: true },
 );
