@@ -16,10 +16,17 @@ interface Tables {
   scheduled?: Record<string, unknown> | null;
   payments?: unknown[];
   refunds?: unknown[];
+  documents?: unknown[];
 }
 
 /** The caller's client: each table answers its rows; calls are recorded by table. */
-function client({ live = null, scheduled = null, payments = [], refunds = [] }: Tables = {}) {
+function client({
+  live = null,
+  scheduled = null,
+  payments = [],
+  refunds = [],
+  documents = [],
+}: Tables = {}) {
   const calls: Record<string, unknown[][]> = {};
   const single: Record<string, unknown> = {
     subscriptions: live && { cancel_at_period_end: false, ...live },
@@ -28,6 +35,7 @@ function client({ live = null, scheduled = null, payments = [], refunds = [] }: 
   const many: Record<string, unknown[]> = {
     subscription_payments: payments,
     subscription_refunds: refunds,
+    subscription_invoices: documents,
   };
   const from = (table: string) => {
     const record = (name: string, ...args: unknown[]) => {
@@ -88,6 +96,7 @@ describe("getOnlinePayments", () => {
       refunds: [
         {
           id: "r-1",
+          payment_id: "p-0",
           amount: "312.50",
           currency: "INR",
           status: "processed",
@@ -109,6 +118,7 @@ describe("getOnlinePayments", () => {
           method: "upi",
           paidAt: "2027-01-01T00:00:00Z",
           paidUntil: "2027-02-01T00:00:00Z",
+          invoice: null,
         },
       ],
       refunds: [
@@ -119,6 +129,7 @@ describe("getOnlinePayments", () => {
           status: "processed",
           createdAt: "2027-01-01T00:00:10Z",
           processedAt: "2027-01-01T00:00:20Z",
+          creditNote: null,
         },
       ],
     });
@@ -127,6 +138,72 @@ describe("getOnlinePayments", () => {
     expect(calls["subscription_refunds.eq"]).toEqual([["tenant_id", "t-1"]]);
     expect(calls["subscription_refunds.order"]).toEqual([["created_at", { ascending: false }]]);
     expect(calls["subscriptions.eq"]).toEqual([["tenant_id", "t-1"]]);
+    // The documents of the payments listed and of those refunded from.
+    expect(calls["subscription_invoices.eq"]).toEqual([["tenant_id", "t-1"]]);
+    expect(calls["subscription_invoices.in"]).toEqual([["payment_id", ["p-1", "p-0"]]]);
+  });
+
+  it("links each payment to its invoice and each refund to its credit note", async () => {
+    const { client: c } = client({
+      payments: [
+        {
+          id: "p-1",
+          amount: 1178.82,
+          currency: "INR",
+          method: null,
+          paid_at: "x",
+          period_end: null,
+        },
+        {
+          id: "p-2",
+          amount: 1178.82,
+          currency: "INR",
+          method: null,
+          paid_at: "y",
+          period_end: null,
+        },
+      ],
+      refunds: [
+        {
+          id: "r-1",
+          payment_id: "p-1",
+          amount: 118,
+          currency: "INR",
+          status: "processed",
+          created_at: "z",
+          processed_at: "z",
+        },
+      ],
+      documents: [
+        {
+          id: "i-1",
+          kind: "invoice",
+          number: "MZ/26-27/00001",
+          payment_id: "p-1",
+          refund_id: null,
+        },
+        {
+          id: "c-1",
+          kind: "credit_note",
+          number: "MZCN/26-27/0001",
+          payment_id: "p-1",
+          refund_id: "r-1",
+        },
+      ],
+    });
+    const online = await getOnlinePayments(c, "t-1");
+    expect(online.payments.map((p) => p.invoice)).toEqual([
+      { id: "i-1", number: "MZ/26-27/00001" },
+      // Not issued yet.
+      null,
+    ]);
+    expect(online.refunds[0].creditNote).toEqual({ id: "c-1", number: "MZCN/26-27/0001" });
+  });
+
+  it("doesn't look for documents without payments", async () => {
+    const { client: c, calls } = client();
+    await getOnlinePayments(c, "t-1");
+    expect(calls["subscription_invoices.select"]).toBeUndefined();
   });
 
   it("says which change waits for the period end", async () => {

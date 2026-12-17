@@ -2788,6 +2788,132 @@ export type Database = {
           },
         ];
       };
+      subscription_invoices: {
+        Row: {
+          buyer: Json;
+          buyer_gstin: string | null;
+          cgst: number;
+          created_at: string;
+          currency: string;
+          financial_year: string;
+          id: string;
+          igst: number;
+          invoice_id: string | null;
+          issue_date: string;
+          issued_at: string;
+          kind: string;
+          lines: Json;
+          number: string;
+          payment_id: string;
+          period_end: string | null;
+          period_start: string | null;
+          place_of_supply: string;
+          refund_id: string | null;
+          sac_code: string;
+          seller: Json;
+          sequence: number;
+          sgst: number;
+          subtotal: number;
+          supply: string;
+          tax_rate: number;
+          tax_total: number;
+          tenant_id: string;
+          total: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          buyer: Json;
+          buyer_gstin?: string | null;
+          cgst?: number;
+          created_at?: string;
+          currency: string;
+          financial_year: string;
+          id?: string;
+          igst?: number;
+          invoice_id?: string | null;
+          issue_date: string;
+          issued_at?: string;
+          kind: string;
+          lines: Json;
+          number: string;
+          payment_id: string;
+          period_end?: string | null;
+          period_start?: string | null;
+          place_of_supply: string;
+          refund_id?: string | null;
+          sac_code: string;
+          seller: Json;
+          sequence: number;
+          sgst?: number;
+          subtotal: number;
+          supply: string;
+          tax_rate: number;
+          tax_total: number;
+          tenant_id: string;
+          total: number;
+        };
+        Update: {
+          buyer?: Json;
+          buyer_gstin?: string | null;
+          cgst?: number;
+          created_at?: string;
+          currency?: string;
+          financial_year?: string;
+          id?: string;
+          igst?: number;
+          invoice_id?: string | null;
+          issue_date?: string;
+          issued_at?: string;
+          kind?: string;
+          lines?: Json;
+          number?: string;
+          payment_id?: string;
+          period_end?: string | null;
+          period_start?: string | null;
+          place_of_supply?: string;
+          refund_id?: string | null;
+          sac_code?: string;
+          seller?: Json;
+          sequence?: number;
+          sgst?: number;
+          subtotal?: number;
+          supply?: string;
+          tax_rate?: number;
+          tax_total?: number;
+          tenant_id?: string;
+          total?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "subscription_invoices_invoice_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_invoices_payment_fkey";
+            columns: ["tenant_id", "payment_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_payments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_invoices_refund_fkey";
+            columns: ["tenant_id", "refund_id"];
+            isOneToOne: false;
+            referencedRelation: "subscription_refunds";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "subscription_invoices_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       subscription_items: {
         Row: {
           created_at: string;
@@ -4122,6 +4248,7 @@ export type Database = {
         Args: { p_branch_id: string; p_max_percent?: number; p_tenant_id: string };
         Returns: Json;
       };
+      issue_subscription_invoices: { Args: { p_limit?: number }; Returns: Json };
       list_members: {
         Args: { p_include_removed?: boolean; p_tenant_id: string };
         Returns: Json;

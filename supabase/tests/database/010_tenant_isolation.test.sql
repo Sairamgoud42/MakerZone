@@ -140,6 +140,16 @@ begin
   insert into public.subscription_refunds (tenant_id, payment_id, change_id, amount, currency, provider)
   select p_tenant, sp.id, p_tenant, 100, 'INR', 'razorpay'
   from public.subscription_payments sp where sp.tenant_id = p_tenant;
+  -- GST invoices for them (9.5).
+  insert into public.subscription_invoices (tenant_id, kind, number, financial_year, sequence, issue_date,
+                                            payment_id, seller, buyer, place_of_supply, supply, sac_code, lines,
+                                            currency, subtotal, tax_rate, cgst, sgst, tax_total, total)
+  select p_tenant, 'invoice', 'MZ/26-27/0000' || n.seq, '2026-27', n.seq, current_date, sp.id, '{}', '{}', '29',
+         'intra', '998315', '[{"description": "Starter plan, monthly subscription", "amount": 499}]', 'INR',
+         499, 18, 44.91, 44.91, 89.82, 588.82
+  from public.subscription_payments sp
+  cross join (select case p_slug when 'iso-one' then 1 else 2 end as seq) n
+  where sp.tenant_id = p_tenant;
 end;
 $$;
 

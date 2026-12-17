@@ -3,7 +3,8 @@
 // through past due, grace, read-only and suspended, and sends the trial and
 // renewal reminders. Then it sends the payment provider what is still owed
 // from plan changes (Task 9.4): renewals to stop and upgrade credits to
-// refund. Call it hourly with "Authorization: Bearer $CRON_SECRET"; running it
+// refund. Last, the GST invoices and credit notes still owed (Task 9.5).
+// Call it hourly with "Authorization: Bearer $CRON_SECRET"; running it
 // more often or twice at once is harmless. Without CRON_SECRET it answers 404,
 // except in development (manual runs).
 //
@@ -12,14 +13,19 @@
 // access stays right between runs (access.ts applies the same end dates).
 import { AppError } from "@/lib/errors";
 import { isCronRequest, route } from "@/lib/http";
-import { processPlanChanges, runSubscriptionLifecycle } from "@/modules/subscriptions/server";
+import {
+  issueSubscriptionInvoices,
+  processPlanChanges,
+  runSubscriptionLifecycle,
+} from "@/modules/subscriptions/server";
 
 export const GET = route(
   async (request) => {
     if (!isCronRequest(request)) throw new AppError("NOT_FOUND");
     const lifecycle = await runSubscriptionLifecycle();
     const changes = await processPlanChanges();
-    return { ...lifecycle, ...changes };
+    const invoices = await issueSubscriptionInvoices();
+    return { ...lifecycle, ...changes, invoices };
   },
   { name: "/api/internal/subscriptions/lifecycle", quiet: true },
 );

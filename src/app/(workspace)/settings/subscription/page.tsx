@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AlertTriangle, CircleCheck, Clock } from "lucide-react";
+import { AlertTriangle, CircleCheck, Clock, FileText } from "lucide-react";
 import { Suspense } from "react";
 
 import { UsageMeter, formatUsage } from "@/components/shared/usage-meter";
@@ -8,6 +8,7 @@ import { formatMoney } from "@/modules/core";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
 import type {
   ScheduledChange,
+  SubscriptionDocumentRef,
   SubscriptionPayment,
   SubscriptionRefund,
 } from "@/modules/subscriptions";
@@ -159,6 +160,25 @@ function StatusLine({
   );
 }
 
+/**
+ * A GST invoice or credit note (Task 9.5), opened as a PDF in a new tab. The
+ * PDF is a Route Handler, so a plain link (not next/link).
+ */
+function DocumentLink({ doc, kind }: { doc: SubscriptionDocumentRef; kind: string }) {
+  return (
+    <a
+      href={`/api/v1/subscription/invoices/${doc.id}/pdf`}
+      target="_blank"
+      rel="noopener"
+      aria-label={`${kind} ${doc.number} (PDF)`}
+      className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+    >
+      <FileText aria-hidden className="size-3.5" />
+      {doc.number}
+    </a>
+  );
+}
+
 const REFUND_STATUS: Record<SubscriptionRefund["status"], string> = {
   pending: "Being sent",
   processing: "Being sent",
@@ -177,6 +197,12 @@ function Refunds({ refunds }: { refunds: SubscriptionRefund[] }) {
             <span className="tabular-nums">{formatMoney(refund.amount, refund.currency)}</span> for
             the unused days of the plan you upgraded from.{" "}
             <span className="text-muted-foreground">{REFUND_STATUS[refund.status]}.</span>
+            {refund.creditNote && (
+              <>
+                {" "}
+                Credit note <DocumentLink doc={refund.creditNote} kind="Credit note" />
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -213,6 +239,9 @@ function Payments({
                 <th scope="col" className="px-4 py-2 font-medium">
                   Paid until
                 </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Invoice
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -224,6 +253,15 @@ function Payments({
                   </td>
                   <td className="px-4 py-3">{methodLabel(payment.method)}</td>
                   <td className="px-4 py-3">{payment.paidUntil ? fmt(payment.paidUntil) : "—"}</td>
+                  <td className="px-4 py-3">
+                    {payment.invoice ? (
+                      <DocumentLink doc={payment.invoice} kind="Invoice" />
+                    ) : payment.amount > 0 ? (
+                      <span className="text-muted-foreground">Being prepared</span>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -232,7 +270,8 @@ function Payments({
       )}
       {refunds.length > 0 && <Refunds refunds={refunds} />}
       <p className="text-sm text-muted-foreground">
-        Amounts include GST. GST invoices for these payments are coming soon.
+        Amounts include GST. Each payment has a GST tax invoice, and each refund a credit note,
+        issued by MakerZone: keep them for your accounts.
       </p>
     </section>
   );
