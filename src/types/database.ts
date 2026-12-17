@@ -3831,39 +3831,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      usage_counters: {
-        Row: {
-          metric_key: string;
-          period: string;
-          tenant_id: string;
-          updated_at: string;
-          used: number;
-        };
-        ComputedFields: never;
-        Insert: {
-          metric_key: string;
-          period: string;
-          tenant_id: string;
-          updated_at?: string;
-          used?: number;
-        };
-        Update: {
-          metric_key?: string;
-          period?: string;
-          tenant_id?: string;
-          updated_at?: string;
-          used?: number;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "usage_counters_tenant_id_fkey";
-            columns: ["tenant_id"];
-            isOneToOne: false;
-            referencedRelation: "tenants";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
       usage_alerts: {
         Row: {
           id: string;
@@ -3905,6 +3872,39 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "usage_alerts_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      usage_counters: {
+        Row: {
+          metric_key: string;
+          period: string;
+          tenant_id: string;
+          updated_at: string;
+          used: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          metric_key: string;
+          period: string;
+          tenant_id: string;
+          updated_at?: string;
+          used?: number;
+        };
+        Update: {
+          metric_key?: string;
+          period?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          used?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "usage_counters_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
