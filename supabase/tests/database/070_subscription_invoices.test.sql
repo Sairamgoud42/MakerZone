@@ -321,7 +321,7 @@ select is((pg_temp.inv('pay_I2')).number, pg_temp.num('MZ/', '00005'), 'as numbe
 select results_eq(
   $$ select supply, place_of_supply, buyer_gstin, buyer ->> 'name' from public.subscription_invoices
      where id = (pg_temp.inv('pay_I2')).id $$,
-  $ values ('inter'::text, '27'::text, null::text, 'Inter Renamed'::text) $,
+  $$ values ('inter'::text, '27'::text, null::text, 'Inter Renamed'::text) $$,
   'billed as the business is now: renamed, without a GSTIN, at its branch''s state');
 select is((pg_temp.inv('pay_I2')).seller ->> 'legal_name', 'MakerZone Renamed Limited',
   'by the platform as it is now');
