@@ -4,6 +4,7 @@
  * one of a checkout puts the business on the plan it chose, later ones renew
  * the period. apply_subscription_payment does both in one transaction and
  * records each payment once, so a webhook delivered twice changes nothing.
+ * Then the GST invoice (and an upgrade's credit note) is issued (Task 9.5).
  */
 import "server-only";
 
@@ -20,6 +21,7 @@ import {
   type ProviderSubscription,
 } from "@/services/payments";
 
+import { issueInvoicesQuietly } from "./invoices";
 import { processRefunds } from "./plan-changes";
 import { cancelQuietly } from "./provider-subscriptions";
 import type { WebhookHandler } from "./webhooks";
@@ -122,12 +124,11 @@ export function subscriptionChargedHandler(
         });
       }
     }
-    if (!provider) return;
-    if (applied.cancel_provider_subscription_ids?.length) {
+    if (provider && applied.cancel_provider_subscription_ids?.length) {
       await cancelQuietly(provider, applied.cancel_provider_subscription_ids);
     }
     // An upgrade: refund the unused days now. If it fails, the hourly job retries.
-    if (applied.refund_id) {
+    if (provider && applied.refund_id) {
       try {
         await processRefunds(provider, [applied.refund_id]);
       } catch (cause) {
@@ -138,5 +139,7 @@ export function subscriptionChargedHandler(
         });
       }
     }
+    // The payment's GST invoice, and the credit note of a refund just sent.
+    await issueInvoicesQuietly(fields);
   };
 }

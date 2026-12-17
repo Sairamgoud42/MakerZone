@@ -20,6 +20,13 @@ const banner = z
   });
 export type MaintenanceBanner = z.infer<typeof banner>;
 
+/** Text that may be cleared: blank means not set (null). */
+const optionalText = (schema: z.ZodString) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), schema.nullable());
+
+/** GSTIN: state code, PAN, entity number, Z, check character (15 characters). */
+const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
 export const SETTINGS = {
   "billing.gst_rate_percent": {
     label: "GST rate on platform invoices (%)",
@@ -30,6 +37,41 @@ export const SETTINGS = {
     label: "Upgrade credit: share of the unused period refunded (%)",
     kind: "number",
     schema: z.coerce.number().min(0).max(100),
+  },
+  // Printed on the platform's GST invoices (Task 9.5). None are issued until
+  // the four are set.
+  "billing.seller_legal_name": {
+    label: "Invoices: the platform's legal name",
+    kind: "text",
+    schema: optionalText(
+      z
+        .string()
+        .trim()
+        .max(200)
+        .regex(/^[^\r\n]*$/, { error: "One line." }),
+    ),
+  },
+  "billing.seller_gstin": {
+    label: "Invoices: the platform's GSTIN",
+    kind: "text",
+    schema: optionalText(
+      z.string().trim().toUpperCase().regex(GSTIN, { error: "Enter a GSTIN (15 characters)." }),
+    ),
+  },
+  "billing.seller_address": {
+    label: "Invoices: the platform's registered address",
+    kind: "text",
+    schema: optionalText(z.string().trim().max(300)),
+  },
+  "billing.sac_code": {
+    label: "Invoices: SAC code of the subscription",
+    kind: "text",
+    schema: optionalText(
+      z
+        .string()
+        .trim()
+        .regex(/^99[0-9]{4}$/, { error: "A SAC code: 6 digits starting with 99." }),
+    ),
   },
   "tenants.max_owned_per_user": {
     label: "Businesses one person may own",

@@ -18,6 +18,7 @@ export {
   type OverLimit,
   type ScheduledChange,
   type StartCheckoutInput,
+  type SubscriptionDocumentRef,
   type SubscriptionPayment,
   type SubscriptionRefund,
   type VerifyCheckoutInput,

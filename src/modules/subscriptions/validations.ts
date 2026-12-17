@@ -89,6 +89,16 @@ export interface Checkout extends Omit<CheckoutQuote, "kind" | "overLimits"> {
   prefill: { name: string; email: string | null };
 }
 
+/**
+ * A GST document the platform issued (Task 9.5): a tax invoice for a payment
+ * or a credit note for a refund. Its PDF: /api/v1/subscription/invoices/{id}/pdf.
+ */
+export interface SubscriptionDocumentRef {
+  id: string;
+  /** "MZ/26-27/00001", "MZCN/26-27/0001" */
+  number: string;
+}
+
 /** A payment for the subscription, as charged (GST included). */
 export interface SubscriptionPayment {
   id: string;
@@ -99,6 +109,8 @@ export interface SubscriptionPayment {
   paidAt: string;
   /** The end of the period it paid for (null when it reactivated nothing). */
   paidUntil: string | null;
+  /** Its tax invoice; null until issued (moments after the payment). */
+  invoice: SubscriptionDocumentRef | null;
 }
 
 /** A plan change the owner authorised, starting when the paid period ends (Task 9.4). */
@@ -120,6 +132,8 @@ export interface SubscriptionRefund {
   status: "pending" | "processing" | "processed" | "failed";
   createdAt: string;
   processedAt: string | null;
+  /** Its credit note, issued once the refund is sent. */
+  creditNote: SubscriptionDocumentRef | null;
 }
 
 export interface OnlinePayments {

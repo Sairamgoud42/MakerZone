@@ -16,6 +16,14 @@ export {
   type LifecycleRun,
   type SubscriptionEvent,
 } from "./services/lifecycle";
+export {
+  getSubscriptionInvoice,
+  issueSubscriptionInvoices,
+  renderSubscriptionInvoicePdf,
+  type InvoiceRun,
+  type SubscriptionInvoice,
+  type SubscriptionInvoicePdf,
+} from "./services/invoices";
 export { getOnlinePayments, onlinePaymentsEnabled } from "./services/online-payments";
 export {
   cancelSubscription,

@@ -465,7 +465,7 @@ All three work while the subscription has lapsed, so a business can pay to come 
 
 - The first charge is taken at once: a business still in its trial gives up the days left.
 - A business that pays online and renews changes plan as described in [Task 9.4](#changing-plan-and-cancelling-task-94). Past due, or after the period, the owner pays again: the new Razorpay subscription replaces the old one.
-- GST invoices for these payments come with 9.5.
+- Each payment gets a GST tax invoice, as described in [Task 9.5](#gst-invoices-and-credit-notes-task-95).
 
 Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscription_checkout` and `tests/integration/subscription-checkout.test.ts` (checkout → signed webhook → on Growth, with a stand-in for Razorpay).
 
@@ -477,7 +477,7 @@ Tests: `checkout.test.ts`, `subscription-payments.test.ts`, pgTAP `067_subscript
 - **Paying:** **Pay ₹…** starts the checkout and loads `checkout.js` (only then). It opens Razorpay Checkout on our subscription, with the business name and the owner's email filled in.
   - If a payment fails, Checkout stays open so the owner can try another way. Closing it lets them start again.
   - After paying, the page sends Razorpay's response to `verify`, with our subscription id, since the signature is checked against it. It asks every 3 seconds, up to 10 times, until the webhook has applied the payment, then reloads the page's data. If the webhook is slower, it says the plan updates within a few minutes.
-- **Payments:** the last 12 payments, with date, amount (GST included), method and paid-until date. Then refunds of upgrade credits, with where each one is.
+- **Payments:** the last 12 payments, with date, amount (GST included), method, paid-until date and the GST invoice (Task 9.5). Then refunds of upgrade credits, with where each one is and its credit note.
 - **Security headers:** with Razorpay configured, the CSP allows Checkout's script, frame and calls, and `Cross-Origin-Opener-Policy` becomes `same-origin-allow-popups` for payment popups. See [the security checklist](docs/security-checklist.md#xss).
 - **Before going live:** Razorpay doesn't publish the origins Checkout needs. Make one test-mode payment on staging with the browser console open (see the deploy runbook).
 
@@ -500,7 +500,7 @@ A subscription moves through its statuses (§16.2) in two ways: Razorpay's webho
 - **Out of order:** a `pending` or `halted` event older than the last recorded payment changes nothing (`stale`). An event for a Razorpay subscription we don't have (a replaced or abandoned one) is ignored.
 - **Reminders:** 3 days before a trial ends, and 7 days before a plan paid by hand ends.
 - **Modules** (`tenant_entitlements.valid_until`) follow the same dates, so nothing is lost between runs. An active subscription keeps them through the period plus its leeway: 2 days for Razorpay, the grace days when paid by hand, none once cancelled. Past due keeps them 10 days past the period. Grace and read-only keep them to their end.
-- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded, stopped, refunds }` (the last two: Task 9.4). Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
+- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded, stopped, refunds, invoices }` (`stopped` and `refunds`: Task 9.4; `invoices`: Task 9.5). Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
 
 Tests: `lifecycle.test.ts`, the route's test and pgTAP `068_subscription_lifecycle` (each transition, at chosen times).
 
@@ -537,6 +537,23 @@ Razorpay can't change the plan of a subscription paid by UPI or e-mandate. So ev
   - **Cancel plan** (owners, active plans) asks first: the end date, nothing refunded, and a scheduled change that won't happen. **Undo the cancellation** appears for a plan paid by hand; for one paid online, the status line says to choose a plan to keep it.
 
 Tests: `manage-plan.test.tsx` and `pay-for-plan.test.tsx` (the page), `online-payments.test.ts`, `plan-changes.test.ts`, `provider-subscriptions.test.ts`, `checkout.test.ts`, `subscription-payments.test.ts`, the lifecycle route's test and pgTAP `069_subscription_plan_changes`.
+
+### GST invoices and credit notes (Task 9.5)
+
+The platform issues a GST **tax invoice** for every subscription payment received and a **credit note** for every refund sent (an upgrade's credit). They are kept in `subscription_invoices` (one table, `kind` `invoice` or `credit_note`), separate from the businesses' own invoices (§25 D3).
+
+- **Who issues them:** `issue_subscription_invoices()` (service role). The `subscription.charged` webhook calls it after recording the payment and sending any refund, and the hourly lifecycle job calls it again (`invoices` in its answer), so nothing is missed if a call fails. It issues the oldest first, and holds a lock, so two callers at once never invoice a payment twice or skip a number.
+- **The platform's details first:** nothing is issued until a Super Admin sets the four settings (Super Admin → Settings): `billing.seller_legal_name`, `billing.seller_gstin`, `billing.seller_address` and `billing.sac_code`. Until then payments wait (the job logs a warning with how many) and the page shows "Being prepared". `support.email` and `support.phone` are printed when set.
+- **Numbers:** one gap-free series per kind and financial year (April to March, India time): `MZ/26-27/00001` for invoices, `MZCN/26-27/0001` for credit notes. Both stay within GST's 16 characters.
+- **Amounts:** the invoice's lines are the checkout's (the plan, then each add-on module, GST-exclusive), when the payment is the amount priced at checkout. Any other amount is one line, with GST worked back from what was paid. A ₹0 payment gets no invoice. A credit note is the refund, with GST worked back at its invoice's rate.
+- **Place of supply:** the state of the business's GSTIN (its default branch's, else another branch's), else its default branch's state, else the platform's own. In the platform's state (the first two digits of its GSTIN): CGST + SGST, each half; in another state: IGST. A credit note keeps its invoice's place of supply, parties and rate.
+- **Snapshots:** each document stores the seller, the buyer (legal name, address, email, phone), the buyer's GSTIN, the lines and the amounts as issued. Later changes to the business or the settings don't change it. Documents are never updated or deleted, and only the server writes them.
+- **PDF:** `GET /api/v1/subscription/invoices/{id}/pdf` (`subscription.view`, also while the subscription has lapsed; `?download=1` saves it). It is drawn from the snapshot on each download (`src/modules/subscriptions/pdf`, Noto Sans as for business invoices): the seller with its GSTIN, the business with its GSTIN, the lines with the SAC code and the period paid for, CGST/SGST or IGST, the amount in words, and how it was paid or refunded.
+- **On the page:** the Payments table links each payment's invoice, and each refund its credit note.
+
+**Before going live:** set the four settings, with the SAC code your CA confirms for the subscription (998315 and 997331 are the usual candidates for software as a service). GST law and its formats are the CA's to check (§25 risks).
+
+Tests: `invoices.test.ts` (issuing, reading, real PDF renders), `online-payments.test.ts`, `subscription-payments.test.ts`, the lifecycle route's test, `settings.test.ts` and pgTAP `070_subscription_invoices` (numbering, place of supply, amounts, credit notes, snapshots, access).
 
 ## Branding
 

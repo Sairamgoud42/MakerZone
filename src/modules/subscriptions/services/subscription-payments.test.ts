@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.hoisted(() => vi.fn());
 const processRefunds = vi.hoisted(() => vi.fn());
+const issueInvoicesQuietly = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
 vi.mock("./plan-changes", () => ({ processRefunds }));
+vi.mock("./invoices", () => ({ issueInvoicesQuietly }));
 
 import type {
   PaymentProvider,
@@ -55,6 +57,7 @@ beforeEach(() => {
   rpc.mockReset();
   cancelSubscription.mockReset().mockResolvedValue({} as never);
   processRefunds.mockReset().mockResolvedValue({ processed: 1, retrying: 0, failed: 0 });
+  issueInvoicesQuietly.mockReset().mockResolvedValue(undefined);
 });
 
 describe("applySubscriptionPayment", () => {
@@ -92,6 +95,16 @@ describe("subscription.charged", () => {
     await expect(handler(event())).resolves.toBeUndefined();
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(cancelSubscription).not.toHaveBeenCalled();
+    // Its GST invoice (Task 9.5).
+    expect(issueInvoicesQuietly).toHaveBeenCalledWith(
+      expect.objectContaining({ provider_payment_id: "pay_1", tenant_id: "t-1" }),
+    );
+  });
+
+  it("issues the invoice of a payment recorded before too (a retry after it failed)", async () => {
+    rpc.mockResolvedValue({ data: { status: "duplicate" }, error: null });
+    await expect(handler(event())).resolves.toBeUndefined();
+    expect(issueInvoicesQuietly).toHaveBeenCalledOnce();
   });
 
   it("ignores an event without a captured payment", async () => {
@@ -105,6 +118,7 @@ describe("subscription.charged", () => {
   it("ignores a subscription that wasn't made here", async () => {
     rpc.mockResolvedValue({ data: { status: "unknown" }, error: null });
     await expect(handler(event())).resolves.toBe("ignored");
+    expect(issueInvoicesQuietly).not.toHaveBeenCalled();
   });
 
   it("cancels the Razorpay subscription the business paid through before", async () => {
@@ -150,6 +164,10 @@ describe("subscription.charged", () => {
     });
     await expect(handler(event())).resolves.toBeUndefined();
     expect(processRefunds).toHaveBeenCalledWith(provider, ["r-1"]);
+    // Then the documents: the invoice, and the credit note of the refund just sent.
+    expect(issueInvoicesQuietly.mock.invocationCallOrder[0]).toBeGreaterThan(
+      processRefunds.mock.invocationCallOrder[0],
+    );
   });
 
   it("still succeeds when the refund can't be sent (the hourly job retries it)", async () => {
@@ -168,6 +186,8 @@ describe("subscription.charged", () => {
     });
     await expect(subscriptionChargedHandler(() => null)(event())).resolves.toBeUndefined();
     expect(processRefunds).not.toHaveBeenCalled();
+    // Invoices don't need the provider.
+    expect(issueInvoicesQuietly).toHaveBeenCalledOnce();
   });
 
   it("fails when the database does, so Razorpay sends it again", async () => {

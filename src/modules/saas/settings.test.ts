@@ -10,6 +10,15 @@ describe("parseSettingValue", () => {
     ["email.sender_name", " MakerZone ", "MakerZone"],
     ["support.email", "", null],
     ["support.phone", "+91 98765 43210", "+91 98765 43210"],
+    ["billing.seller_legal_name", " MakerZone Pvt Ltd ", "MakerZone Pvt Ltd"],
+    ["billing.seller_gstin", "29aaacm1234a1z5", "29AAACM1234A1Z5"],
+    ["billing.seller_gstin", " ", null],
+    [
+      "billing.seller_address",
+      "12 Residency Road, Bengaluru 560025",
+      "12 Residency Road, Bengaluru 560025",
+    ],
+    ["billing.sac_code", "998315", "998315"],
   ] as const)("%s accepts %j", (key, value, expected) => {
     expect(parseSettingValue(key, value)).toEqual(expected);
   });
@@ -20,6 +29,10 @@ describe("parseSettingValue", () => {
     ["tenants.max_owned_per_user", 2.5],
     ["email.sender_name", "Evil <x@y.com>"],
     ["support.email", "not-an-email"],
+    ["billing.seller_legal_name", "Two\nlines"],
+    ["billing.seller_gstin", "29AAACM1234A1Z"],
+    ["billing.seller_address", "x".repeat(301)],
+    ["billing.sac_code", "12345"],
   ] as const)("%s rejects %j", (key, value) => {
     expect(() => parseSettingValue(key, value)).toThrow();
   });

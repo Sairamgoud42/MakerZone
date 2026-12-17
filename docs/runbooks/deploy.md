@@ -64,9 +64,10 @@ In this order. Each step is done once.
        - **Upgrade:** on a paid plan, choose a higher one and pay. The plan changes at once, the old Razorpay subscription is cancelled, and a refund for the unused days appears on the old payment (`subscription_refunds` row `processed`).
        - **Scheduled change:** choose a lower plan and authorise it. A `subscription.authenticated` event arrives (`webhook_events` row `processed`, not `ignored`), the old subscription shows "cancel at cycle end" in the Razorpay dashboard, and the new one shows its start date. Note what Razorpay charged to authorise (it should refund it).
        - **Cancel:** cancel the plan. The Razorpay subscription shows "cancel at cycle end". Cancel it again from the app: it must not fail.
+     - **GST invoices (Task 9.5):** before the first live payment, set the platform's details in **Super Admin → Settings**: legal name, GSTIN, registered address, and the SAC code your CA confirms. No invoice is issued without all four (payments wait, and the lifecycle job logs "subscription invoices wait for the platform's billing details"). After the test-mode payment on staging, open its invoice from **Settings → Subscription** and have your CA check it once; after the upgrade, its credit note too.
 4. **The schedules** you chose (see the monitoring runbook), each calling with `CRON_SECRET`:
    - `/api/internal/notifications/dispatch`, at least every 5 minutes;
-   - `/api/internal/subscriptions/lifecycle`, hourly: ends trials, moves unpaid subscriptions through grace, read-only and suspended, and sends trial and renewal reminders. Then it tells Razorpay what plan changes still owe it: renewals to stop and upgrade credits to refund.
+   - `/api/internal/subscriptions/lifecycle`, hourly: ends trials, moves unpaid subscriptions through grace, read-only and suspended, and sends trial and renewal reminders. Then it tells Razorpay what plan changes still owe it (renewals to stop and upgrade credits to refund), and issues the GST invoices and credit notes still owed.
 5. **GitHub → Settings → Environments → `production`:**
    - secrets:
      - `PRODUCTION_DB_URL` (the session pooler URL with the password);
