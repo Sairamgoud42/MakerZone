@@ -109,37 +109,50 @@ export function subscriptionChargedHandler(
       });
     }
 
-    // The business now pays through a new provider subscription: end the old one.
-    const replaced = applied.replaced_provider_subscription_id;
-    const provider = getProvider();
-    if (replaced) {
-      try {
-        if (!provider) throw new Error("payment provider not configured");
-        await provider.cancelSubscription(replaced, { atCycleEnd: false });
-      } catch (cause) {
-        logger.warn("replaced provider subscription not cancelled", {
-          ...fields,
-          replaced_provider_subscription_id: replaced,
-          error: cause instanceof Error ? cause.message : String(cause),
-        });
-      }
-    }
-    if (provider && applied.cancel_provider_subscription_ids?.length) {
-      await cancelQuietly(provider, applied.cancel_provider_subscription_ids);
-    }
-    // An upgrade: refund the unused days now. If it fails, the hourly job retries.
-    if (provider && applied.refund_id) {
-      try {
-        await processRefunds(provider, [applied.refund_id]);
-      } catch (cause) {
-        logger.warn("upgrade credit not refunded yet", {
-          ...fields,
-          refund_id: applied.refund_id,
-          error: cause instanceof Error ? cause.message : String(cause),
-        });
-      }
-    }
-    // The payment's GST invoice, and the credit note of a refund just sent.
-    await issueInvoicesQuietly(fields);
+    await afterSubscriptionPayment(getProvider(), applied, fields);
   };
+}
+
+/**
+ * What follows a recorded payment, from its webhook or the reconciliation:
+ * the provider subscriptions it replaced are ended, an upgrade's credit is
+ * refunded, and the GST invoice is issued. Failures are logged, not thrown:
+ * the hourly job sends what is still owed.
+ */
+export async function afterSubscriptionPayment(
+  provider: PaymentProvider | null,
+  applied: AppliedPayment,
+  fields: Record<string, unknown>,
+): Promise<void> {
+  // The business now pays through a new provider subscription: end the old one.
+  const replaced = applied.replaced_provider_subscription_id;
+  if (replaced) {
+    try {
+      if (!provider) throw new Error("payment provider not configured");
+      await provider.cancelSubscription(replaced, { atCycleEnd: false });
+    } catch (cause) {
+      logger.warn("replaced provider subscription not cancelled", {
+        ...fields,
+        replaced_provider_subscription_id: replaced,
+        error: cause instanceof Error ? cause.message : String(cause),
+      });
+    }
+  }
+  if (provider && applied.cancel_provider_subscription_ids?.length) {
+    await cancelQuietly(provider, applied.cancel_provider_subscription_ids);
+  }
+  // An upgrade: refund the unused days now. If it fails, the hourly job retries.
+  if (provider && applied.refund_id) {
+    try {
+      await processRefunds(provider, [applied.refund_id]);
+    } catch (cause) {
+      logger.warn("upgrade credit not refunded yet", {
+        ...fields,
+        refund_id: applied.refund_id,
+        error: cause instanceof Error ? cause.message : String(cause),
+      });
+    }
+  }
+  // The payment's GST invoice, and the credit note of a refund just sent.
+  await issueInvoicesQuietly(fields);
 }

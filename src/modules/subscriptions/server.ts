@@ -38,6 +38,11 @@ export {
 } from "./services/plan-changes";
 export { chargeName, ensureProviderPlan, type Charge } from "./services/provider-plans";
 export {
+  RECONCILE_LIMIT,
+  reconcileSubscriptions,
+  type ReconciliationRun,
+} from "./services/reconciliation";
+export {
   applySubscriptionPayment,
   subscriptionChargedHandler,
   type AppliedPayment,
