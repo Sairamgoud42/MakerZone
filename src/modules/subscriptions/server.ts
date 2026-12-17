@@ -47,6 +47,7 @@ export {
   subscriptionChargedHandler,
   type AppliedPayment,
 } from "./services/subscription-payments";
+export { checkUsageAlerts, type UsageAlertRun } from "./services/usage-alerts";
 export {
   WEBHOOK_HANDLERS,
   handleWebhook,

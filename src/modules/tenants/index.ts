@@ -40,14 +40,20 @@ export {
   type WorkingHours,
 } from "./branch-validations";
 export {
+  PLAN_PATH,
   SUBSCRIPTION_STATUSES,
+  UNALERTED_METRICS,
   checkAccess,
+  describeLimit,
   effectiveSubscriptionStatus,
+  limitAlerts,
   limitFor,
+  usageMetric,
   type AccessRequirement,
   type AccessResult,
   type AccessSnapshot,
   type Limit,
+  type LimitAlert,
   type QuotaWarning,
   type SubscriptionStatus,
 } from "./access";

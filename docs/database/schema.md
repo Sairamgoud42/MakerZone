@@ -50,6 +50,7 @@ Related pages:
 | `tenant_entitlements`    | computed modules, features, limits, source, valid until                  | written only by `app_private.recompute_entitlements()`              |
 | `tenant_limit_overrides` | Super Admin overrides per metric                                         | replace plan limits until `expires_at`                              |
 | `usage_counters`         | usage per metric and period (`all` or `YYYY-MM`)                         | non-negative                                                        |
+| `usage_alerts`           | a warning level or limit reached: when, usage, limit, owners told        | one open per metric, level and period; by `check_usage_alerts()`    |
 
 ## public: infrastructure
 
@@ -109,4 +110,4 @@ Related pages:
 
 ## Not built yet (later phases)
 
-`subscription_invoices`, `subscription_payments`, `usage_alerts` (Phase 9) · `platform_role_permissions`, `support_sessions` (Phase 4 / CR) · business tables (customers, staff, services, invoices, appointments …) from Phase 6.
+`platform_role_permissions`, `support_sessions` (Phase 4 / CR) · business tables (customers, staff, services, invoices, appointments …) from Phase 6.

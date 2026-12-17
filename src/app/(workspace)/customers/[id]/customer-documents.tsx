@@ -5,6 +5,7 @@ import { Download, FileText, ImageIcon, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { UpgradeLink, upgradeUrlOf } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -116,6 +117,8 @@ export function CustomerDocuments({
   const queryKey = ["files", PURPOSE, customerId];
   const input = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // The plan's file storage refused an upload: offer the plan page.
+  const [limitError, setLimitError] = useState<unknown>(null);
 
   const files = useQuery({
     queryKey,
@@ -129,17 +132,20 @@ export function CustomerDocuments({
   const uploads = useMutation({
     mutationFn: async (picked: File[]) => {
       const failed: string[] = [];
+      let limited: unknown = null;
       for (const file of picked) {
         try {
           await upload(file, tenantId, customerId);
         } catch (error) {
+          if (!limited && upgradeUrlOf(error)) limited = error;
           failed.push(`${file.name}: ${error instanceof Error ? error.message : "upload failed"}`);
         }
       }
-      return { added: picked.length - failed.length, failed };
+      return { added: picked.length - failed.length, failed, limited };
     },
-    onSuccess: ({ added, failed }) => {
+    onSuccess: ({ added, failed, limited }) => {
       setProblem(failed.length > 0 ? failed.join(" ") : null);
+      setLimitError(limited);
       if (added > 0) toast.success(added === 1 ? "Document added." : `${added} documents added.`);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
@@ -191,7 +197,7 @@ export function CustomerDocuments({
       )}
       {problem && (
         <p role="alert" className="text-sm text-destructive">
-          {problem}
+          {problem} <UpgradeLink error={limitError} />
         </p>
       )}
 

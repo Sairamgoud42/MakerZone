@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { UpgradeLink } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -263,7 +264,7 @@ export function BookingDialog({
           )}
           {book.error && (
             <p role="alert" className="text-destructive">
-              {problem(book.error)}
+              {problem(book.error)} <UpgradeLink error={book.error} />
             </p>
           )}
 

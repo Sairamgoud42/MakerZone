@@ -123,7 +123,7 @@ Do these once production exists. Each is a dashboard step, not code. The Sentry 
 
 ### The subscription lifecycle failed
 
-- A `request failed` issue with route `/api/internal/subscriptions/lifecycle` has the stack. The log line `subscription lifecycle run` gives `{ moved, reminded }` for each run that worked, and `subscription reconciliation run` what the reconciliation found.
+- A `request failed` issue with route `/api/internal/subscriptions/lifecycle` has the stack. The log line `subscription lifecycle run` gives `{ moved, reminded }` for each run that worked, `subscription reconciliation run` what the reconciliation found, and `usage alerts checked` the usage alerts raised, resolved and told.
 - Once the cause is fixed, run it by hand. It catches up in one run, and running it twice is harmless:
 
   ```sh

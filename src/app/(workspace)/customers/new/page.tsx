@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { limitFor } from "@/modules/tenants";
 
@@ -23,7 +24,9 @@ async function NewCustomer() {
   if (hard !== null && (ctx.usage.customers ?? 0) >= hard) {
     return (
       <p role="alert" className="text-sm text-muted-foreground">
-        Your plan allows {hard.toLocaleString("en-IN")} customers. Upgrade your plan to add more.
+        Your plan allows {hard.toLocaleString("en-IN")} customers.{" "}
+        <UpgradeYourPlan canSeePlan={ctx.permissions.has("business_admin.subscription.view")} /> to
+        add more.
       </p>
     );
   }

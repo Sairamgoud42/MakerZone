@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { limitFor } from "@/modules/tenants";
 import {
   listBranches,
@@ -83,7 +84,11 @@ async function Users() {
         {canInvite &&
           (atLimit ? (
             <span className="text-sm text-muted-foreground">
-              User limit reached. Upgrade your plan or deactivate someone to invite more.
+              User limit reached.{" "}
+              <UpgradeYourPlan
+                canSeePlan={ctx.permissions.has("business_admin.subscription.view")}
+              />{" "}
+              or deactivate someone to invite more.
             </span>
           ) : (
             <InviteDialog

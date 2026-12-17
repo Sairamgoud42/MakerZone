@@ -500,7 +500,7 @@ A subscription moves through its statuses (§16.2) in two ways: Razorpay's webho
 - **Out of order:** a `pending` or `halted` event older than the last recorded payment changes nothing (`stale`). An event for a Razorpay subscription we don't have (a replaced or abandoned one) is ignored.
 - **Reminders:** 3 days before a trial ends, and 7 days before a plan paid by hand ends.
 - **Modules** (`tenant_entitlements.valid_until`) follow the same dates, so nothing is lost between runs. An active subscription keeps them through the period plus its leeway: 2 days for Razorpay, the grace days when paid by hand, none once cancelled. Past due keeps them 10 days past the period. Grace and read-only keep them to their end.
-- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded, reconciliation, stopped, refunds, invoices }` (`stopped` and `refunds`: Task 9.4; `invoices`: Task 9.5; `reconciliation`: Task 9.6). Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
+- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded, reconciliation, stopped, refunds, invoices, usageAlerts }` (`stopped` and `refunds`: Task 9.4; `invoices`: Task 9.5; `reconciliation`: Task 9.6; `usageAlerts`: Task 9.7). Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
 
 Tests: `lifecycle.test.ts`, the route's test and pgTAP `068_subscription_lifecycle` (each transition, at chosen times).
 
@@ -573,6 +573,25 @@ Webhooks can be missed: an outage longer than Razorpay's 24 hours of retries, or
 - **Usage needs none:** the plan's "daily reconciliation of gauges" (§8.B) has nothing to correct. Users, branches, customers, active modules and storage are counted live from their tables (`current_usage`). Appointments per month is a counter, but a trigger keeps it in the same transaction as each booking, and appointments are never deleted.
 
 Tests: `reconciliation.test.ts`, `razorpay.test.ts` (`listCharges`, `fetchPayment`), `subscription-payments.test.ts`, the lifecycle route's test and pgTAP `071_subscription_reconciliation` (what is due, and when again).
+
+### Usage alerts and upgrade prompts (Task 9.7)
+
+The limits are already enforced where things are added ([Usage and plan limits](#usage-and-plan-limits)), and a downgrade below what the business uses is refused (Task 9.4). This task tells the business when it gets close, and shows the way to a bigger plan.
+
+- **Levels:** `warning` at the soft limit (80% of the hard limit in the seeded plans) and `at_limit` at the hard limit. The strictest limit across the entitlements applies, as in the guard. A limit of 0 (something the plan doesn't include, such as SMS on Starter) never alerts.
+- **Not alerted:** users, branches and active modules (`UNALERTED_METRICS`, and the same list in the database). The owner adds them one at a time, and the page that adds them already says when the plan is full. Otherwise every Starter business would be at its limit of one branch from the first day.
+- **Banner:** above every workspace page, members who can see the subscription (`business_admin.subscription.view`) see the fullest limit reached, with a link to the plan. For example: "You've used 850 of your plan's 1,000 customers." It is computed live from the request's usage (`limitAlerts`), so it appears as soon as a limit is reached. It shows only while the business can add things (trialing, active, past due, grace).
+- **Messages:** the hourly lifecycle job runs `check_usage_alerts()` (`usageAlerts` in its answer).
+  - It records a `usage_alerts` row for each level reached.
+  - It resolves the ones no longer reached: usage went down, the limit went up, or a new month began.
+  - It tells the owners, in the app and by email (`usage.warning`, `usage.at_limit`). Only the highest level reached is told, at most once a week per metric and level, so usage going down and up again doesn't send a message each time.
+  - A monthly limit's message says when it lifts: "until 1 February, unless you upgrade your plan".
+- **Upgrade prompts:**
+  - **Quota errors:** `402 QUOTA_EXCEEDED` from the guard carries `details.upgradeUrl` (`/settings/subscription`) when the member can see the plan, and says "Upgrade to add more." For the others it says "Ask the business owner to upgrade the plan."
+  - **Links:** the calendar (booking, adding a customer) and the customer documents show "See plans" next to such an error (`UpgradeLink`). The "limit reached" notices on the customers, branches and users pages link to the plan (`UpgradeYourPlan`).
+- **Kept:** `usage_alerts` holds the metric, level, period, the usage and limit when raised, whether the owners were told, and when it resolved. Members with `business_admin.subscription.view` can read their business's.
+
+Tests: `access.test.ts` (`limitAlerts`, the quota error), `usage-alerts.test.ts`, `usage-banner-view.test.tsx`, `upgrade-link.test.tsx`, the lifecycle route's test and pgTAP `072_usage_alerts` (levels, messages, resolving, the weekly limit, a new month, access).
 
 ## Branding
 
@@ -1223,6 +1242,7 @@ export const POST = route(async (request) => {
 - **Invitations:** pending ones don't count; an invitation accepted when the business is full is refused and stays open for later.
 - **Storage:** the trigger takes the business's row lock, so two uploads at once can't both fit in the last space; an upload refused when recorded is deleted from storage. Removed files stop counting at once (their objects go with the cleanup job). `POST /api/v1/files/upload-url` passes the file's size to the guard (`quota: { metric: "storage_bytes", add: size }`) and returns `warnings` at the soft limit.
 - **Appointments (Task 7.12):** each booking adds one to the counter of the business's calendar month at that moment (`app_private.usage_period`, its own time zone), in the same transaction, however it is booked. Cancelled and no-show appointments still count. Over the hard limit the booking is refused and not counted; two bookings at once queue on the counter row. Appointments are never deleted, so the counter can't drift; the months before the migration were counted from `created_at`. `POST /api/v1/appointments` also asks the guard (`quota: { metric: "appointments_per_month" }`) and returns `warnings` at the soft limit, which the calendar shows after booking.
+- **Alerts and upgrade prompts:** a banner, messages to the owners and links to the plan, as limits get close ([Task 9.7](#usage-alerts-and-upgrade-prompts-task-97)).
 - **Messages** say the limit in its own words: "Your plan allows 1 GB of file storage", "3 users", "1,000 customers", "500 appointments per month" (`describeLimit`).
 - Other metrics (messages, transactions per month) are read from `usage_counters` until their modules count them.
 - **Audit:** `auditService.record(ctx, { action: "customer.exported", entityType: "customer", changes })` (`@/modules/audit/server`) writes through `write_audit_log()`. The actor is always the signed-in user, and sensitive keys are redacted. Database functions also write their own audit rows.
@@ -1246,6 +1266,7 @@ Email (Resend) and in-app, through one queue (§8.F, §20):
 
 - `tenant.welcome`: email + in-app to the owner of a new business.
 - `invitation.accepted`: in-app to the person who sent the invitation.
+- `usage.warning`, `usage.at_limit`: email + in-app to the owners when the business reaches a plan's warning level or limit ([Usage alerts](#usage-alerts-and-upgrade-prompts-task-97)). Variables: `plan_name`, `limit`, `used`, `until`.
 - `appointment.reminder`: email to the customer before their appointment, queued ahead (`send_at`) and cancelled when the appointment changes ([Appointments](#appointments)). Variables: `customer_name`, `date`, `time`, `services`, `branch_name`, `branch_phone`, `contact`.
 
 **Running the dispatcher:**
