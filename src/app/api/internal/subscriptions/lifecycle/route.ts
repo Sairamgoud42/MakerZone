@@ -5,7 +5,8 @@
 // missed and applies them (Task 9.6: each provider subscription about once a
 // day), and sends the provider what is still owed from plan changes (Task
 // 9.4): renewals to stop and upgrade credits to refund. Last, the GST invoices
-// and credit notes still owed (Task 9.5).
+// and credit notes still owed (Task 9.5), and the usage alerts: owners told
+// when the business reaches its plan's warning level or limit (Task 9.7).
 // Call it hourly with "Authorization: Bearer $CRON_SECRET"; running it
 // more often or twice at once is harmless. Without CRON_SECRET it answers 404,
 // except in development (manual runs).
@@ -16,6 +17,7 @@
 import { AppError } from "@/lib/errors";
 import { isCronRequest, route } from "@/lib/http";
 import {
+  checkUsageAlerts,
   issueSubscriptionInvoices,
   processPlanChanges,
   reconcileSubscriptions,
@@ -29,7 +31,9 @@ export const GET = route(
     const reconciliation = await reconcileSubscriptions();
     const changes = await processPlanChanges();
     const invoices = await issueSubscriptionInvoices();
-    return { ...lifecycle, reconciliation, ...changes, invoices };
+    // Last: after payments and plan changes that raise the limits.
+    const usageAlerts = await checkUsageAlerts();
+    return { ...lifecycle, reconciliation, ...changes, invoices, usageAlerts };
   },
   { name: "/api/internal/subscriptions/lifecycle", quiet: true },
 );

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  checkUsageAlerts,
   issueSubscriptionInvoices,
   processPlanChanges,
   reconcileSubscriptions,
@@ -22,6 +23,7 @@ vi.mock("@/modules/subscriptions/server", () => ({
   reconcileSubscriptions: vi.fn(),
   processPlanChanges: vi.fn(),
   issueSubscriptionInvoices: vi.fn(),
+  checkUsageAlerts: vi.fn(),
 }));
 
 const call = (token?: string) =>
@@ -35,6 +37,7 @@ const call = (token?: string) =>
 const REFUNDS = { processed: 1, retrying: 0, failed: 0 };
 const RECONCILIATION = { checked: 4, payments: 1, confirmed: 0, events: 0, failed: 0, more: false };
 const INVOICES = { invoices: 2, creditNotes: 1, waiting: 0, sellerMissing: false };
+const USAGE_ALERTS = { checked: 9, raised: 2, resolved: 1, notified: 1 };
 
 beforeEach(() => {
   env.CRON_SECRET = SECRET;
@@ -43,6 +46,7 @@ beforeEach(() => {
   vi.mocked(reconcileSubscriptions).mockReset().mockResolvedValue(RECONCILIATION);
   vi.mocked(processPlanChanges).mockReset().mockResolvedValue({ stopped: 3, refunds: REFUNDS });
   vi.mocked(issueSubscriptionInvoices).mockReset().mockResolvedValue(INVOICES);
+  vi.mocked(checkUsageAlerts).mockReset().mockResolvedValue(USAGE_ALERTS);
 });
 
 describe("GET /api/internal/subscriptions/lifecycle", () => {
@@ -53,9 +57,10 @@ describe("GET /api/internal/subscriptions/lifecycle", () => {
     expect(reconcileSubscriptions).not.toHaveBeenCalled();
     expect(processPlanChanges).not.toHaveBeenCalled();
     expect(issueSubscriptionInvoices).not.toHaveBeenCalled();
+    expect(checkUsageAlerts).not.toHaveBeenCalled();
   });
 
-  it("runs the lifecycle, the reconciliation, the plan changes, then the invoices", async () => {
+  it("runs the lifecycle, the reconciliation, the plan changes, the invoices, then the usage alerts", async () => {
     const res = await call(SECRET);
 
     expect(res.status).toBe(200);
@@ -66,6 +71,7 @@ describe("GET /api/internal/subscriptions/lifecycle", () => {
       stopped: 3,
       refunds: REFUNDS,
       invoices: INVOICES,
+      usageAlerts: USAGE_ALERTS,
     });
     expect(runSubscriptionLifecycle).toHaveBeenCalledOnce();
     expect(processPlanChanges).toHaveBeenCalledOnce();
@@ -78,6 +84,8 @@ describe("GET /api/internal/subscriptions/lifecycle", () => {
     expect(vi.mocked(issueSubscriptionInvoices).mock.invocationCallOrder[0]).toBeGreaterThan(
       vi.mocked(processPlanChanges).mock.invocationCallOrder[0],
     );
+    // Last, so limits raised by a payment or plan change in this run resolve alerts.
+    expect(order(checkUsageAlerts)).toBeGreaterThan(order(issueSubscriptionInvoices));
   });
 
   it("without a cron secret, only runs in development", async () => {

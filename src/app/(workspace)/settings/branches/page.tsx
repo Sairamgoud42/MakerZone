@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
 import { limitFor } from "@/modules/tenants";
 import { listBranches } from "@/modules/tenants/server";
@@ -68,7 +69,11 @@ async function Branches({
           {canCreate &&
             (atLimit ? (
               <span className="text-sm text-muted-foreground">
-                Branch limit reached. Upgrade your plan to add more.
+                Branch limit reached.{" "}
+                <UpgradeYourPlan
+                  canSeePlan={ctx.permissions.has("business_admin.subscription.view")}
+                />{" "}
+                to add more.
               </span>
             ) : (
               <Button asChild size="sm">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { limitFor } from "@/modules/tenants";
 import { getBusinessSettings } from "@/modules/tenants/server";
@@ -29,7 +30,8 @@ async function NewBranch() {
   if (hard !== null && (ctx.usage.branches ?? 0) >= hard) {
     return (
       <p role="alert" className="text-sm text-muted-foreground">
-        Your plan allows {hard} active {hard === 1 ? "branch" : "branches"}. Upgrade your plan, or
+        Your plan allows {hard} active {hard === 1 ? "branch" : "branches"}.{" "}
+        <UpgradeYourPlan canSeePlan={ctx.permissions.has("business_admin.subscription.view")} />, or
         deactivate a branch, to add another.
       </p>
     );

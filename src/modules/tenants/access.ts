@@ -99,6 +99,29 @@ export interface AccessResult {
   warnings: QuotaWarning[];
 }
 
+/** Where the plan is seen and changed. */
+export const PLAN_PATH = "/settings/subscription";
+
+/**
+ * Metrics the business adds to on purpose, one at a time (members, branches,
+ * modules): the page that adds them says when the plan is full, so they raise
+ * no usage alerts. The same list as check_usage_alerts() in the database.
+ */
+export const UNALERTED_METRICS: ReadonlySet<string> = new Set([
+  "users",
+  "branches",
+  "active_modules",
+]);
+
+/** A limit the business has reached: its soft limit (warning) or hard limit. */
+export interface LimitAlert {
+  metric: string;
+  level: "warning" | "at_limit";
+  used: number;
+  soft: number | null;
+  hard: number | null;
+}
+
 const READ_ACTIONS: ReadonlySet<PermissionAction> = new Set(["view", "export"]);
 
 /**
@@ -127,9 +150,8 @@ export function effectiveSubscriptionStatus(
   }
 }
 
-/** The strictest hard and soft limit for a metric across the tenant's entitlements. */
 /** A usage metric's name and unit, from the module registry. */
-function usageMetric(key: string): UsageMetric | undefined {
+export function usageMetric(key: string): UsageMetric | undefined {
   for (const moduleKey of MODULE_KEYS) {
     const found = getModule(moduleKey).usageMetrics.find((m) => m.key === key);
     if (found) return found;
@@ -146,6 +168,7 @@ export function describeLimit(metric: string, limit: number): string {
   return `${limit.toLocaleString("en-IN")} ${name}`;
 }
 
+/** The strictest hard and soft limit for a metric across the tenant's entitlements. */
 export function limitFor(snapshot: AccessSnapshot, metric: string): Limit {
   const lowest = (values: (number | null | undefined)[]) => {
     const set = values.filter((v): v is number => typeof v === "number");
@@ -153,6 +176,35 @@ export function limitFor(snapshot: AccessSnapshot, metric: string): Limit {
   };
   const limits = Object.values(snapshot.entitlements).map((e) => e.limits[metric]);
   return { soft: lowest(limits.map((l) => l?.soft)), hard: lowest(limits.map((l) => l?.hard)) };
+}
+
+/**
+ * The limits the business has reached now, by the same rules as the hourly
+ * usage alerts: the highest level per metric, limits of 0 (not in the plan)
+ * and UNALERTED_METRICS left out. Hard limits first, then the fullest.
+ */
+export function limitAlerts(snapshot: AccessSnapshot): LimitAlert[] {
+  const metrics = new Set(
+    Object.values(snapshot.entitlements).flatMap((e) => Object.keys(e.limits)),
+  );
+  const alerts: LimitAlert[] = [];
+  for (const metric of metrics) {
+    const used = snapshot.usage[metric];
+    if (UNALERTED_METRICS.has(metric) || used === undefined) continue;
+    const { soft, hard } = limitFor(snapshot, metric);
+    if (hard !== null && hard > 0 && used >= hard) {
+      alerts.push({ metric, level: "at_limit", used, soft, hard });
+    } else if (soft !== null && soft > 0 && used >= soft) {
+      alerts.push({ metric, level: "warning", used, soft, hard });
+    }
+  }
+  const share = (a: LimitAlert) => a.used / (a.hard ?? a.soft ?? 1);
+  return alerts.sort(
+    (a, b) =>
+      Number(b.level === "at_limit") - Number(a.level === "at_limit") ||
+      share(b) - share(a) ||
+      a.metric.localeCompare(b.metric),
+  );
 }
 
 function isTruthyFeature(value: unknown): boolean {
@@ -229,9 +281,13 @@ export function checkAccess(
     const used = snapshot.usage[metric] ?? 0;
     const { soft, hard } = limitFor(snapshot, metric);
     if (hard !== null && used + add > hard) {
+      // Members who can see the plan get a link to it; the others, who to ask.
+      const canSeePlan = snapshot.permissions.has("business_admin.subscription.view");
       throw new AppError("QUOTA_EXCEEDED", {
-        message: `Your plan allows ${describeLimit(metric, hard)}. Upgrade to add more.`,
-        details: { metric, limit: hard, used },
+        message: `Your plan allows ${describeLimit(metric, hard)}. ${
+          canSeePlan ? "Upgrade to add more." : "Ask the business owner to upgrade the plan."
+        }`,
+        details: { metric, limit: hard, used, ...(canSeePlan ? { upgradeUrl: PLAN_PATH } : {}) },
       });
     }
     if (soft !== null && used + add >= soft) warnings.push({ metric, used: used + add, soft });

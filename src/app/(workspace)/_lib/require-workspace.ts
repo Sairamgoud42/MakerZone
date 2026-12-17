@@ -1,9 +1,16 @@
 import "server-only";
 
 import { redirect } from "next/navigation";
+import { cache } from "react";
 
 import { isAppError } from "@/lib/errors";
 import { getActionContext, type RequestContext } from "@/modules/tenants/server";
+
+/**
+ * The signed-in member's request context, loaded once per request: the
+ * layout's navigation and usage banner and the page share it.
+ */
+export const getWorkspaceContext = cache(() => getActionContext());
 
 /**
  * For workspace pages: the signed-in member's request context (active business
@@ -12,7 +19,7 @@ import { getActionContext, type RequestContext } from "@/modules/tenants/server"
  */
 export async function requireWorkspacePage(path: string): Promise<RequestContext> {
   try {
-    return await getActionContext();
+    return await getWorkspaceContext();
   } catch (error) {
     if (isAppError(error) && error.code === "UNAUTHENTICATED") {
       redirect(`/login?next=${encodeURIComponent(path)}`);

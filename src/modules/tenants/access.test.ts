@@ -4,6 +4,7 @@ import {
   checkAccess,
   describeLimit,
   effectiveSubscriptionStatus,
+  limitAlerts,
   limitFor,
   type AccessRequirement,
   type AccessSnapshot,
@@ -191,12 +192,27 @@ describe("checkAccess", () => {
       quota: { metric: "branches" },
     } as const;
 
-    it("blocks a create past the hard limit, with the limit", () => {
+    it("blocks a create past the hard limit, with the limit and who to ask", () => {
       const s = snapshot({ usage: { branches: 2 } });
       expect(() => checkAccess(s, branchCreate, NOW)).toThrow(
         expect.objectContaining({
           code: "QUOTA_EXCEEDED",
+          message: "Your plan allows 2 branches. Ask the business owner to upgrade the plan.",
           details: { metric: "branches", limit: 2, used: 2 },
+        }),
+      );
+    });
+
+    it("links members who can see the plan to it", () => {
+      const s = snapshot({
+        usage: { branches: 2 },
+        permissions: new Set([...snapshot().permissions, "business_admin.subscription.view"]),
+      });
+      expect(() => checkAccess(s, branchCreate, NOW)).toThrow(
+        expect.objectContaining({
+          code: "QUOTA_EXCEEDED",
+          message: "Your plan allows 2 branches. Upgrade to add more.",
+          details: { metric: "branches", limit: 2, used: 2, upgradeUrl: "/settings/subscription" },
         }),
       );
     });
@@ -225,6 +241,7 @@ describe("checkAccess", () => {
         appointments: { features: {}, limits: {} },
       },
       usage: { storage_bytes: 900 * 1024 * 1024 },
+      permissions: new Set([...snapshot().permissions, "business_admin.subscription.view"]),
     });
     const upload = (add: number) => ({ ...create, quota: { metric: "storage_bytes", add } });
     expect(checkAccess(s, upload(10 * 1024 * 1024), NOW).warnings).toEqual([
@@ -279,5 +296,64 @@ describe("limitFor", () => {
     });
     expect(limitFor(s, "users")).toEqual({ soft: 8, hard: 5 });
     expect(limitFor(s, "storage_bytes")).toEqual({ soft: null, hard: null });
+  });
+});
+
+describe("limitAlerts", () => {
+  const limits = (entries: Record<string, { soft: number | null; hard: number | null }>) =>
+    snapshot({
+      entitlements: { core: { features: {}, limits: entries } },
+    });
+
+  it("lists the limits reached, hard limits first, then the fullest", () => {
+    const s = {
+      ...limits({
+        customers: { soft: 800, hard: 1000 },
+        storage_bytes: { soft: 800, hard: 1000 },
+        appointments_per_month: { soft: 400, hard: 500 },
+        sms_per_month: { soft: 80, hard: 100 },
+      }),
+      usage: { customers: 850, storage_bytes: 950, appointments_per_month: 500, sms_per_month: 10 },
+    };
+    expect(limitAlerts(s)).toEqual([
+      { metric: "appointments_per_month", level: "at_limit", used: 500, soft: 400, hard: 500 },
+      { metric: "storage_bytes", level: "warning", used: 950, soft: 800, hard: 1000 },
+      { metric: "customers", level: "warning", used: 850, soft: 800, hard: 1000 },
+    ]);
+  });
+
+  it("takes the strictest limit across modules", () => {
+    const s = snapshot({
+      entitlements: {
+        a: { features: {}, limits: { customers: { soft: 800, hard: 1000 } } },
+        b: { features: {}, limits: { customers: { soft: null, hard: 600 } } },
+      },
+      usage: { customers: 700 },
+    });
+    expect(limitAlerts(s)).toEqual([
+      { metric: "customers", level: "at_limit", used: 700, soft: 800, hard: 600 },
+    ]);
+  });
+
+  it("leaves out members, branches, modules, limits of 0 and metrics not counted", () => {
+    const s = {
+      ...limits({
+        users: { soft: 2, hard: 3 },
+        branches: { soft: 1, hard: 1 },
+        active_modules: { soft: 1, hard: 2 },
+        sms_per_month: { soft: 0, hard: 0 },
+        products: { soft: 1, hard: 2 },
+        customers: { soft: null, hard: null },
+      }),
+      usage: { users: 3, branches: 1, active_modules: 2, sms_per_month: 0, customers: 5000 },
+    };
+    expect(limitAlerts(s)).toEqual([]);
+  });
+
+  it("warns past a soft limit without a hard one", () => {
+    const s = { ...limits({ customers: { soft: 800, hard: null } }), usage: { customers: 900 } };
+    expect(limitAlerts(s)).toEqual([
+      { metric: "customers", level: "warning", used: 900, soft: 800, hard: null },
+    ]);
   });
 });

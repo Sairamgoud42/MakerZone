@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { UserPlus, X } from "lucide-react";
 import { useState } from "react";
 
+import { UpgradeLink } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -197,7 +198,7 @@ function NewCustomer({
       </div>
       {create.error && (
         <p role="alert" className="text-destructive">
-          {create.error.message}{" "}
+          {create.error.message} <UpgradeLink error={create.error} />{" "}
           {duplicate && (
             <button
               type="button"

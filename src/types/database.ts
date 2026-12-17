@@ -3831,6 +3831,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      usage_alerts: {
+        Row: {
+          id: string;
+          level: string;
+          metric_key: string;
+          notified: boolean;
+          period: string;
+          resolved_at: string | null;
+          tenant_id: string;
+          threshold: number;
+          triggered_at: string;
+          used: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: string;
+          level: string;
+          metric_key: string;
+          notified?: boolean;
+          period: string;
+          resolved_at?: string | null;
+          tenant_id: string;
+          threshold: number;
+          triggered_at?: string;
+          used: number;
+        };
+        Update: {
+          id?: string;
+          level?: string;
+          metric_key?: string;
+          notified?: boolean;
+          period?: string;
+          resolved_at?: string | null;
+          tenant_id?: string;
+          threshold?: number;
+          triggered_at?: string;
+          used?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "usage_alerts_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       usage_counters: {
         Row: {
           metric_key: string;
@@ -4116,6 +4164,7 @@ export type Database = {
         Returns: undefined;
       };
       cancel_subscription: { Args: { p_tenant_id: string }; Returns: Json };
+      check_usage_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;

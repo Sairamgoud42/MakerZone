@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { listTags } from "@/modules/crm/server";
@@ -109,7 +110,11 @@ async function Customers({
         {canCreate &&
           (atLimit ? (
             <span className="text-sm text-muted-foreground">
-              Customer limit reached. Upgrade your plan to add more.
+              Customer limit reached.{" "}
+              <UpgradeYourPlan
+                canSeePlan={ctx.permissions.has("business_admin.subscription.view")}
+              />{" "}
+              to add more.
             </span>
           ) : (
             <Button asChild size="sm">

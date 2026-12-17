@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { isAppError } from "@/lib/errors";
 import { buildNavigation } from "@/modules/tenants";
-import { getActionContext } from "@/modules/tenants/server";
+
+import { getWorkspaceContext } from "../_lib/require-workspace";
 
 /**
  * The sidebar: Dashboard, then each available module's pages the user may
@@ -12,7 +13,7 @@ import { getActionContext } from "@/modules/tenants/server";
 export async function WorkspaceNav() {
   let sections;
   try {
-    sections = buildNavigation(await getActionContext());
+    sections = buildNavigation(await getWorkspaceContext());
   } catch (error) {
     if (isAppError(error) && !error.isServerError) return null;
     throw error;

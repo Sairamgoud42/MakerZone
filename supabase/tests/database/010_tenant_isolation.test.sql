@@ -50,6 +50,9 @@ begin
   insert into public.tenant_limit_overrides (tenant_id, metric_key, hard_limit, reason) values (p_tenant, 'users', 5, 'test');
   perform app_private.recompute_entitlements(p_tenant);
   insert into public.usage_counters (tenant_id, metric_key, period, used) values (p_tenant, 'users', 'all', 2);
+  -- Usage alerts (9.7).
+  insert into public.usage_alerts (tenant_id, metric_key, level, period, used, threshold)
+  values (p_tenant, 'customers', 'warning', 'all', 800, 800);
 
   insert into public.invitations (tenant_id, email, token_hash) values (p_tenant, 'new@' || p_slug || '.example', md5(p_slug) || md5(p_slug));
   insert into public.tenant_domains (tenant_id, hostname, type, status, verified_at, is_primary)
