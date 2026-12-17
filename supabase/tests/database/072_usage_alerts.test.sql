@@ -33,6 +33,7 @@ insert into ids values
 reset role;
 
 create function pg_temp.t(p_name text) returns uuid language sql as $$ select id from ids where name = p_name $$;
+grant execute on function pg_temp.t(text) to authenticated;
 -- Customers: warning at 2, limit at 3, for every business here.
 create function pg_temp.limit_customers(p_name text, p_soft bigint, p_hard bigint) returns void language plpgsql as $$
 begin
