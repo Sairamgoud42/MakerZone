@@ -4291,6 +4291,10 @@ export type Database = {
         };
         Returns: string;
       };
+      provider_subscriptions_to_check: {
+        Args: { p_limit?: number; p_provider: string };
+        Returns: Json;
+      };
       provision_tenant: {
         Args: {
           p_branch_name?: string;
@@ -4325,6 +4329,16 @@ export type Database = {
       record_payments: {
         Args: { p_idempotency_key?: string; p_invoice_id: string; p_payments: Json };
         Returns: Json;
+      };
+      record_provider_subscription_check: {
+        Args: {
+          p_error?: string;
+          p_paid_count?: number;
+          p_provider: string;
+          p_provider_subscription_id: string;
+          p_status?: string;
+        };
+        Returns: undefined;
       };
       record_report_export: {
         Args: {

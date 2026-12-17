@@ -320,6 +320,72 @@ describe("razorpayProvider", () => {
     await expect(provider.listRefunds("pay_2")).resolves.toEqual([]);
   });
 
+  it("lists a subscription's paid charges, oldest first, page by page", async () => {
+    const invoice = (n: number, status = "paid") => ({
+      id: `inv_${n}`,
+      entity: "invoice",
+      subscription_id: "sub_1",
+      payment_id: status === "paid" ? `pay_${n}` : null,
+      status,
+      billing_start: 1_800_000_000 + n * 2_592_000,
+      billing_end: 1_800_000_000 + (n + 1) * 2_592_000,
+      paid_at: status === "paid" ? 1_800_000_000 + n * 2_592_000 + 60 : null,
+    });
+    // A full first page (newest first) means there may be another.
+    const firstPage = Array.from({ length: 100 }, (_, i) => invoice(101 - i));
+    const { provider, request } = setup([
+      { body: { entity: "collection", count: 100, items: firstPage } },
+      { body: { entity: "collection", count: 2, items: [invoice(1), invoice(0, "issued")] } },
+    ]);
+
+    const charges = await provider.listCharges("sub_1");
+    expect(charges).toHaveLength(101);
+    expect(charges[0]).toEqual({
+      invoiceId: "inv_1",
+      paymentId: "pay_1",
+      periodStart: new Date((1_800_000_000 + 2_592_000) * 1000),
+      periodEnd: new Date((1_800_000_000 + 2 * 2_592_000) * 1000),
+      paidAt: new Date((1_800_000_000 + 2_592_000 + 60) * 1000),
+    });
+    expect(charges.at(-1)?.paymentId).toBe("pay_101");
+    expect(request(0)).toMatchObject({
+      url: "https://razorpay.test/v1/invoices?subscription_id=sub_1&count=100&skip=0",
+      method: "GET",
+    });
+    expect(request(1).url).toBe(
+      "https://razorpay.test/v1/invoices?subscription_id=sub_1&count=100&skip=100",
+    );
+  });
+
+  it("fetches a payment", async () => {
+    const { provider, request } = setup([
+      {
+        body: {
+          id: "pay_1",
+          entity: "payment",
+          amount: 141364,
+          currency: "INR",
+          status: "captured",
+          method: "upi",
+          invoice_id: "inv_1",
+          created_at: 1_800_000_060,
+        },
+      },
+    ]);
+    await expect(provider.fetchPayment("pay_1")).resolves.toMatchObject({
+      id: "pay_1",
+      amountMinor: 141364,
+      status: "captured",
+      method: "upi",
+      invoiceId: "inv_1",
+      createdAt: new Date(1_800_000_060_000),
+    });
+    expect(request(0)).toMatchObject({
+      url: "https://razorpay.test/v1/payments/pay_1",
+      method: "GET",
+    });
+  });
+
   it("throws Razorpay's own error", async () => {
     const { provider } = setup([
       {

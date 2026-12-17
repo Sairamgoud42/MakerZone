@@ -1,6 +1,7 @@
 /**
- * Razorpay (§16.3): the REST API for plans, subscriptions and refunds, and its
- * signatures. Plain fetch with the key pair (Basic auth); no SDK.
+ * Razorpay (§16.3): the REST API for plans, subscriptions (and their paid
+ * invoices), payments and refunds, and its signatures. Plain fetch with the
+ * key pair (Basic auth); no SDK.
  *
  * Signatures are HMAC-SHA256, hex, compared in constant time:
  *   webhook   the raw request body, with the webhook secret (X-Razorpay-Signature)
@@ -17,6 +18,7 @@ import {
   type CreatePlanInput,
   type CreateSubscriptionInput,
   type PaymentProvider,
+  type ProviderCharge,
   type ProviderEvent,
   type ProviderPayment,
   type ProviderRefund,
@@ -26,6 +28,9 @@ import {
 
 const API_URL = "https://api.razorpay.com/v1";
 const TIMEOUT_MS = 10_000;
+/** Razorpay lists at most 100 at a time; 10 pages is over 80 years of monthly cycles. */
+const PAGE_SIZE = 100;
+const MAX_PAGES = 10;
 
 export const SIGNATURE_HEADER = "x-razorpay-signature";
 export const EVENT_ID_HEADER = "x-razorpay-event-id";
@@ -100,6 +105,19 @@ export function toPayment(entity: Entity): ProviderPayment {
     error:
       errorCode || errorDescription ? { code: errorCode, description: errorDescription } : null,
     createdAt: instant(entity.created_at) ?? new Date(0),
+  };
+}
+
+/** A subscription's invoice as a charge, if it was paid. */
+export function toCharge(entity: Entity): ProviderCharge | null {
+  const paymentId = text(entity.payment_id);
+  if (entity.status !== "paid" || !paymentId) return null;
+  return {
+    invoiceId: required(entity, "id", "invoice"),
+    paymentId,
+    periodStart: instant(entity.billing_start),
+    periodEnd: instant(entity.billing_end),
+    paidAt: instant(entity.paid_at),
   };
 }
 
@@ -255,6 +273,32 @@ export function razorpayProvider(config: RazorpayConfig): PaymentProvider {
           cancel_at_cycle_end: options.atCycleEnd,
         }),
       );
+    },
+
+    // A subscription's charges are the invoices Razorpay raised for its
+    // cycles: GET /invoices?subscription_id=…, newest first, paged.
+    async listCharges(subscriptionId) {
+      const charges: ProviderCharge[] = [];
+      for (let page = 0; page < MAX_PAGES; page += 1) {
+        const query = new URLSearchParams({
+          subscription_id: subscriptionId,
+          count: String(PAGE_SIZE),
+          skip: String(page * PAGE_SIZE),
+        });
+        const list = await call("GET", `/invoices?${query}`);
+        const items = Array.isArray(list.items) ? (list.items as Entity[]) : [];
+        for (const item of items) {
+          const charge = toCharge(item);
+          if (charge) charges.push(charge);
+        }
+        if (items.length < PAGE_SIZE) break;
+      }
+      const at = (charge: ProviderCharge) => (charge.paidAt ?? charge.periodStart)?.getTime() ?? 0;
+      return charges.sort((a, b) => at(a) - at(b));
+    },
+
+    async fetchPayment(id) {
+      return toPayment(await call("GET", `/payments/${encodeURIComponent(id)}`));
     },
 
     async refund(paymentId, input = {}) {

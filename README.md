@@ -425,7 +425,7 @@ Data comes from `subscription_overview()`, because plans and prices live in the 
 Businesses pay for their subscription themselves through Razorpay (§16.3, Phase 9). Task 9.1 laid the ground: the adapter, the webhook endpoint and the provider's plans. Task 9.2 adds checkout, activation and the Pay button on the subscription page (below). Super Admin can still assign plans by hand.
 
 - **Adapter:** `src/services/payments` (`razorpay.ts`, plain `fetch`, no SDK). Routes reach it through `@/modules/subscriptions/server`.
-  - `PaymentProvider`: `createPlan`, `createSubscription`, `fetchSubscription`, `cancelSubscription`, `refund`, `listRefunds`, `verifyCheckout`. Stripe can come later behind the same interface.
+  - `PaymentProvider`: `createPlan`, `createSubscription`, `fetchSubscription`, `cancelSubscription`, `listCharges`, `fetchPayment`, `refund`, `listRefunds`, `verifyCheckout`. Stripe can come later behind the same interface.
   - `WebhookReceiver`: `verify` (the HMAC-SHA256 of the raw body) and `parse` (the event, with its subscription and payment).
   - Amounts are in paise, as Razorpay counts them. Its errors come back as `PaymentProviderError` (`status`, `code`, `field`).
 - **Configuration:** `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`, set together (`rzp_test_…` outside production). Without them there is no provider. `RAZORPAY_WEBHOOK_SECRET` is the secret you give the webhook in Razorpay; without it, the endpoint answers 404.
@@ -435,7 +435,7 @@ Businesses pay for their subscription themselves through Razorpay (§16.3, Phase
   2. is refused if its signed `created_at` is more than 72 hours old: Razorpay stops retrying after 24, so it would be a replay;
   3. is stored in `webhook_events` once per event id. An event already handled or ignored just gets its 200 again;
   4. is handled by its event type's handler, then marked `processed`. Types without a handler, and events a handler finds aren't ours, are marked `ignored`. Handled: `subscription.charged` (9.2), `subscription.pending`, `halted`, `cancelled` and `completed` (9.3), and `subscription.authenticated` (9.4).
-  - A failing handler marks the event `failed` (`attempts`, `last_error`) and the answer is 500. Razorpay retries anything but 2xx for 24 hours, so the event runs again. Handlers must be idempotent and key on Razorpay's ids.
+  - A failing handler marks the event `failed` (`attempts`, `last_error`) and the answer is 500. Razorpay retries anything but 2xx for 24 hours, so the event runs again. Handlers must be idempotent and key on Razorpay's ids. What is still missed after that is caught by the [reconciliation](#reconciliation-with-razorpay-task-96).
   - Razorpay waits 5 seconds for an answer, so handlers must stay quick.
 - **Tests:** `razorpay.test.ts` (signatures, parsing, API calls), `webhooks.test.ts`, `provider-plans.test.ts`, the route, pgTAP `066_payment_provider` and `tests/integration/payment-webhooks.test.ts`. Nothing calls Razorpay in tests.
 
@@ -500,7 +500,7 @@ A subscription moves through its statuses (§16.2) in two ways: Razorpay's webho
 - **Out of order:** a `pending` or `halted` event older than the last recorded payment changes nothing (`stale`). An event for a Razorpay subscription we don't have (a replaced or abandoned one) is ignored.
 - **Reminders:** 3 days before a trial ends, and 7 days before a plan paid by hand ends.
 - **Modules** (`tenant_entitlements.valid_until`) follow the same dates, so nothing is lost between runs. An active subscription keeps them through the period plus its leeway: 2 days for Razorpay, the grace days when paid by hand, none once cancelled. Past due keeps them 10 days past the period. Grace and read-only keep them to their end.
-- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded, stopped, refunds, invoices }` (`stopped` and `refunds`: Task 9.4; `invoices`: Task 9.5). Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
+- **The job:** `GET /api/internal/subscriptions/lifecycle` with `Authorization: Bearer $CRON_SECRET`, **hourly**. It answers `{ moved, reminded, reconciliation, stopped, refunds, invoices }` (`stopped` and `refunds`: Task 9.4; `invoices`: Task 9.5; `reconciliation`: Task 9.6). Running it more often, or twice at once, is harmless. A subscription long overdue goes through several steps in one run. Between runs, access already applies the end dates (`effectiveSubscriptionStatus`). Without `CRON_SECRET` the route returns 404, except under `next dev`.
 
 Tests: `lifecycle.test.ts`, the route's test and pgTAP `068_subscription_lifecycle` (each transition, at chosen times).
 
@@ -554,6 +554,25 @@ The platform issues a GST **tax invoice** for every subscription payment receive
 **Before going live:** set the four settings, with the SAC code your CA confirms for the subscription (998315 and 997331 are the usual candidates for software as a service). GST law and its formats are the CA's to check (§25 risks).
 
 Tests: `invoices.test.ts` (issuing, reading, real PDF renders), `online-payments.test.ts`, `subscription-payments.test.ts`, the lifecycle route's test, `settings.test.ts` and pgTAP `070_subscription_invoices` (numbering, place of supply, amounts, credit notes, snapshots, access).
+
+### Reconciliation with Razorpay (Task 9.6)
+
+Webhooks can be missed: an outage longer than Razorpay's 24 hours of retries, or a webhook URL or secret set wrong. So the hourly lifecycle job also asks Razorpay about the subscriptions that matter, and does what the missed webhooks would have done. It uses the same functions, which are all idempotent, so a webhook arriving late changes nothing more.
+
+- **What is checked** (`provider_subscriptions_to_check`):
+  - the Razorpay subscription of each live subscription paid online;
+  - checkouts not paid yet, pending or abandoned, from the last 30 days (a payment link can be paid just as another checkout replaces it);
+  - scheduled changes whose start, their first charge, was in the last 30 days.
+- **How often:** each one about once a day (20 hours apart). Checkouts from the last 2 days are checked every hour, starting 15 minutes after they were made, so an owner who paid isn't kept waiting long. Each run checks up to 25 (`RECONCILE_LIMIT`), 4 businesses at a time. That is 600 a day, recent checkouts first, then the longest unchecked. When more are due, the run's `more` is `true`; if that stays true run after run, raise the limit.
+- **What it does:**
+  - **Missed payments:** when Razorpay's `paid_count` is above the payments recorded, it lists the subscription's paid invoices (`GET /invoices?subscription_id=`). Each payment not recorded is fetched and, if captured, applied oldest first for the cycle its invoice covers (`apply_subscription_payment`). Then come the usual follow-ups: the replaced subscription is cancelled, an upgrade credit refunded, the GST invoice issued.
+  - **Missed authorisation:** a scheduled change that Razorpay reports `authenticated` is confirmed (`confirm_scheduled_change`).
+  - **Missed status change:** a live subscription that Razorpay reports `pending`, `halted`, `cancelled` or `completed` gets that event (`apply_subscription_event`). The event is dated just before Razorpay was asked, so a payment made since keeps it from applying.
+- **Logs:** a missed payment is logged as an error (`missed subscription payment applied`, so it reaches Sentry), since someone should find out why its webhook didn't arrive. Other missed events are warnings, as is a check that failed (`subscription not reconciled`). A failed check is retried about 2 hours later. Each run logs `subscription reconciliation run` with its counts.
+- **Kept:** `platform.provider_subscription_checks` (service role only) records when each Razorpay subscription was last checked, what Razorpay said (`provider_status`, `paid_count`) and the last error.
+- **Usage needs none:** the plan's "daily reconciliation of gauges" (§8.B) has nothing to correct. Users, branches, customers, active modules and storage are counted live from their tables (`current_usage`). Appointments per month is a counter, but a trigger keeps it in the same transaction as each booking, and appointments are never deleted.
+
+Tests: `reconciliation.test.ts`, `razorpay.test.ts` (`listCharges`, `fetchPayment`), `subscription-payments.test.ts`, the lifecycle route's test and pgTAP `071_subscription_reconciliation` (what is due, and when again).
 
 ## Branding
 

@@ -43,6 +43,16 @@ export interface ProviderPayment {
   createdAt: Date;
 }
 
+/** A paid charge of a subscription: the payment and the cycle it paid for. */
+export interface ProviderCharge {
+  /** The provider's invoice for the cycle (Razorpay's, not our GST invoice). */
+  invoiceId: string;
+  paymentId: string;
+  periodStart: Date | null;
+  periodEnd: Date | null;
+  paidAt: Date | null;
+}
+
 export interface ProviderRefund {
   id: string;
   paymentId: string;
@@ -95,6 +105,9 @@ export interface PaymentProvider {
   createSubscription(input: CreateSubscriptionInput): Promise<ProviderSubscription>;
   fetchSubscription(id: string): Promise<ProviderSubscription>;
   cancelSubscription(id: string, options: { atCycleEnd: boolean }): Promise<ProviderSubscription>;
+  /** The subscription's paid charges, oldest first (to find payments a webhook missed). */
+  listCharges(subscriptionId: string): Promise<ProviderCharge[]>;
+  fetchPayment(id: string): Promise<ProviderPayment>;
   /** Refunds a captured payment, in full without an amount. */
   refund(
     paymentId: string,

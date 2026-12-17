@@ -123,12 +123,21 @@ Do these once production exists. Each is a dashboard step, not code. The Sentry 
 
 ### The subscription lifecycle failed
 
-- A `request failed` issue with route `/api/internal/subscriptions/lifecycle` has the stack. The log line `subscription lifecycle run` gives `{ moved, reminded }` for each run that worked.
+- A `request failed` issue with route `/api/internal/subscriptions/lifecycle` has the stack. The log line `subscription lifecycle run` gives `{ moved, reminded }` for each run that worked, and `subscription reconciliation run` what the reconciliation found.
 - Once the cause is fixed, run it by hand. It catches up in one run, and running it twice is harmless:
 
   ```sh
   curl -H "Authorization: Bearer $CRON_SECRET" https://<platform domain>/api/internal/subscriptions/lifecycle
   ```
+
+### A missed subscription payment (`missed subscription payment applied`)
+
+The reconciliation found a Razorpay payment the webhook never delivered, and applied it: the business has its plan and its invoice. Someone should find out why the webhook didn't arrive:
+
+- In Razorpay → Settings → Webhooks: is the webhook active, its URL `https://app.<domain>/api/webhooks/razorpay`, and the subscription events ticked? Razorpay disables a webhook that keeps failing.
+- In the logs: `webhook signature refused` means `RAZORPAY_WEBHOOK_SECRET` doesn't match the webhook's secret. `webhook too old` means deliveries arrive late.
+- `webhook_events` rows with status `failed` show events that reached the app but whose handling failed (`last_error`).
+- `subscription not reconciled` warnings mean Razorpay couldn't be asked (the error says why); those checks are retried about 2 hours later.
 
 ### A Sentry issue (new, or a spike)
 
