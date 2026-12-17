@@ -2790,7 +2790,7 @@ export type Database = {
       };
       subscription_invoices: {
         Row: {
-          buyer: Json;
+          buyer: NonNullable<Json>;
           buyer_gstin: string | null;
           cgst: number;
           created_at: string;
@@ -2802,7 +2802,7 @@ export type Database = {
           issue_date: string;
           issued_at: string;
           kind: string;
-          lines: Json;
+          lines: NonNullable<Json>;
           number: string;
           payment_id: string;
           period_end: string | null;
@@ -2810,7 +2810,7 @@ export type Database = {
           place_of_supply: string;
           refund_id: string | null;
           sac_code: string;
-          seller: Json;
+          seller: NonNullable<Json>;
           sequence: number;
           sgst: number;
           subtotal: number;
@@ -2822,7 +2822,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          buyer: Json;
+          buyer: NonNullable<Json>;
           buyer_gstin?: string | null;
           cgst?: number;
           created_at?: string;
@@ -2834,7 +2834,7 @@ export type Database = {
           issue_date: string;
           issued_at?: string;
           kind: string;
-          lines: Json;
+          lines: NonNullable<Json>;
           number: string;
           payment_id: string;
           period_end?: string | null;
@@ -2842,7 +2842,7 @@ export type Database = {
           place_of_supply: string;
           refund_id?: string | null;
           sac_code: string;
-          seller: Json;
+          seller: NonNullable<Json>;
           sequence: number;
           sgst?: number;
           subtotal: number;
@@ -2853,7 +2853,7 @@ export type Database = {
           total: number;
         };
         Update: {
-          buyer?: Json;
+          buyer?: NonNullable<Json>;
           buyer_gstin?: string | null;
           cgst?: number;
           created_at?: string;
@@ -2865,7 +2865,7 @@ export type Database = {
           issue_date?: string;
           issued_at?: string;
           kind?: string;
-          lines?: Json;
+          lines?: NonNullable<Json>;
           number?: string;
           payment_id?: string;
           period_end?: string | null;
@@ -2873,7 +2873,7 @@ export type Database = {
           place_of_supply?: string;
           refund_id?: string | null;
           sac_code?: string;
-          seller?: Json;
+          seller?: NonNullable<Json>;
           sequence?: number;
           sgst?: number;
           subtotal?: number;
