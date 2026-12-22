@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { AlertTriangle, CircleCheck, Clock, FileText } from "lucide-react";
+import { AlertTriangle, CircleCheck, Clock } from "lucide-react";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { UsageMeter, formatUsage } from "@/components/shared/usage-meter";
@@ -8,11 +9,10 @@ import { formatMoney } from "@/modules/core";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
 import type {
   ScheduledChange,
-  SubscriptionDocumentRef,
   SubscriptionPayment,
   SubscriptionRefund,
 } from "@/modules/subscriptions";
-import { getOnlinePayments } from "@/modules/subscriptions/server";
+import { getOnlinePayments, getSubscriptionHistory } from "@/modules/subscriptions/server";
 import { effectiveSubscriptionStatus, type SubscriptionStatus } from "@/modules/tenants";
 import {
   getSubscriptionOverview,
@@ -21,8 +21,13 @@ import {
 } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { DocumentLink, methodLabel, REFUND_STATUS } from "./documents";
+import { HistoryList } from "./history-list";
 import { CancelPlan, ResumePlan } from "./manage-plan";
 import { PayForPlan, type PayablePlan } from "./pay-for-plan";
+
+/** Changes shown here; the rest on /settings/subscription/history. */
+const RECENT_CHANGES = 5;
 
 export const metadata: Metadata = { title: "Subscription" };
 
@@ -41,33 +46,6 @@ function daysUntil(iso: string): number {
 
 const moduleName = (key: string) => (isModuleKey(key) ? moduleRegistry[key].name : key);
 const fmt = (iso: string) => date.format(new Date(iso));
-
-// The events written by the Super Admin subscription functions (Task 4.6), by
-// payments (Task 9.2) and by the lifecycle (Task 9.3).
-const EVENT_LABEL: Record<string, string> = {
-  plan_assigned: "Plan changed",
-  plan_changed: "Plan changed",
-  status_changed: "Status changed",
-  cancel_scheduled: "Cancelled at the period end",
-  cancel_undone: "Cancellation undone",
-  trial_extended: "Trial extended",
-  comped: "Made complimentary",
-  addon_added: "Add-on added",
-  addon_removed: "Add-on removed",
-  payment_received: "Payment received",
-};
-const eventLabel = (type: string) => EVENT_LABEL[type] ?? type.replace(/[._]/g, " ");
-
-const METHOD_LABEL: Record<string, string> = {
-  upi: "UPI",
-  card: "Card",
-  netbanking: "Netbanking",
-  wallet: "Wallet",
-  emandate: "Bank mandate",
-  nach: "Bank mandate",
-};
-const methodLabel = (method: string | null) =>
-  method ? (METHOD_LABEL[method] ?? method) : "Online";
 
 function StatusLine({
   overview,
@@ -159,32 +137,6 @@ function StatusLine({
     </p>
   );
 }
-
-/**
- * A GST invoice or credit note (Task 9.5), opened as a PDF in a new tab. The
- * PDF is a Route Handler, so a plain link (not next/link).
- */
-function DocumentLink({ doc, kind }: { doc: SubscriptionDocumentRef; kind: string }) {
-  return (
-    <a
-      href={`/api/v1/subscription/invoices/${doc.id}/pdf`}
-      target="_blank"
-      rel="noopener"
-      aria-label={`${kind} ${doc.number} (PDF)`}
-      className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
-    >
-      <FileText aria-hidden className="size-3.5" />
-      {doc.number}
-    </a>
-  );
-}
-
-const REFUND_STATUS: Record<SubscriptionRefund["status"], string> = {
-  pending: "Being sent",
-  processing: "Being sent",
-  processed: "Sent: it reaches your account in 5 to 7 working days",
-  failed: "Not sent yet: MakerZone support will be in touch",
-};
 
 function Refunds({ refunds }: { refunds: SubscriptionRefund[] }) {
   return (
@@ -286,10 +238,11 @@ async function Subscription() {
       </p>
     );
   }
-  const [overview, plans, online] = await Promise.all([
+  const [overview, plans, online, history] = await Promise.all([
     getSubscriptionOverview(ctx.client, ctx.tenant.id),
     listTrialPlans(ctx.client),
     getOnlinePayments(ctx.client, ctx.tenant.id),
+    getSubscriptionHistory(ctx.client, ctx.tenant.id, { limit: RECENT_CHANGES }),
   ]);
   if (!overview) {
     return <p className="text-sm text-muted-foreground">This business has no subscription.</p>;
@@ -525,27 +478,20 @@ async function Subscription() {
         <Payments payments={online.payments} refunds={online.refunds} />
       )}
 
-      {overview.events.length > 0 && (
-        <section aria-labelledby="history" className="flex flex-col gap-2">
+      {history.moments.length > 0 && (
+        <section aria-labelledby="history" className="flex flex-col gap-3">
           <h2 id="history" className="font-heading text-lg font-semibold">
             Recent changes
           </h2>
-          <ul className="flex flex-col gap-1 text-sm">
-            {overview.events.map((event) => (
-              <li key={`${event.type}:${event.at}`} className="flex gap-3">
-                <span className="w-32 shrink-0 text-muted-foreground">{fmt(event.at)}</span>
-                <span>
-                  {eventLabel(event.type)}
-                  {event.from && event.to && event.from !== event.to && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      ({event.from.replace("_", " ")} → {event.to.replace("_", " ")})
-                    </span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <HistoryList moments={history.moments} timezone={history.timezone} />
+          {history.nextBefore && (
+            <Link
+              href="/settings/subscription/history"
+              className="self-start text-sm font-medium underline-offset-4 hover:underline"
+            >
+              See the full history
+            </Link>
+          )}
         </section>
       )}
     </div>

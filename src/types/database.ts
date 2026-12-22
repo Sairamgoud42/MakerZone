@@ -4528,6 +4528,10 @@ export type Database = {
         Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };
         Returns: Json;
       };
+      subscription_history: {
+        Args: { p_before?: string; p_limit?: number; p_tenant_id: string };
+        Returns: Json;
+      };
       subscription_overview: { Args: { p_tenant_id: string }; Returns: Json };
       subscription_quote: {
         Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };

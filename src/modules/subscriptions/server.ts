@@ -16,6 +16,7 @@ export {
   type LifecycleRun,
   type SubscriptionEvent,
 } from "./services/lifecycle";
+export { getSubscriptionHistory, type HistoryQuery } from "./services/history";
 export {
   getSubscriptionInvoice,
   issueSubscriptionInvoices,

@@ -41,16 +41,16 @@ Related pages:
 
 ## public: subscriptions, entitlements, usage
 
-| Table                    | Holds                                                                    | Key rules                                                           |
-| ------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `subscriptions`          | plan, status, cycle, period, trial / grace / read-only ends, cancel flag | one live subscription per tenant; every status carries its end date |
-| `subscription_items`     | base plan, add-on modules, quota packs                                   | `ref_key` validated by trigger                                      |
-| `subscription_events`    | every status / plan / cancel change                                      | written by trigger; append-only                                     |
-| `tenant_modules`         | activation by the tenant                                                 | auto-enabled on entitlement; tenant opt-outs kept                   |
-| `tenant_entitlements`    | computed modules, features, limits, source, valid until                  | written only by `app_private.recompute_entitlements()`              |
-| `tenant_limit_overrides` | Super Admin overrides per metric                                         | replace plan limits until `expires_at`                              |
-| `usage_counters`         | usage per metric and period (`all` or `YYYY-MM`)                         | non-negative                                                        |
-| `usage_alerts`           | a warning level or limit reached: when, usage, limit, owners told        | one open per metric, level and period; by `check_usage_alerts()`    |
+| Table                    | Holds                                                                    | Key rules                                                                                         |
+| ------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `subscriptions`          | plan, status, cycle, period, trial / grace / read-only ends, cancel flag | one live subscription per tenant; every status carries its end date                               |
+| `subscription_items`     | base plan, add-on modules, quota packs                                   | `ref_key` validated by trigger                                                                    |
+| `subscription_events`    | every status / plan / cancel change, Super Admin change and payment      | written by trigger and the subscription functions; append-only; shown by `subscription_history()` |
+| `tenant_modules`         | activation by the tenant                                                 | auto-enabled on entitlement; tenant opt-outs kept                                                 |
+| `tenant_entitlements`    | computed modules, features, limits, source, valid until                  | written only by `app_private.recompute_entitlements()`                                            |
+| `tenant_limit_overrides` | Super Admin overrides per metric                                         | replace plan limits until `expires_at`                                                            |
+| `usage_counters`         | usage per metric and period (`all` or `YYYY-MM`)                         | non-negative                                                                                      |
+| `usage_alerts`           | a warning level or limit reached: when, usage, limit, owners told        | one open per metric, level and period; by `check_usage_alerts()`                                  |
 
 ## public: infrastructure
 

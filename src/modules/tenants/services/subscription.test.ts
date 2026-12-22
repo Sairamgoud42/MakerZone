@@ -42,6 +42,7 @@ const row = {
       overridden: false,
     },
   ],
+  // Still returned by the function; the page reads the subscription history (Task 9.8).
   events: [
     { type: "trial_extended", from: "trialing", to: "trialing", at: "2026-12-02T00:00:00Z" },
   ],
