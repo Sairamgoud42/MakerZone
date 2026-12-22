@@ -1,4 +1,7 @@
-/** Super Admin dashboard numbers (FR-SA-01), from admin_dashboard() in one call. */
+/**
+ * Super Admin dashboard numbers (FR-SA-01), from admin_dashboard() in one call.
+ * revenue is null for Support Admins (revenue analytics are Super Admins', §15.3).
+ */
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -25,7 +28,7 @@ const dashboardSchema = z
       suspended: count,
       trials_ending_7d: count,
     }),
-    revenue: z.object({ currency: z.string(), mrr: money, arr: money, paying: count }),
+    revenue: z.object({ currency: z.string(), mrr: money, arr: money, paying: count }).nullable(),
     growth: z.object({
       signups_7d: count,
       signups_30d: count,

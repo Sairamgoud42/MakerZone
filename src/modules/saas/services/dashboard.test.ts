@@ -24,7 +24,7 @@ const raw = {
     churned_30d: 0,
     signups_daily: [{ date: "2026-12-01", count: 3 }],
   },
-  billing: { failed_payments_30d: null, open_tickets: null },
+  billing: { failed_payments_30d: 1, open_tickets: null },
   health: {
     notifications_overdue: 0,
     notifications_dead_24h: 0,
@@ -51,10 +51,15 @@ const client = (result: { data: unknown; error: unknown }) =>
 describe("getAdminDashboard", () => {
   it("maps admin_dashboard() to camelCase and keeps untracked numbers null", async () => {
     const d = await getAdminDashboard(client({ data: raw, error: null }));
-    expect(d.revenue.mrr).toBe(2664.83);
+    expect(d.revenue?.mrr).toBe(2664.83);
     expect(d.subscriptions.trialsEnding7d).toBe(1);
-    expect(d.billing).toEqual({ failedPayments30d: null, openTickets: null });
+    expect(d.billing).toEqual({ failedPayments30d: 1, openTickets: null });
     expect(d.recentBusinesses[0]).toMatchObject({ displayName: "Glow", planKey: "growth" });
+  });
+
+  it("leaves revenue out for Support Admins", async () => {
+    const d = await getAdminDashboard(client({ data: { ...raw, revenue: null }, error: null }));
+    expect(d.revenue).toBeNull();
   });
 
   it("refuses an unexpected shape", async () => {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { getAdminDashboard } from "@/modules/saas/server";
@@ -46,8 +47,8 @@ async function Dashboard() {
             detail={`${d.subscriptions.trialsEnding7d} ending within 7 days`}
           />
           <StatTile
-            label="Paying"
-            value={number.format(d.revenue.paying)}
+            label={d.revenue ? "Paying" : "Active plans"}
+            value={number.format(d.revenue ? d.revenue.paying : d.subscriptions.active)}
             detail={`${d.subscriptions.pastDue + d.subscriptions.grace} overdue · ${d.subscriptions.readOnly} read-only`}
           />
           <StatTile
@@ -59,17 +60,43 @@ async function Dashboard() {
         <SignupsChart days={d.growth.signupsDaily} />
       </section>
 
-      <section aria-labelledby="revenue" className="flex flex-col gap-3">
-        <h2 id="revenue" className="font-heading text-lg font-semibold">
-          Revenue
-        </h2>
+      <section aria-labelledby="billing" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="billing" className="font-heading text-lg font-semibold">
+            {d.revenue ? "Revenue and billing" : "Billing"}
+          </h2>
+          <span className="flex gap-4 text-sm font-medium">
+            <Link href="/payments" className="underline-offset-4 hover:underline">
+              Payments
+            </Link>
+            {d.revenue && (
+              <Link href="/revenue" className="underline-offset-4 hover:underline">
+                Revenue
+              </Link>
+            )}
+          </span>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatTile label="MRR" value={rupees.format(d.revenue.mrr)} detail="GST-exclusive" />
-          <StatTile label="ARR" value={rupees.format(d.revenue.arr)} detail="MRR × 12" />
+          {/* Revenue analytics are Super Admins' (§15.3): null for Support Admins. */}
+          {d.revenue && (
+            <>
+              <StatTile
+                label="MRR"
+                value={rupees.format(d.revenue.mrr)}
+                detail="What paying plans are charged a month, GST-exclusive"
+              />
+              <StatTile label="ARR" value={rupees.format(d.revenue.arr)} detail="MRR × 12" />
+            </>
+          )}
           <StatTile
             label="Failed payments (30 days)"
-            value={d.billing.failedPayments30d}
-            detail="Tracked once online billing is live"
+            value={
+              d.billing.failedPayments30d === null
+                ? null
+                : number.format(d.billing.failedPayments30d)
+            }
+            status={(d.billing.failedPayments30d ?? 0) > 0 ? "warning" : undefined}
+            detail="Renewals that failed or didn't arrive"
           />
           <StatTile
             label="Open support tickets"

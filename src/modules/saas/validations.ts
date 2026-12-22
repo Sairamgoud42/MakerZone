@@ -17,6 +17,32 @@ export const listTenantsQuerySchema = z.object({
 });
 export type ListTenantsQuery = z.infer<typeof listTenantsQuerySchema>;
 
+/** GET /api/v1/admin/payments (Task 9.9): from and to are India dates, both included. */
+export const listPaymentsQuerySchema = z
+  .object({
+    search: z
+      .string()
+      .trim()
+      .max(100)
+      .optional()
+      .transform((v) => v || undefined),
+    from: z.iso.date({ error: "Give the start date as YYYY-MM-DD." }).optional(),
+    to: z.iso.date({ error: "Give the end date as YYYY-MM-DD." }).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().max(200).optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    error: "The start date is after the end date.",
+    path: ["to"],
+  });
+export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
+
+/** GET /api/v1/admin/revenue (Task 9.9): how many months of history, this one included. */
+export const revenueQuerySchema = z.object({
+  months: z.coerce.number().int().min(1).max(36).default(12),
+});
+export type RevenueQuery = z.infer<typeof revenueQuerySchema>;
+
 /** Body of POST /api/v1/admin/tenants/{id}/(suspend|activate|close). */
 export const tenantStatusChangeSchema = z.object({
   reason: z

@@ -1315,7 +1315,7 @@ The portal lives on `admin.<platform>` (`http://admin.localhost:3000` locally). 
 
 The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { roles })` (`@/modules/saas/server`). It returns 404 for non-admins, `403 MFA_REQUIRED` before MFA, and 403 for a role that isn't allowed. The database functions check again with `app_private.is_platform_admin()`, which also requires `aal2`. Platform admins do not bypass RLS.
 
-**Dashboard** (`/`, `GET /api/v1/admin/dashboard`, FR-SA-01): businesses by status, trials ending within 7 days, paying subscriptions, MRR/ARR (current plan prices, yearly ÷ 12, GST-exclusive), sign-ups over 7 and 30 days with a daily chart, 30-day churn, notification and outbox health, and the latest sign-ups. All of it comes from one `admin_dashboard()` call, which refuses anyone who is not a platform admin with MFA. Failed payments and open tickets show a dash until billing (Phase 10) and support (CR) exist.
+**Dashboard** (`/`, `GET /api/v1/admin/dashboard`, FR-SA-01): businesses by status, trials ending within 7 days, paying businesses, MRR/ARR, sign-ups over 7 and 30 days with a daily chart, 30-day churn, failed payments in 30 days, notification and outbox health, and the latest sign-ups. All of it comes from one `admin_dashboard()` call, which refuses anyone who is not a platform admin with MFA. MRR, ARR and the paying count are for Super Admins: Support Admins see active plans instead (§15.3). The numbers are counted as on the Revenue page (below). Open tickets show a dash until support (CR) exists.
 
 **Businesses** (`/tenants`, FR-SA-02):
 
@@ -1324,6 +1324,27 @@ The same checks protect `/api/v1/admin/*` through `getAdminContext(request, { ro
 - **Status changes:** Super Admins can **suspend**, **reactivate** or **close** a business, always with a reason. The change is audited with before/after and the reason, and the owner is emailed when the business is suspended or reactivated. Suspended and closed businesses lose workspace access and their public pages straight away.
 - **Support Admins** can view but not change status.
 - **API:** `GET /api/v1/admin/tenants`, `GET /api/v1/admin/tenants/{id}`, `POST /api/v1/admin/tenants/{id}/suspend|activate|close` `{ reason }`.
+
+**Payments** (`/payments`, FR-SA-08, Task 9.9): every subscription payment, newest first, for Super and Support Admins.
+
+- **Each row:** when it was paid (India time) and its Razorpay id, the business, what it paid for (the plan and cycle, and whether it was a first payment, an upgrade, a scheduled change or a renewal), the amount and method, the GST invoice number, and refunds with their status and credit note.
+- **Filters:** search by business (slug, name or legal name) or by the exact payment id, and a date range (India dates, both days included). The totals above the table (payments, collected, refunded) cover everything the filters match, not just the page.
+- **Invoices** aren't downloadable here: platform admins don't bypass RLS, so invoice PDFs stay on the business's own subscription page.
+- **API:** `GET /api/v1/admin/payments?search=&from=&to=&limit=&cursor=` (`admin_list_payments()`).
+
+**Revenue** (`/revenue`, FR-SA-09, Task 9.9): revenue analytics, for Super Admins only (§15.3).
+
+- **Headline:** MRR, ARR, paying businesses, ARPU, 30-day churn and failed payments.
+- **Months** (the last 12): revenue invoiced as a chart, and a table with payments, collected (GST included), refunded, revenue, GST, new paying businesses and churned ones.
+- **Mix:** MRR by plan and by billing cycle.
+- **How they're counted** (all GST-exclusive unless said otherwise):
+  - _what a subscription is charged a month:_ its items (plan and add-ons, at the price set when the plan was assigned or paid for) × quantity, with yearly ÷ 12;
+  - _paying:_ active, past due or in grace, and charged more than 0. Trials, complimentary plans and custom plans at 0 don't count;
+  - _churned:_ a paying subscription that expired or closed. The churn rate is churned in 30 days ÷ (paying now + churned in 30 days);
+  - _failed payments:_ renewals that failed or never came, i.e. moves to past due;
+  - _revenue and GST:_ invoices less credit notes, by issue date; _new paying:_ a business's first online payment;
+  - months are in India time.
+- **API:** `GET /api/v1/admin/revenue?months=` (1–36, default 12; `admin_revenue()`).
 
 **Modules** (`/modules`, FR-SA-03): the catalogue with each module's dependencies ("needs" / "needed by"), the plans that include it, and how many businesses have it.
 
