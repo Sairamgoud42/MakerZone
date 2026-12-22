@@ -1,7 +1,8 @@
 /**
  * The business's own subscription (FR-BA-10, view only at MVP): plan, status
- * and dates, price, included modules, add-ons, usage against limits and recent
- * changes, from subscription_overview() (business_admin.subscription.view).
+ * and dates, price, included modules, add-ons and usage against limits, from
+ * subscription_overview() (business_admin.subscription.view). Its recent
+ * changes come from the subscription history (Task 9.8, subscriptions module).
  */
 import "server-only";
 
@@ -60,14 +61,6 @@ const overviewSchema = z.object({
       overridden: z.boolean(),
     }),
   ),
-  events: z.array(
-    z.object({
-      type: z.string(),
-      from: z.string().nullable(),
-      to: z.string().nullable(),
-      at: z.string(),
-    }),
-  ),
 });
 
 export interface SubscriptionOverview {
@@ -93,7 +86,6 @@ export interface SubscriptionOverview {
     hard: number | null;
     overridden: boolean;
   }[];
-  events: { type: string; from: string | null; to: string | null; at: string }[];
 }
 
 /** null when the business has no live subscription. */
@@ -135,6 +127,5 @@ export async function getSubscriptionOverview(
       unitAmount: a.unit_amount,
     })),
     limits: rest.limits,
-    events: rest.events,
   };
 }

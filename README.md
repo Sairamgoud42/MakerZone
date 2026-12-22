@@ -416,7 +416,7 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 - included modules and add-ons
 - usage against every limit (the shared `UsageMeter`; custom limits are marked)
 - the public plans for comparison
-- recent subscription changes
+- the latest changes, with a link to [the full history](#subscription-history-task-98)
 
 Data comes from `subscription_overview()`, because plans and prices live in the `platform` schema, which the API doesn't expose. It is also available as `GET /api/v1/subscription`. Plan changes go through support until self-service billing (CR).
 
@@ -592,6 +592,28 @@ The limits are already enforced where things are added ([Usage and plan limits](
 - **Kept:** `usage_alerts` holds the metric, level, period, the usage and limit when raised, whether the owners were told, and when it resolved. Members with `business_admin.subscription.view` can read their business's.
 
 Tests: `access.test.ts` (`limitAlerts`, the quota error), `usage-alerts.test.ts`, `usage-banner-view.test.tsx`, `upgrade-link.test.tsx`, the lifecycle route's test and pgTAP `072_usage_alerts` (levels, messages, resolving, the weekly limit, a new month, access).
+
+### Subscription history (Task 9.8)
+
+Every change to a business's subscription, newest first (§8.B "subscription history"), at `/settings/subscription/history` for members with `business_admin.subscription.view`. The subscription page shows the latest 5 under **Recent changes**, with a link to the rest.
+
+- **What:**
+  - every `subscription_events` row: the status, plan and cancellation changes (written by the trigger), the plans assigned, trials extended, free days and add-ons from the Super Admin console, and the payments;
+  - every refund of an upgrade credit;
+  - every plan change authorised to start later (Task 9.4), with whether it started or was cancelled.
+- **Shown with:** plans and modules by name, payments with their method, paid-until date and GST invoice, refunds with where they are and their credit note.
+- **Moments:** what one transaction wrote is one row, for example a payment, the status and plan it changed, and the refund of the old plan's unused days. The changes come first, then what they changed, then refunds.
+- **Who:**
+  - "By you", or the member's name;
+  - "By MakerZone" for changes from the Super Admin console (whoever made them), and for anyone who isn't a member;
+  - "Automatic" for webhooks and scheduled jobs.
+  - Super Admin reasons stay internal.
+- **Times:** in the business's time zone.
+- **Pages:** 30 moments a page. Older ones are at `?before=`, the `next_before` of the page before: a moment's exact time, so nothing is skipped or shown twice.
+
+Data comes from `subscription_history(tenant, before, limit)`. It is a security definer function that checks the permission itself, because plans, modules and people's names aren't exposed through the API. The Super Admin console keeps its own view, with reasons and emails.
+
+Tests: `history.test.ts`, `history-list.test.tsx` and pgTAP `073_subscription_history` (moments, who, documents, pages, access).
 
 ## Branding
 

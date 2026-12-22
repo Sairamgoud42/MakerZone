@@ -168,3 +168,61 @@ export interface CancelledSubscription {
   /** Everything works until then. */
   endsAt: string;
 }
+
+/**
+ * Who made a change in the subscription history (Task 9.8): a member of the
+ * business, MakerZone (the Super Admin console), or nobody (webhooks and jobs).
+ */
+export type HistoryActor =
+  | { kind: "member"; name: string | null; isYou: boolean }
+  | { kind: "makerzone" }
+  | { kind: "automatic" };
+
+/**
+ * One change in the subscription history. type is a subscription event
+ * (created, status_changed, plan_changed, cancel_scheduled, cancel_undone,
+ * plan_assigned, trial_extended, comped, addon_added, addon_removed,
+ * payment_received), change_scheduled or refund; the other fields are set
+ * where they apply.
+ */
+export interface HistoryEntry {
+  type: string;
+  fromStatus: string | null;
+  toStatus: string | null;
+  /** The plan after the change (or the one scheduled), by name. */
+  plan: string | null;
+  /** The plan before it, when the plan changed. */
+  previousPlan: string | null;
+  billingCycle: BillingCycle | null;
+  /** Payments, refunds and scheduled changes, GST included. */
+  amount: number | null;
+  currency: string | null;
+  /** How a payment was made: upi, card, … */
+  method: string | null;
+  /** A payment renewing the subscription (not starting or changing it). */
+  renewal: boolean;
+  /** Paid until, trial until, or when a scheduled change starts. */
+  until: string | null;
+  /** The add-on module, by name. */
+  module: string | null;
+  /** refund: pending, processing, processed, failed · change_scheduled: pending, paid, cancelled. */
+  status: string | null;
+  /** The payment's invoice or the refund's credit note. */
+  document: SubscriptionDocumentRef | null;
+}
+
+/** The changes made in one moment (one transaction), by one actor. */
+export interface HistoryMoment {
+  at: string;
+  actor: HistoryActor;
+  entries: HistoryEntry[];
+}
+
+export interface SubscriptionHistory {
+  /** The business's time zone, to show the times in. */
+  timezone: string;
+  /** Newest first. */
+  moments: HistoryMoment[];
+  /** Pass as before for the next (older) page; null on the last page. */
+  nextBefore: string | null;
+}
