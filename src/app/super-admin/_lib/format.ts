@@ -5,6 +5,24 @@ export const dateTime = new Intl.DateTimeFormat("en-IN", {
 });
 export const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 
+/** Payments and revenue are in India time, like the GST invoices and the revenue months. */
+export const indiaDateTime = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Kolkata",
+});
+export const indiaDate = new Intl.DateTimeFormat("en-IN", {
+  dateStyle: "medium",
+  timeZone: "Asia/Kolkata",
+});
+
+/** Whole rupees, for headline numbers. */
+export const rupees = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
 /** "past_due" → "Past due". */
 export function humanise(value: string | null | undefined): string {
   if (!value) return "—";

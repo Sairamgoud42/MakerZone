@@ -34,6 +34,8 @@ import { GET as usageAlertsRoute } from "@/app/api/v1/admin/usage-alerts/route";
 import { PUT as putDependency } from "@/app/api/v1/admin/modules/[key]/dependencies/[requires]/route";
 import { PATCH as patchModule } from "@/app/api/v1/admin/modules/[key]/route";
 import { GET as adminModules } from "@/app/api/v1/admin/modules/route";
+import { GET as adminPayments } from "@/app/api/v1/admin/payments/route";
+import { GET as adminRevenue } from "@/app/api/v1/admin/revenue/route";
 import { POST as tenantAction } from "@/app/api/v1/admin/tenants/[id]/[action]/route";
 import { GET as entitlementsRoute } from "@/app/api/v1/admin/tenants/[id]/entitlements/route";
 import {
@@ -160,7 +162,7 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     expect(dashboard.json).toMatchObject({
       businesses: { total: expect.any(Number) },
       revenue: { currency: "INR" },
-      billing: { failedPayments30d: null },
+      billing: { failedPayments30d: expect.any(Number) },
     });
     expect((dashboard.json.growth as { signupsDaily: unknown[] }).signupsDaily).toHaveLength(30);
 
@@ -170,6 +172,36 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     expect(ordinary.status).toBe(404);
     // Straight to the database function, skipping the app's check: still refused.
     const direct = await userClient(admin.token).rpc("admin_dashboard");
+    expect(direct.error?.code).toBe("42501");
+  });
+  // Task 9.9
+  it("serves payments and revenue to the verified admin only", async () => {
+    const as = { token: aal2Token };
+    const payments = await call(adminPayments, "/api/v1/admin/payments?limit=5", as);
+    expect(payments.status).toBe(200);
+    expect(payments.json).toMatchObject({
+      data: expect.any(Array),
+      summary: { payments: expect.any(Number), collected: expect.any(Number) },
+    });
+    const backwards = await call(
+      adminPayments,
+      "/api/v1/admin/payments?from=2026-12-10&to=2026-12-01",
+      as,
+    );
+    expect(backwards.status).toBe(422);
+
+    const revenue = await call(adminRevenue, "/api/v1/admin/revenue?months=3", as);
+    expect(revenue.status).toBe(200);
+    expect(revenue.json).toMatchObject({ currency: "INR", mrr: expect.any(Number) });
+    expect(revenue.json.months as unknown[]).toHaveLength(3);
+    const tooLong = await call(adminRevenue, "/api/v1/admin/revenue?months=40", as);
+    expect(tooLong.status).toBe(422);
+
+    const beforeMfa = await call(adminRevenue, "/api/v1/admin/revenue", { token: admin.token });
+    expect(beforeMfa.status).toBe(403);
+    const ordinary = await call(adminPayments, "/api/v1/admin/payments", { token: user.token });
+    expect(ordinary.status).toBe(404);
+    const direct = await userClient(admin.token).rpc("admin_list_payments", {});
     expect(direct.error?.code).toBe("42501");
   });
   // Task 4.3

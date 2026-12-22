@@ -13,6 +13,13 @@ export {
 export { getAdminDashboard, type AdminDashboard } from "./services/dashboard";
 export { checkReadiness, type Readiness } from "./services/health";
 export {
+  getRevenue,
+  listPayments,
+  type AdminPayment,
+  type AdminPaymentPage,
+  type AdminRevenue,
+} from "./services/revenue";
+export {
   getTenant,
   listTenants,
   setTenantStatus,

@@ -16,6 +16,9 @@ export const metadata: Metadata = {
 const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/tenants", label: "Businesses" },
+  { href: "/payments", label: "Payments" },
+  // Super Admins only; the page says so to Support Admins (§15.3).
+  { href: "/revenue", label: "Revenue" },
   { href: "/modules", label: "Modules" },
   { href: "/plans", label: "Plans" },
   { href: "/usage", label: "Usage" },

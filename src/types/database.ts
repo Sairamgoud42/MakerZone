@@ -4038,6 +4038,16 @@ export type Database = {
       admin_list_flags: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_payments: {
+        Args: {
+          p_cursor?: string;
+          p_from?: string;
+          p_limit?: number;
+          p_search?: string;
+          p_to?: string;
+        };
+        Returns: Json;
+      };
       admin_list_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_platform_users: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_settings: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -4053,6 +4063,7 @@ export type Database = {
         Args: { p_reason: string; p_user_id: string };
         Returns: undefined;
       };
+      admin_revenue: { Args: { p_months?: number }; Returns: Json };
       admin_save_flag: { Args: { p_flag: Json; p_key: string }; Returns: undefined };
       admin_save_plan: { Args: { p_key: string; p_plan: Json }; Returns: undefined };
       admin_set_addon: {

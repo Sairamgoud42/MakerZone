@@ -1,4 +1,5 @@
--- Task 4.2: admin_dashboard() (migration 20261201063233_admin_dashboard).
+-- Task 4.2: admin_dashboard() (migration 20261201063233_admin_dashboard; MRR, churn and
+-- failed payments as redefined by 20261223090000_admin_revenue, tested further in 074).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -52,6 +53,14 @@ select
    where p.key = 'growth' and pp.billing_cycle = 'monthly' and pp.valid_to is null) as growth_monthly,
   (select amount from platform.plan_prices pp join platform.plans p on p.id = pp.plan_id
    where p.key = 'professional' and pp.billing_cycle = 'yearly' and pp.valid_to is null) as pro_yearly;
+-- What they are charged, as assigning the plan or paying for it sets it (Task 9.9: MRR
+-- comes from the subscription's items).
+update public.subscription_items si set unit_amount = case s.tenant_id
+    when (select id from ids where name = 'a') then (select growth_monthly from expected)
+    else (select pro_yearly from expected) end
+from public.subscriptions s
+where s.id = si.subscription_id and si.item_type = 'plan'
+  and s.tenant_id in (select id from ids where name in ('a', 'b'));
 
 -- ── Access ─────────────────────────────────────────────────────────────────
 select function_privs_are('public', 'admin_dashboard', array[]::text[], 'anon', array[]::text[],
@@ -86,8 +95,8 @@ select results_eq(
   $$ select (j -> 'growth' ->> 'signups_7d')::int, jsonb_array_length(j -> 'growth' -> 'signups_daily'),
             (select sum((x ->> 'count')::int)::int from jsonb_array_elements(j -> 'growth' -> 'signups_daily') x) from d $$,
   $$ values (3, 30, 3) $$, 'sign-ups: totals and a 30-day daily series');
-select is((select j -> 'billing' from d), '{"failed_payments_30d": null, "open_tickets": null}'::jsonb,
-  'not-yet-tracked numbers are null, not zero');
+select is((select j -> 'billing' from d), '{"failed_payments_30d": 0, "open_tickets": null}'::jsonb,
+  'failed payments are counted (Task 9.9); open tickets aren''t tracked yet: null, not zero');
 select is((select (j -> 'health' ->> 'notifications_overdue')::int from d), 0, 'health counters are present');
 select results_eq(
   $$ select r ->> 'display_name', r ->> 'plan_key' from d, jsonb_array_elements(j -> 'recent_businesses') r $$,
