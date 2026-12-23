@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(23);
+select plan(24);
 
 -- A owns T
 insert into auth.users (id, email, email_confirmed_at) values
@@ -89,6 +89,10 @@ select throws_ok(
   $$ update public.notification_templates set provider_template_id = 'appointment reminder'
      where tenant_id is null and event_key = 'appointment.reminder' and channel = 'whatsapp' $$,
   '23514', null, 'provider ids are plain identifiers');
+select throws_ok(
+  $$ update public.notification_templates set provider_template_id = repeat('a', 513)
+     where tenant_id is null and event_key = 'appointment.reminder' and channel = 'whatsapp' $$,
+  '23514', null, 'of at most 512 characters');
 
 -- Registered: Meta approved the platform's WhatsApp text; the business has its own SMS on DLT.
 update public.notification_templates set provider_template_id = 'appointment_reminder'

@@ -25,8 +25,11 @@ alter table public.notification_templates
   drop constraint notification_templates_channel_check,
   add constraint notification_templates_channel_check check (channel in ('email', 'in_app', 'sms', 'whatsapp')),
   add column provider_template_id text,
+  -- Length apart: Postgres regex repetition counts stop at 255.
   add constraint notification_templates_provider_template_id_format
-    check (provider_template_id is null or provider_template_id ~ '^[A-Za-z0-9_.:-]{1,512}$'),
+    check (provider_template_id is null
+           or (char_length(provider_template_id) between 1 and 512
+               and provider_template_id ~ '^[A-Za-z0-9_.:-]+$')),
   add constraint notification_templates_provider_template_id_channel
     check (provider_template_id is null or channel in ('sms', 'whatsapp'));
 
