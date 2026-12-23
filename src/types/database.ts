@@ -4132,6 +4132,7 @@ export type Database = {
       admin_list_flags: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_notification_templates: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_payments: {
         Args: {
           p_cursor?: string;
@@ -4159,6 +4160,17 @@ export type Database = {
       };
       admin_revenue: { Args: { p_months?: number }; Returns: Json };
       admin_save_flag: { Args: { p_flag: Json; p_key: string }; Returns: undefined };
+      admin_save_notification_template: {
+        Args: {
+          p_body: string;
+          p_is_active: boolean;
+          p_provider_template_id: string;
+          p_reason: string;
+          p_subject: string;
+          p_template_id: string;
+        };
+        Returns: undefined;
+      };
       admin_save_plan: { Args: { p_key: string; p_plan: Json }; Returns: undefined };
       admin_set_addon: {
         Args: { p_enabled: boolean; p_module_key: string; p_reason: string; p_tenant_id: string };
@@ -4408,6 +4420,7 @@ export type Database = {
         Args: { p_include_removed?: boolean; p_tenant_id: string };
         Returns: Json;
       };
+      list_notification_templates: { Args: { p_tenant_id: string }; Returns: Json };
       list_roles: { Args: { p_tenant_id: string }; Returns: Json };
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       mark_provider_cancel_requested: {
@@ -4565,6 +4578,10 @@ export type Database = {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;
       };
+      reset_notification_template: {
+        Args: { p_channel: string; p_event_key: string; p_locale: string; p_tenant_id: string };
+        Returns: boolean;
+      };
       resume_subscription: { Args: { p_tenant_id: string }; Returns: undefined };
       reverse_payment: {
         Args: { p_payment_id: string; p_reason: string };
@@ -4572,6 +4589,17 @@ export type Database = {
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       run_subscription_lifecycle: { Args: { p_now?: string }; Returns: Json };
+      save_notification_template: {
+        Args: {
+          p_body: string;
+          p_channel: string;
+          p_event_key: string;
+          p_locale: string;
+          p_subject: string;
+          p_tenant_id: string;
+        };
+        Returns: string;
+      };
       save_provider_plan: {
         Args: {
           p_amount_minor: number;
