@@ -28,7 +28,7 @@ reset role;
 select function_privs_are('public', 'claim_notifications', array['integer', 'integer'], 'authenticated', array[]::text[],
   'signed-in users cannot run the dispatcher');
 select function_privs_are('public', 'enqueue_notification',
-  array['uuid', 'text', 'text', 'uuid', 'text', 'jsonb', 'timestamp with time zone', 'text', 'text'],
+  array['uuid', 'text', 'text', 'uuid', 'text', 'jsonb', 'timestamp with time zone', 'text', 'text', 'text'],
   'authenticated', array[]::text[], 'signed-in users cannot queue arbitrary notifications');
 select function_privs_are('public', 'claim_notifications', array['integer', 'integer'], 'service_role', array['EXECUTE'],
   'the service role runs the dispatcher');

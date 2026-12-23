@@ -1586,6 +1586,7 @@ export type Database = {
           id: string;
           is_active: boolean;
           locale: string;
+          provider_template_id: string | null;
           subject: string;
           tenant_id: string | null;
           updated_at: string;
@@ -1600,6 +1601,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           locale?: string;
+          provider_template_id?: string | null;
           subject: string;
           tenant_id?: string | null;
           updated_at?: string;
@@ -1613,6 +1615,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           locale?: string;
+          provider_template_id?: string | null;
           subject?: string;
           tenant_id?: string | null;
           updated_at?: string;
@@ -1643,6 +1646,7 @@ export type Database = {
           payload: NonNullable<Json>;
           provider_message_id: string | null;
           recipient_email: string | null;
+          recipient_phone: string | null;
           recipient_user_id: string | null;
           send_at: string;
           sent_at: string | null;
@@ -1665,6 +1669,7 @@ export type Database = {
           payload?: NonNullable<Json>;
           provider_message_id?: string | null;
           recipient_email?: string | null;
+          recipient_phone?: string | null;
           recipient_user_id?: string | null;
           send_at?: string;
           sent_at?: string | null;
@@ -1686,6 +1691,7 @@ export type Database = {
           payload?: NonNullable<Json>;
           provider_message_id?: string | null;
           recipient_email?: string | null;
+          recipient_phone?: string | null;
           recipient_user_id?: string | null;
           send_at?: string;
           sent_at?: string | null;
@@ -4280,6 +4286,7 @@ export type Database = {
           p_locale?: string;
           p_payload?: Json;
           p_recipient_email?: string;
+          p_recipient_phone?: string;
           p_recipient_user_id: string;
           p_send_at?: string;
           p_tenant_id: string;

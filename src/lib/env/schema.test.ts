@@ -60,6 +60,20 @@ describe("validateEnv", () => {
       /rzp_test_… or rzp_live_…/,
     );
   });
+
+  it("takes the WhatsApp token and number id together, or neither", () => {
+    const keys = {
+      WHATSAPP_ACCESS_TOKEN: "EAAG".padEnd(40, "x"),
+      WHATSAPP_PHONE_NUMBER_ID: "106540352242922",
+    };
+    expect(() => validateEnv({ ...valid, ...keys })).not.toThrow();
+    expect(() =>
+      validateEnv({ ...valid, WHATSAPP_ACCESS_TOKEN: keys.WHATSAPP_ACCESS_TOKEN }),
+    ).toThrow(/WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID together/);
+    expect(() =>
+      validateEnv({ ...valid, ...keys, WHATSAPP_PHONE_NUMBER_ID: "+91 98765 43210" }),
+    ).toThrow(/the number's id \(digits\), not the phone number/);
+  });
 });
 
 describe("serverEnvSchema", () => {

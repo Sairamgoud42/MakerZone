@@ -88,6 +88,28 @@ export function renderEmail(
   return { subject, text, html };
 }
 
+export interface RenderedMessage {
+  /** The body with its variables filled in: what the recipient reads. */
+  text: string;
+  /**
+   * Each variable the body uses, once, in order of first use, with its value.
+   * SMS templates take them by name; WhatsApp's take them as {{1}}, {{2}}, ….
+   */
+  parameters: { name: string; value: string }[];
+}
+
+/** An SMS or WhatsApp message: plain text, no subject. */
+export function renderMessage(template: Template, variables: Variables): RenderedMessage {
+  const parameters: RenderedMessage["parameters"] = [];
+  const seen = new Set<string>();
+  for (const [, name] of template.body.matchAll(PLACEHOLDER)) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    parameters.push({ name, value: renderText(`{{${name}}}`, variables) });
+  }
+  return { text: renderText(template.body, variables), parameters };
+}
+
 export interface RenderedInApp {
   title: string;
   body: string;
