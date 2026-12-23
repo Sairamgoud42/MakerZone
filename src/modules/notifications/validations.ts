@@ -53,3 +53,60 @@ export const customerChannelInputSchema = z.object({
   accepted: z.boolean(),
 });
 export type CustomerChannelInput = z.infer<typeof customerChannelInputSchema>;
+
+// ── Templates (Task 10.3) ──────────────────────────────────────────────────
+
+/** A template's place: /api/v1/notification-templates/{eventKey}/{channel}. */
+export const templateKeySchema = z.object({
+  eventKey: z
+    .string()
+    .max(100)
+    .regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/, { error: "Unknown message." }),
+  channel: z.enum(NOTIFICATION_CHANNELS),
+});
+
+const locale = z
+  .string()
+  .regex(/^[a-z]{2,3}(-[A-Z]{2})?$/, { error: "Use a language code such as en or hi-IN." })
+  .default("en");
+
+/** ?locale= on DELETE /api/v1/notification-templates/{eventKey}/{channel}. */
+export const templateLocaleQuerySchema = z.object({ locale });
+
+const subject = z
+  .string({ error: "Write a subject." })
+  .trim()
+  .min(1, { error: "Write a subject." })
+  .max(200, { error: "Keep the subject to 200 characters." })
+  .refine((s) => !/[\r\n]/.test(s), { error: "Keep the subject on one line." });
+
+const body = z
+  .string({ error: "Write the message." })
+  .trim()
+  .min(1, { error: "Write the message." })
+  .max(10_000, { error: "Keep the message to 10,000 characters." });
+
+/** PUT /api/v1/notification-templates/{eventKey}/{channel}: the business's own text. */
+export const notificationTemplateInputSchema = z.object({ locale, subject, body });
+export type NotificationTemplateInput = z.infer<typeof notificationTemplateInputSchema>;
+
+/** PATCH /api/v1/admin/notification-templates/{id}: a platform template (Super Admins). */
+export const platformTemplateInputSchema = z.object({
+  subject,
+  body,
+  /** MSG91's template id, or the WhatsApp template's name; null: not registered. */
+  providerTemplateId: z
+    .string()
+    .trim()
+    .max(512, { error: "At most 512 characters." })
+    .regex(/^[A-Za-z0-9_.:-]*$/, { error: "Use letters, digits and _ . : - only." })
+    .nullable()
+    .transform((v) => v || null),
+  isActive: z.boolean(),
+  reason: z
+    .string({ error: "Give a reason." })
+    .trim()
+    .min(3, { error: "Give a reason (at least 3 characters)." })
+    .max(500),
+});
+export type PlatformTemplateInput = z.infer<typeof platformTemplateInputSchema>;

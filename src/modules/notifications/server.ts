@@ -24,3 +24,13 @@ export {
   type InAppList,
   type InAppNotification,
 } from "./services/in-app";
+export {
+  adminListNotificationTemplates,
+  adminSaveNotificationTemplate,
+  listNotificationTemplates,
+  resetNotificationTemplate,
+  saveNotificationTemplate,
+  type CustomerTemplate,
+  type PlatformTemplate,
+  type TemplateText,
+} from "./services/template-management";

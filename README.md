@@ -1341,7 +1341,7 @@ Adapters in `src/services/messaging`, behind the `SmsProvider` and `WhatsAppProv
   - Meta refuses templates that start or end with a variable.
 - **Registering:**
   1. Register the platform texts (`appointment.reminder` so far) on DLT/MSG91 and with Meta.
-  2. Once each is approved, set its `provider_template_id`. Until template management (Task 10.3), this is done in SQL.
+  2. Once each is approved, a Super Admin enters its id on the **Templates** page of the Super Admin portal ([Task 10.3](#template-management-task-103)).
   3. WhatsApp uses the language of the template row that was used, so an `en` template is approved as `en`.
 - **Without the keys:** in development the message (number and text) is written to the log. Elsewhere sending fails and is retried, as with email.
 - **Failures:**
@@ -1396,6 +1396,35 @@ Who gets what, on which channel (§8.F, A11). The rules live in the database, wh
   - WhatsApp agreement when booking online, and customers choosing for themselves: the customer portal (Task 10.8).
   - "STOP" replies (`source: reply`): delivery webhooks (Task 10.4).
   - What each message costs the business: messaging credits (Task 10.5).
+
+### Template management (Task 10.3)
+
+The texts of the messages, per event, channel and language (§8.F). The dispatcher uses a business's own active template, else the platform's, so a change applies from the next message sent, including messages already queued.
+
+- **A business's own texts** (Settings → Notifications → Emails to customers):
+  - Only the emails its customers get: `appointment.reminder` and `booking.received` (`app_private.editable_notification_templates()`, kept in step with `CUSTOMER_TEMPLATES`). They come in the languages the platform has (English so far).
+  - Each shows the default text, a preview with sample details and the business's name, and **Use the default text** to go back.
+  - Needs `notifications.template.update` (Owner, Admin); anyone with `.view` sees them. Every save and reset is audited (`notification_template.saved`, `notification_template.reset`, with the text before).
+  - **Not SMS or WhatsApp:** those texts must match templates registered with DLT and Meta on MakerZone's account, so only Super Admins change them.
+- **Variables:** a text may use only the variables its event has: those its platform templates use (any channel), plus `business_name` and `app_url`. The database refuses any other (`app_private.check_template_text`) and names those it has. The editor warns as you type.
+- **Other rules:** a subject is one line of at most 200 characters, and a message at most 10,000. A WhatsApp text is at most 1024 characters and can't start or end with a variable (Meta's rules).
+- **The platform's templates** (Super Admin portal → **Templates**, FR-SA-11):
+  - Every event, channel and language, with how many businesses use their own text.
+  - Super Admins change the text, register an SMS or WhatsApp template (`provider_template_id`: MSG91's template id, or the WhatsApp template's name) and turn a template off. Every change needs a reason and is audited (`notification_template.updated`). Support Admins see them.
+  - The form gives each SMS or WhatsApp text's variables in the order to register them. It warns when the text of a registered template changes: register the new text and enter its id, or clear the id until it is approved.
+  - Registering or withdrawing a reminder template moves upcoming reminders (see [Channels](#channels-preferences-and-consent-task-102)).
+
+**API:**
+
+| Endpoint                                                     | Who                             | What                                                                                            |
+| ------------------------------------------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /api/v1/notification-templates`                         | `notifications.template.view`   | `{ data: [{ eventKey, channel, locale, label, description, variables, default, custom }] }`     |
+| `PUT /api/v1/notification-templates/{eventKey}/{channel}`    | `notifications.template.update` | `{ locale?, subject, body }`; `{ data }`; 422 for a variable the event doesn't have             |
+| `DELETE /api/v1/notification-templates/{eventKey}/{channel}` | `notifications.template.update` | `?locale=`: back to the default; `{ data }`                                                     |
+| `GET /api/v1/admin/notification-templates`                   | platform admins                 | `{ data: [{ id, eventKey, channel, locale, subject, body, providerTemplateId, isActive, … }] }` |
+| `PATCH /api/v1/admin/notification-templates/{id}`            | Super Admins                    | `{ subject, body, providerTemplateId, isActive, reason }`                                       |
+
+- **Not yet:** texts in other languages (the platform has English only), and businesses' own SMS/WhatsApp texts (they would need their own DLT and WhatsApp accounts).
 
 ## Super Admin portal
 
@@ -1511,6 +1540,8 @@ API: `GET /api/v1/admin/tenants/{id}/subscription`, `POST …/subscription/assig
 - the **maintenance banner** (on/off, message, info / warning / critical)
 
 Changes are Super Admin only, need a reason and are audited. The banner shows at the top of every page, including the business workspace, booking pages and this portal. It's cached for a minute, and the cache is cleared when the setting changes. Apps read it from `GET /api/v1/platform/notice`. Admin API: `GET /api/v1/admin/settings`, `PUT /api/v1/admin/settings/{key}` `{ value, reason }`.
+
+**Templates** (`/templates`, Task 10.3): the platform's notification texts, and registering SMS and WhatsApp templates. See [Template management](#template-management-task-103).
 
 **Audit log** (`/audit`, FR-SA-13): every recorded action across MakerZone, newest first, read-only.
 

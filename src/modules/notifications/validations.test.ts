@@ -4,7 +4,55 @@ import {
   customerChannelInputSchema,
   notificationChannelInputSchema,
   notificationPreferenceInputSchema,
+  notificationTemplateInputSchema,
+  platformTemplateInputSchema,
+  templateKeySchema,
 } from "./validations";
+
+describe("template inputs", () => {
+  it("default to English and trim the text", () => {
+    expect(notificationTemplateInputSchema.parse({ subject: " Hi ", body: " Hello\n" })).toEqual({
+      locale: "en",
+      subject: "Hi",
+      body: "Hello",
+    });
+  });
+
+  it("keep a subject on one line and a message non-empty", () => {
+    const result = notificationTemplateInputSchema.safeParse({ subject: "A\nB", body: "  " });
+    expect(result.error?.issues.map((i) => [i.path.join("."), i.message])).toEqual([
+      ["subject", "Keep the subject on one line."],
+      ["body", "Write the message."],
+    ]);
+  });
+
+  it("take an event key and a channel from the address", () => {
+    expect(
+      templateKeySchema.safeParse({ eventKey: "booking.received", channel: "email" }).success,
+    ).toBe(true);
+    expect(templateKeySchema.safeParse({ eventKey: "Booking", channel: "email" }).success).toBe(
+      false,
+    );
+  });
+
+  it("treat an empty registration as none, and need a reason", () => {
+    const base = { subject: "Hi", body: "Hello", isActive: true, reason: "approved" };
+    expect(
+      platformTemplateInputSchema.parse({ ...base, providerTemplateId: " " }).providerTemplateId,
+    ).toBe(null);
+    expect(
+      platformTemplateInputSchema.parse({ ...base, providerTemplateId: "appointment_reminder" })
+        .providerTemplateId,
+    ).toBe("appointment_reminder");
+    expect(
+      platformTemplateInputSchema.safeParse({ ...base, providerTemplateId: "a b" }).success,
+    ).toBe(false);
+    expect(
+      platformTemplateInputSchema.safeParse({ ...base, providerTemplateId: null, reason: "" })
+        .success,
+    ).toBe(false);
+  });
+});
 
 describe("notificationPreferenceInputSchema", () => {
   it("takes an optional event on a channel it is sent on", () => {
