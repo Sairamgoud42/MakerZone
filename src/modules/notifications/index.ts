@@ -5,10 +5,12 @@
 export {
   renderEmail,
   renderInApp,
+  renderMessage,
   renderText,
   type Branding,
   type RenderedEmail,
   type RenderedInApp,
+  type RenderedMessage,
   type Template,
   type Variables,
 } from "./templates";

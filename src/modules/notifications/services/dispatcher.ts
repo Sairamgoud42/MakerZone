@@ -1,5 +1,6 @@
 /**
- * Notification dispatcher (§20): claims due notifications and sends them.
+ * Notification dispatcher (§20): claims due notifications and sends them:
+ * email (Resend), in-app, SMS (MSG91) and WhatsApp (Meta's Cloud API).
  *
  * Runs with the service role (cron route, or right after a request that queued
  * something). Each notification is independent: a failure is recorded with
@@ -14,20 +15,29 @@ import { publicEnv } from "@/lib/env/public";
 import { logger } from "@/lib/logger";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/services/email";
+import { MessagingProviderError, sendSms, sendWhatsApp } from "@/services/messaging";
 
-import { renderEmail, renderInApp } from "../templates";
+import { renderEmail, renderInApp, renderMessage } from "../templates";
 
 const claimedSchema = z.array(
   z.object({
     id: z.string(),
     tenant_id: z.string().nullable(),
     event_key: z.string(),
-    channel: z.enum(["email", "in_app"]),
+    channel: z.enum(["email", "in_app", "sms", "whatsapp"]),
     payload: z.record(z.string(), z.unknown()),
     attempts: z.number(),
     max_attempts: z.number(),
     recipient_email: z.string().nullable(),
-    template: z.object({ subject: z.string(), body: z.string() }).nullable(),
+    recipient_phone: z.string().nullable().default(null),
+    template: z
+      .object({
+        subject: z.string(),
+        body: z.string(),
+        locale: z.string().default("en"),
+        provider_template_id: z.string().nullable().default(null),
+      })
+      .nullable(),
     branding: z
       .object({
         business_name: z.string().nullable(),
@@ -41,6 +51,45 @@ type Claimed = z.infer<typeof claimedSchema>[number];
 
 /** A failure retrying cannot fix (no template, no address). */
 class PermanentError extends Error {}
+
+const permanent = (err: unknown): boolean =>
+  err instanceof PermanentError || (err instanceof MessagingProviderError && err.permanent);
+
+/** Our locale ("en", "en-IN") as a WhatsApp language code ("en", "en_IN"). */
+const whatsAppLanguage = (locale: string) => locale.replace("-", "_");
+
+/** SMS and WhatsApp: a registered template, sent to the recipient's phone. */
+async function sendMessage(
+  notification: Claimed & { template: NonNullable<Claimed["template"]> },
+  variables: Record<string, unknown>,
+): Promise<string | null> {
+  const channel = notification.channel === "sms" ? "SMS" : "WhatsApp";
+  if (!notification.recipient_phone) throw new PermanentError("the recipient has no phone number");
+  const templateId = notification.template.provider_template_id;
+  if (!templateId) {
+    throw new PermanentError(
+      `the ${channel} template for ${notification.event_key} is not registered with the provider yet`,
+    );
+  }
+  const { text, parameters } = renderMessage(notification.template, variables);
+
+  const { id } =
+    notification.channel === "sms"
+      ? await sendSms({
+          to: notification.recipient_phone,
+          templateId,
+          variables: Object.fromEntries(parameters.map((p) => [p.name, p.value])),
+          text,
+        })
+      : await sendWhatsApp({
+          to: notification.recipient_phone,
+          template: templateId,
+          language: whatsAppLanguage(notification.template.locale),
+          parameters: parameters.map((p) => p.value),
+          text,
+        });
+  return id;
+}
 
 export interface DispatchSummary {
   claimed: number;
@@ -68,6 +117,16 @@ async function deliver(notification: Claimed): Promise<string | null> {
     });
     if (error) throw new Error(`complete_notification: ${error.message}`);
     return null;
+  }
+
+  if (notification.channel === "sms" || notification.channel === "whatsapp") {
+    const id = await sendMessage({ ...notification, template: notification.template }, variables);
+    const { error } = await admin.rpc("complete_notification", {
+      p_id: notification.id,
+      p_provider_message_id: id ?? undefined,
+    });
+    if (error) throw new Error(`complete_notification: ${error.message}`);
+    return id;
   }
 
   if (!notification.recipient_email) throw new PermanentError("the recipient has no email address");
@@ -102,12 +161,11 @@ export async function dispatchNotifications({ limit = 25 } = {}): Promise<Dispat
       await deliver(notification);
       summary.sent++;
     } catch (err) {
-      const permanent = err instanceof PermanentError;
       const message = err instanceof Error ? err.message : String(err);
       const { data: status, error: failError } = await admin.rpc("fail_notification", {
         p_id: notification.id,
         p_error: message,
-        p_permanent: permanent,
+        p_permanent: permanent(err),
       });
       if (failError) {
         logger.error("fail_notification failed", {

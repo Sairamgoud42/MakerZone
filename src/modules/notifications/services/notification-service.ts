@@ -19,11 +19,13 @@ export interface EnqueueInput {
   tenantId: string;
   /** `entity.verb`, e.g. "invoice.issued". A template must exist for it. */
   eventKey: string;
-  channel: "email" | "in_app";
+  channel: "email" | "in_app" | "sms" | "whatsapp";
   /** A user (their email is looked up when sending)… */
   userId?: string;
   /** …or a plain email address (email channel only). */
   email?: string;
+  /** sms, whatsapp: the number to send to (E.164, e.g. +919876543210). */
+  phone?: string;
   payload?: Record<string, unknown>;
   sendAt?: Date;
   /** Queue at most once per key. */
@@ -39,6 +41,7 @@ export const notificationService = {
       p_channel: input.channel,
       p_recipient_user_id: input.userId as string,
       p_recipient_email: input.email,
+      p_recipient_phone: input.phone,
       p_payload: (input.payload ?? {}) as Json,
       p_send_at: input.sendAt?.toISOString(),
       p_dedupe_key: input.dedupeKey,

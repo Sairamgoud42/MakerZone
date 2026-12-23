@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderEmail, renderInApp, renderText } from "./templates";
+import { renderEmail, renderInApp, renderMessage, renderText } from "./templates";
 
 describe("renderText", () => {
   it("fills placeholders and blanks unknown ones", () => {
@@ -56,5 +56,37 @@ describe("renderInApp", () => {
     expect(renderInApp(template, { link: "https://evil.example" }).link).toBe("/");
     expect(renderInApp(template, { link: "//evil.example" }).link).toBe("/");
     expect(renderInApp(template, {}).link).toBe("/");
+  });
+});
+
+describe("renderMessage", () => {
+  const reminder = {
+    subject: "Appointment reminder",
+    body: "Hi {{customer_name}}, see you at {{ business_name }} on {{date}}. {{customer_name}}, {{missing}}bye.",
+  };
+
+  it("fills the body and lists each variable once, in order of first use", () => {
+    expect(
+      renderMessage(reminder, {
+        customer_name: "Asha",
+        business_name: "Glow",
+        date: "Monday",
+        unused: "x",
+      }),
+    ).toEqual({
+      text: "Hi Asha, see you at Glow on Monday. Asha, bye.",
+      parameters: [
+        { name: "customer_name", value: "Asha" },
+        { name: "business_name", value: "Glow" },
+        { name: "date", value: "Monday" },
+        { name: "missing", value: "" },
+      ],
+    });
+  });
+
+  it("never reads inherited properties", () => {
+    expect(renderMessage({ subject: "", body: "{{constructor}}" }, {}).parameters).toEqual([
+      { name: "constructor", value: "" },
+    ]);
   });
 });

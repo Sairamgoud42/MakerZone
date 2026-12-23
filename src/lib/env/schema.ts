@@ -133,6 +133,19 @@ export const serverEnvSchema = z.object({
   RAZORPAY_WEBHOOK_SECRET: optionalString(
     z.string().min(8, { error: "RAZORPAY_WEBHOOK_SECRET looks too short" }),
   ),
+  // SMS through MSG91 (Dashboard → Authkey). Templates are registered on DLT and MSG91 first.
+  // Unset: SMS are logged in development and fail elsewhere.
+  MSG91_AUTH_KEY: optionalString(z.string().min(10, { error: "MSG91_AUTH_KEY looks too short" })),
+  // WhatsApp through Meta's Cloud API (Meta app → WhatsApp → API Setup): a system user's
+  // access token and the sending number's id, set together. Unset: like SMS.
+  WHATSAPP_ACCESS_TOKEN: optionalString(
+    z.string().min(20, { error: "WHATSAPP_ACCESS_TOKEN looks too short" }),
+  ),
+  WHATSAPP_PHONE_NUMBER_ID: optionalString(
+    z.string().regex(/^[0-9]{5,20}$/, {
+      error: "WHATSAPP_PHONE_NUMBER_ID must be the number's id (digits), not the phone number",
+    }),
+  ),
   // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
   VERCEL_URL: optionalString(z.string()),
   VERCEL_BRANCH_URL: optionalString(z.string()),
@@ -191,6 +204,11 @@ export function validateEnv(source: Record<string, string | undefined>): void {
   if (Boolean(env.RAZORPAY_KEY_ID) !== Boolean(env.RAZORPAY_KEY_SECRET)) {
     throw new EnvError(
       "Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET together (the key id and its secret).",
+    );
+  }
+  if (Boolean(env.WHATSAPP_ACCESS_TOKEN) !== Boolean(env.WHATSAPP_PHONE_NUMBER_ID)) {
+    throw new EnvError(
+      "Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID together (the token and the number it sends from).",
     );
   }
 }

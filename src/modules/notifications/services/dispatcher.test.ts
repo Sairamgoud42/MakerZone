@@ -2,12 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { logger } from "@/lib/logger";
 import { sendEmail } from "@/services/email";
+import { MessagingProviderError, sendSms, sendWhatsApp } from "@/services/messaging";
 
 import { dispatchNotifications } from "./dispatcher";
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
 vi.mock("@/services/email", () => ({ sendEmail: vi.fn() }));
+vi.mock("@/services/messaging", async () => ({
+  ...(await vi.importActual<typeof import("@/services/messaging/types")>(
+    "@/services/messaging/types",
+  )),
+  sendSms: vi.fn(),
+  sendWhatsApp: vi.fn(),
+}));
 
 const base = {
   tenant_id: "t-1",
@@ -31,6 +39,8 @@ function respond(claimed: unknown[], failStatus = "queued") {
 beforeEach(() => {
   rpc.mockReset();
   vi.mocked(sendEmail).mockReset();
+  vi.mocked(sendSms).mockReset();
+  vi.mocked(sendWhatsApp).mockReset();
   vi.spyOn(logger, "warn").mockImplementation(() => {});
   vi.spyOn(logger, "error").mockImplementation(() => {});
 });
@@ -92,6 +102,107 @@ describe("dispatchNotifications", () => {
       expect.objectContaining({ p_permanent: true }),
     );
     expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  const message = {
+    ...base,
+    event_key: "appointment.reminder",
+    recipient_email: null,
+    recipient_phone: "+919876543210",
+    payload: { customer_name: "Asha", time: "10:30 AM" },
+  };
+  const reminder = (providerTemplateId: string | null, locale = "en") => ({
+    subject: "Appointment reminder",
+    body: "Hi {{customer_name}}, {{business_name}} at {{time}}. Bye {{customer_name}}.",
+    locale,
+    provider_template_id: providerTemplateId,
+  });
+
+  it("sends SMS and WhatsApp with the templates registered with the providers", async () => {
+    respond([
+      { ...message, id: "n-1", channel: "sms", template: reminder("65f1c0ffee") },
+      {
+        ...message,
+        id: "n-2",
+        channel: "whatsapp",
+        template: reminder("appointment_reminder", "en-IN"),
+      },
+    ]);
+    vi.mocked(sendSms).mockResolvedValue({ id: "req_1" });
+    vi.mocked(sendWhatsApp).mockResolvedValue({ id: "wamid.1" });
+
+    await expect(dispatchNotifications()).resolves.toMatchObject({ sent: 2, dead: 0 });
+    expect(sendSms).toHaveBeenCalledWith({
+      to: "+919876543210",
+      templateId: "65f1c0ffee",
+      variables: { customer_name: "Asha", business_name: "Glow", time: "10:30 AM" },
+      text: "Hi Asha, Glow at 10:30 AM. Bye Asha.",
+    });
+    expect(sendWhatsApp).toHaveBeenCalledWith({
+      to: "+919876543210",
+      template: "appointment_reminder",
+      language: "en_IN",
+      parameters: ["Asha", "Glow", "10:30 AM"],
+      text: "Hi Asha, Glow at 10:30 AM. Bye Asha.",
+    });
+    expect(rpc).toHaveBeenCalledWith("complete_notification", {
+      p_id: "n-1",
+      p_provider_message_id: "req_1",
+    });
+    expect(rpc).toHaveBeenCalledWith("complete_notification", {
+      p_id: "n-2",
+      p_provider_message_id: "wamid.1",
+    });
+  });
+
+  it("gives up at once without a phone number or a registered template", async () => {
+    respond(
+      [
+        { ...message, id: "n-1", channel: "sms", recipient_phone: null, template: reminder("t") },
+        { ...message, id: "n-2", channel: "whatsapp", template: reminder(null) },
+      ],
+      "dead",
+    );
+
+    await expect(dispatchNotifications()).resolves.toMatchObject({ dead: 2 });
+    expect(rpc).toHaveBeenCalledWith("fail_notification", {
+      p_id: "n-1",
+      p_error: "the recipient has no phone number",
+      p_permanent: true,
+    });
+    expect(rpc).toHaveBeenCalledWith("fail_notification", {
+      p_id: "n-2",
+      p_error:
+        "the WhatsApp template for appointment.reminder is not registered with the provider yet",
+      p_permanent: true,
+    });
+    expect(sendSms).not.toHaveBeenCalled();
+    expect(sendWhatsApp).not.toHaveBeenCalled();
+  });
+
+  it("gives up when a provider refuses the message for good, and retries otherwise", async () => {
+    respond([
+      { ...message, id: "n-1", channel: "sms", template: reminder("t") },
+      { ...message, id: "n-2", channel: "whatsapp", template: reminder("appointment_reminder") },
+    ]);
+    vi.mocked(sendSms).mockRejectedValue(
+      new MessagingProviderError("msg91", 400, { message: "Bad number", permanent: true }),
+    );
+    vi.mocked(sendWhatsApp).mockRejectedValue(
+      new MessagingProviderError("meta", 400, { code: "130429", permanent: false }),
+    );
+
+    await dispatchNotifications();
+    expect(rpc).toHaveBeenCalledWith("fail_notification", {
+      p_id: "n-1",
+      p_error: "Bad number",
+      p_permanent: true,
+    });
+    expect(rpc).toHaveBeenCalledWith("fail_notification", {
+      p_id: "n-2",
+      p_error: "meta answered 400",
+      p_permanent: false,
+    });
   });
 
   it("does nothing when nothing is due", async () => {

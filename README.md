@@ -1291,11 +1291,11 @@ export const POST = route(async (request) => {
 
 ## Notifications
 
-Email (Resend) and in-app, through one queue (§8.F, §20):
+Email (Resend), in-app, SMS (MSG91) and WhatsApp (Meta's Cloud API), through one queue (§8.F, §20):
 
 1. **Queue.** Database functions and triggers call `app_private.enqueue_notification` in the same transaction as the change. Server code uses `notificationService.enqueue()` (`@/modules/notifications/server`). Use `dedupeKey` to queue something at most once.
-2. **Send.** The dispatcher claims due rows (row locks, so concurrent runs are safe) and renders the template. It then sends the email or delivers the in-app notification, and records the outcome.
-3. **Retry.** A failure waits 2, 4, 8, … minutes (at most an hour) and tries again. After 5 attempts, or a permanent error such as a missing template, the notification is `dead` and an error is logged.
+2. **Send.** The dispatcher claims due rows (row locks, so concurrent runs are safe) and renders the template. It then sends the email, SMS or WhatsApp message, or delivers the in-app notification, and records the outcome.
+3. **Retry.** A failure waits 2, 4, 8, … minutes (at most an hour) and tries again. After 5 attempts, or a permanent error such as a missing template or a number the provider refuses, the notification is `dead` and an error is logged.
 4. **Log.** Every status change goes into `notification_logs`.
 
 **Templates:** `notification_templates`, per event + channel + locale.
@@ -1309,7 +1309,7 @@ Email (Resend) and in-app, through one queue (§8.F, §20):
 - `tenant.welcome`: email + in-app to the owner of a new business.
 - `invitation.accepted`: in-app to the person who sent the invitation.
 - `usage.warning`, `usage.at_limit`: email + in-app to the owners when the business reaches a plan's warning level or limit ([Usage alerts](#usage-alerts-and-upgrade-prompts-task-97)). Variables: `plan_name`, `limit`, `used`, `until`.
-- `appointment.reminder`: email to the customer before their appointment, queued ahead (`send_at`) and cancelled when the appointment changes ([Appointments](#appointments)). Variables: `customer_name`, `date`, `time`, `services`, `branch_name`, `branch_phone`, `contact`.
+- `appointment.reminder`: email to the customer before their appointment, queued ahead (`send_at`) and cancelled when the appointment changes ([Appointments](#appointments)). Variables: `customer_name`, `date`, `time`, `services`, `branch_name`, `branch_phone`, `contact`. It also has SMS and WhatsApp texts, which nothing queues yet (see below).
 
 **Running the dispatcher:**
 
@@ -1322,6 +1322,37 @@ Email (Resend) and in-app, through one queue (§8.F, §20):
   - In production, each run checks in with the Sentry cron monitor `notifications-dispatch`. Sentry alerts when runs stop or fail ([monitoring runbook](docs/runbooks/monitoring.md)).
 
 **API:** `GET /api/v1/notifications` (`?unreadOnly=true`) returns your in-app notifications and the unread count. `PATCH /api/v1/notifications` with `{ ids }` or `{ all: true }` marks them read.
+
+### SMS and WhatsApp (Task 10.1)
+
+Adapters in `src/services/messaging`, behind the `SmsProvider` and `WhatsAppProvider` interfaces (§25), so a provider can be swapped without touching the dispatcher:
+
+| Channel    | Provider                             | Env                                                 | Sends                                                      |
+| ---------- | ------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------- |
+| `sms`      | MSG91, v5 Flow API                   | `MSG91_AUTH_KEY`                                    | a template registered on DLT and MSG91, variables by name  |
+| `whatsapp` | Meta WhatsApp Cloud API, Graph v25.0 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` | a template Meta approved, variables as `{{1}}`, `{{2}}`, … |
+
+- **Recipients:** a phone number in E.164 (`+919876543210`), in `notifications.recipient_phone`. Queue with `p_recipient_phone` (SQL) or `phone` (`notificationService.enqueue`).
+- **Templates:**
+  - Both channels can only send registered templates: Indian SMS must use DLT templates, and WhatsApp messages a business starts must use templates Meta approved.
+  - So a `notification_templates` row for `sms` or `whatsapp` holds our copy of the text, plus `provider_template_id`: MSG91's template id, or the WhatsApp template's name.
+  - Until `provider_template_id` is set, the message isn't sent and is `dead` at once.
+  - The variables in the body, in order of first use, are what each provider gets. MSG91 takes them by name, so its template uses `##customer_name##`. WhatsApp takes them in order, so `{{customer_name}}` is `{{1}}`, and so on.
+  - Meta refuses templates that start or end with a variable.
+- **Registering:**
+  1. Register the platform texts (`appointment.reminder` so far) on DLT/MSG91 and with Meta.
+  2. Once each is approved, set its `provider_template_id`. Until template management (Task 10.3), this is done in SQL.
+  3. WhatsApp uses the language of the template row that was used, so an `en` template is approved as `en`.
+- **Without the keys:** in development the message (number and text) is written to the log. Elsewhere sending fails and is retried, as with email.
+- **Failures:**
+  - **Dead at once:** errors that sending again can't fix, such as an invalid number, an unknown template, or a missing parameter.
+  - **Retried:** outages, rate limits, and token or key problems.
+  - Meta's error details become the notification's `last_error`.
+- **Not yet:**
+  - Who gets SMS/WhatsApp, the business's channel settings, and customer consent: Task 10.2.
+  - Delivery reports: Task 10.4.
+  - Messaging credits: Task 10.5.
+- **Open decision (plan §34, question 9):** the providers are defaults that can be changed, not choices the plan made: MSG91 for SMS, and Meta directly rather than a BSP for WhatsApp. MSG91's documentation could not be read when this was written, so its request shape (`POST /api/v5/flow` with `authkey`, `template_id`, `recipients[].mobiles`) comes from its v5 Flow API as known before. Check it against the account's API page before going live. Success counts only when MSG91 answers `type: "success"`.
 
 ## Super Admin portal
 
