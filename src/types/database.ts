@@ -1577,6 +1577,61 @@ export type Database = {
           },
         ];
       };
+      notification_preferences: {
+        Row: {
+          channel: string;
+          customer_id: string | null;
+          enabled: boolean;
+          event_key: string | null;
+          id: string;
+          source: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel: string;
+          customer_id?: string | null;
+          enabled: boolean;
+          event_key?: string | null;
+          id?: string;
+          source: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id?: string | null;
+        };
+        Update: {
+          channel?: string;
+          customer_id?: string | null;
+          enabled?: boolean;
+          event_key?: string | null;
+          id?: string;
+          source?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "notification_preferences_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notification_templates: {
         Row: {
           body: string;
@@ -3616,6 +3671,39 @@ export type Database = {
           },
         ];
       };
+      tenant_notification_channels: {
+        Row: {
+          channel: string;
+          is_enabled: boolean;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          channel: string;
+          is_enabled: boolean;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          channel?: string;
+          is_enabled?: boolean;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_notification_channels_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tenant_settings: {
         Row: {
           booking_settings: NonNullable<Json>;
@@ -4044,6 +4132,7 @@ export type Database = {
       admin_list_flags: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_notification_templates: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_payments: {
         Args: {
           p_cursor?: string;
@@ -4071,6 +4160,17 @@ export type Database = {
       };
       admin_revenue: { Args: { p_months?: number }; Returns: Json };
       admin_save_flag: { Args: { p_flag: Json; p_key: string }; Returns: undefined };
+      admin_save_notification_template: {
+        Args: {
+          p_body: string;
+          p_is_active: boolean;
+          p_provider_template_id: string;
+          p_reason: string;
+          p_subject: string;
+          p_template_id: string;
+        };
+        Returns: undefined;
+      };
       admin_save_plan: { Args: { p_key: string; p_plan: Json }; Returns: undefined };
       admin_set_addon: {
         Args: { p_enabled: boolean; p_module_key: string; p_reason: string; p_tenant_id: string };
@@ -4320,6 +4420,7 @@ export type Database = {
         Args: { p_include_removed?: boolean; p_tenant_id: string };
         Returns: Json;
       };
+      list_notification_templates: { Args: { p_tenant_id: string }; Returns: Json };
       list_roles: { Args: { p_tenant_id: string }; Returns: Json };
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       mark_provider_cancel_requested: {
@@ -4328,6 +4429,7 @@ export type Database = {
       };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
+      notification_settings: { Args: { p_tenant_id: string }; Returns: Json };
       payment_summary: {
         Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
         Returns: Json;
@@ -4476,6 +4578,10 @@ export type Database = {
         Args: { p_invitation_id: string; p_token_hash: string };
         Returns: Json;
       };
+      reset_notification_template: {
+        Args: { p_channel: string; p_event_key: string; p_locale: string; p_tenant_id: string };
+        Returns: boolean;
+      };
       resume_subscription: { Args: { p_tenant_id: string }; Returns: undefined };
       reverse_payment: {
         Args: { p_payment_id: string; p_reason: string };
@@ -4483,6 +4589,17 @@ export type Database = {
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       run_subscription_lifecycle: { Args: { p_now?: string }; Returns: Json };
+      save_notification_template: {
+        Args: {
+          p_body: string;
+          p_channel: string;
+          p_event_key: string;
+          p_locale: string;
+          p_subject: string;
+          p_tenant_id: string;
+        };
+        Returns: string;
+      };
       save_provider_plan: {
         Args: {
           p_amount_minor: number;
@@ -4515,6 +4632,10 @@ export type Database = {
         Args: { p_kind: string; p_path: string; p_tenant_id: string };
         Returns: string;
       };
+      set_customer_notification_channel: {
+        Args: { p_channel: string; p_customer_id: string; p_enabled: boolean; p_tenant_id: string };
+        Returns: undefined;
+      };
       set_customer_tags: {
         Args: { p_customer_id: string; p_tags: Json; p_tenant_id: string };
         Returns: undefined;
@@ -4529,6 +4650,14 @@ export type Database = {
       };
       set_member_status: {
         Args: { p_member_id: string; p_status: string };
+        Returns: undefined;
+      };
+      set_my_notification_preference: {
+        Args: { p_channel: string; p_enabled: boolean; p_event_key: string; p_tenant_id: string };
+        Returns: undefined;
+      };
+      set_notification_channel: {
+        Args: { p_channel: string; p_enabled: boolean; p_tenant_id: string };
         Returns: undefined;
       };
       set_service_staff: { Args: { p_service_id: string; p_staff: Json }; Returns: undefined };

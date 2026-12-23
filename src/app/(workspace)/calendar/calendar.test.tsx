@@ -131,7 +131,7 @@ let statusChange: (
 // Its invoice, and billing it.
 let billed: AppointmentInvoice | null;
 let billing: (json: { version: number }) => unknown;
-// Its reminder emails (the database cancels them when it changes).
+// Its reminders (the database cancels them when it changes).
 let reminders: AppointmentReminder[];
 
 const STATUS_OF: Record<string, AppointmentStatus> = {
@@ -168,6 +168,14 @@ beforeEach(() => {
     {
       id: "r-1",
       channel: "email",
+      hoursBefore: 24,
+      sendAt: "2027-01-03T04:30:00+00:00",
+      status: "scheduled",
+      sentAt: null,
+    },
+    {
+      id: "r-2",
+      channel: "sms",
       hoursBefore: 24,
       sendAt: "2027-01-03T04:30:00+00:00",
       status: "scheduled",
@@ -410,12 +418,13 @@ describe("Calendar", () => {
     expect(await within(dialog).findByText("“Unwell”")).toBeTruthy();
   });
 
-  it("shows its reminder email, and that cancelling cancelled it", async () => {
+  it("shows its reminders, and that cancelling cancelled them", async () => {
     renderCalendar();
     fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
     const dialog = await screen.findByRole("dialog", { name: "Priya" });
     const reminder = await within(dialog).findByRole("region", { name: "Reminders" });
-    expect(reminder.textContent).toMatch(/Scheduled for Sun,? 3 Jan 10:00/);
+    expect(within(reminder).getByText(/^Email: scheduled for Sun,? 3 Jan 10:00$/)).toBeTruthy();
+    expect(within(reminder).getByText(/^SMS: scheduled for Sun,? 3 Jan 10:00$/)).toBeTruthy();
     expect(apiFetch).toHaveBeenCalledWith(
       "/api/v1/appointments/a-1/reminders",
       expect.objectContaining({ headers: HEADERS }),
@@ -429,19 +438,19 @@ describe("Calendar", () => {
     await waitFor(() =>
       expect(
         within(within(dialog).getByRole("region", { name: "Reminders" })).getByText(
-          /^Cancelled when the appointment changed \(was due Sun,? 3 Jan 10:00\)$/,
+          /^Email: cancelled when something changed \(was due Sun,? 3 Jan 10:00\)$/,
         ),
       ).toBeTruthy(),
     );
   });
 
-  it("says when no reminder email is scheduled", async () => {
+  it("says when no reminder is scheduled", async () => {
     reminders = [];
     renderCalendar();
     fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
     const dialog = await screen.findByRole("dialog", { name: "Priya" });
     expect(
-      await within(dialog).findByText(/^No reminder email: the customer has no email/),
+      await within(dialog).findByText(/^No reminder: the customer can't be reached on a channel/),
     ).toBeTruthy();
     expect(within(dialog).queryByRole("region", { name: "Reminders" })).toBeNull();
   });

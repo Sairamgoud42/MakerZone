@@ -28,7 +28,7 @@ export interface BookingPolicyRules {
   maxReschedules: number;
   /** Start times every N minutes (one of SLOT_INTERVALS). */
   slotIntervalMin: number;
-  /** Customers with an email address get a reminder this many hours before the start (0: none). */
+  /** Customers get a reminder (email, WhatsApp or SMS) this many hours before the start (0: none). */
   reminderHours: number;
   /** Customers can book on the business's site (off until the business turns it on). */
   onlineBooking: boolean;
@@ -157,7 +157,7 @@ export function describeBookingPolicy(rules: BookingPolicyRules): string[] {
     move,
     `Start times every ${formatMinutes(rules.slotIntervalMin)}.`,
     rules.reminderHours === 0
-      ? "No reminder emails."
-      : `Customers get a reminder email ${formatMinutes(rules.reminderHours * 60)} before.`,
+      ? "No reminders."
+      : `Customers get a reminder ${formatMinutes(rules.reminderHours * 60)} before.`,
   ];
 }

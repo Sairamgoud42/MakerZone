@@ -50,7 +50,7 @@ const NUMBER_FIELDS: {
   { key: "maxReschedules", label: "Moves allowed per booking", unit: "times", max: 20 },
   {
     key: "reminderHours",
-    label: "Email customers a reminder",
+    label: "Send customers a reminder",
     unit: "hours before (0: none)",
     max: 168,
   },

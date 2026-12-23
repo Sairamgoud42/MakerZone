@@ -194,14 +194,20 @@ export interface AppointmentInvoice {
   grandTotal: number;
 }
 
-/** scheduled → sent, or failed; cancelled when the appointment changed (FR-APT-15). */
+/**
+ * scheduled → sent, or failed; cancelled when the appointment, the customer
+ * or the channels it went by changed (FR-APT-15).
+ */
 export const REMINDER_STATUSES = ["scheduled", "sent", "failed", "cancelled"] as const;
 export type ReminderStatus = (typeof REMINDER_STATUSES)[number];
 
-/** A reminder email to the customer, reminderHours before the start (Task 7.10). */
+/**
+ * A reminder to the customer, reminderHours before the start (Task 7.10): by
+ * email, and by WhatsApp or SMS (Task 10.2).
+ */
 export interface AppointmentReminder {
   id: string;
-  channel: "email";
+  channel: "email" | "sms" | "whatsapp";
   hoursBefore: number;
   sendAt: string;
   status: ReminderStatus;

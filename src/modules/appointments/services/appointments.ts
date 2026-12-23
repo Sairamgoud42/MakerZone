@@ -5,7 +5,7 @@
  * with the slot engine's rules and audits appointment.created; moved by
  * reschedule_appointment and changed by set_appointment_status (update), which
  * keeps appointment_status_history; billed by invoice_appointment. Its
- * reminder emails follow every change (database triggers).
+ * reminders (email, WhatsApp or SMS) follow every change (database triggers).
  */
 import "server-only";
 
@@ -297,8 +297,9 @@ export async function getAppointmentInvoice(
 }
 
 /**
- * Its reminder emails, latest first: the one scheduled (or sent), then any
- * cancelled when it changed. Queued, moved and cancelled by the database.
+ * Its reminders (email, WhatsApp or SMS), latest first: those scheduled (or
+ * sent), then any cancelled when something changed. Queued, moved and
+ * cancelled by the database.
  */
 export async function listAppointmentReminders(
   client: Client,

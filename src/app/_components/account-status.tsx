@@ -44,6 +44,11 @@ export async function AccountStatus() {
       <span className="hidden text-muted-foreground sm:inline" data-testid="signed-in-as">
         {email}
       </span>
+      {context?.active && (
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/settings/notifications">Notifications</Link>
+        </Button>
+      )}
       <form action={signOutFormAction}>
         <Button type="submit" variant="outline" size="sm">
           Sign out

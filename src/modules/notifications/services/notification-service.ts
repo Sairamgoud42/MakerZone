@@ -34,7 +34,11 @@ export interface EnqueueInput {
 }
 
 export const notificationService = {
-  async enqueue(input: EnqueueInput): Promise<string> {
+  /**
+   * The notification's id, or null when it was not queued: the recipient
+   * turned this event off, or (customers) the business doesn't use the channel.
+   */
+  async enqueue(input: EnqueueInput): Promise<string | null> {
     const { data, error } = await getSupabaseAdminClient().rpc("enqueue_notification", {
       p_tenant_id: input.tenantId,
       p_event_key: input.eventKey,
