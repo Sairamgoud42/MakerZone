@@ -19,11 +19,13 @@ import {
 } from "@/modules/crm/server";
 import { formatPhone } from "@/modules/customers";
 import { getCustomer } from "@/modules/customers/server";
+import { getCustomerChannels } from "@/modules/notifications/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { CustomerForm } from "../customer-form";
 import { CustomerDocuments } from "./customer-documents";
 import { CustomerHistory } from "./customer-history";
+import { CustomerMessages } from "./customer-messages";
 import { CustomerNotes } from "./customer-notes";
 import { CustomerTags } from "./customer-tags";
 import { DeleteCustomer } from "./delete-customer";
@@ -92,15 +94,18 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
   const crm = ctx.enabledModules.has("crm");
   const can = (permission: string) => ctx.permissions.has(permission);
   const seesNotes = crm && can("crm.note.view");
-  const [timeZone, currency, summary, timeline, notes, tags, allTags] = await Promise.all([
-    getBusinessTimeZone(ctx.client, ctx.tenant.id),
-    getBusinessCurrency(ctx.client, ctx.tenant.id),
-    crm ? getCustomerSummary(ctx.client, ctx.tenant.id, customer.id) : null,
-    crm ? getCustomerTimeline(ctx.client, ctx.tenant.id, customer.id) : null,
-    seesNotes ? listCustomerNotes(ctx.client, ctx.tenant.id, customer.id) : null,
-    seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
-    seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
-  ]);
+  const [timeZone, currency, channels, summary, timeline, notes, tags, allTags] = await Promise.all(
+    [
+      getBusinessTimeZone(ctx.client, ctx.tenant.id),
+      getBusinessCurrency(ctx.client, ctx.tenant.id),
+      getCustomerChannels(ctx.client, ctx.tenant.id, customer.id),
+      crm ? getCustomerSummary(ctx.client, ctx.tenant.id, customer.id) : null,
+      crm ? getCustomerTimeline(ctx.client, ctx.tenant.id, customer.id) : null,
+      seesNotes ? listCustomerNotes(ctx.client, ctx.tenant.id, customer.id) : null,
+      seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
+      seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
+    ],
+  );
   const history = summary ? summaryParts(summary, currency, timeZone) : [];
 
   return (
@@ -121,6 +126,28 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
           Customer added.
         </p>
       )}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Messages</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CustomerMessages
+            tenantId={ctx.tenant.id}
+            customerId={customer.id}
+            initial={channels.map(({ channel, accepted, recordedAt }) => ({
+              channel,
+              accepted,
+              recordedAt,
+            }))}
+            hasEmail={Boolean(customer.email)}
+            hasPhone={Boolean(customer.phone)}
+            timeZone={timeZone}
+            canEdit={canEdit}
+          />
+        </CardContent>
+      </Card>
       {tags && (
         <Card>
           <CardHeader>

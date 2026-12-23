@@ -35,6 +35,7 @@ import {
   type TargetStatus,
 } from "@/modules/appointments";
 import { INVOICE_STATUS_LABELS, formatMoney } from "@/modules/core";
+import { CHANNEL_LABELS } from "@/modules/notifications";
 
 import { SELECT } from "./booking-dialog";
 import { problem } from "./problem";
@@ -89,7 +90,7 @@ const DONE: Record<TargetStatus, string> = {
 };
 
 /**
- * An appointment's details: its status changes, billing, its reminder emails, its
+ * An appointment's details: its status changes, billing, its reminders, its
  * history, and a form to move it (the keyboard way to drag).
  */
 export function AppointmentDialog({
@@ -496,20 +497,26 @@ function localWhen(instant: string, timeZone: string): string {
   return `${dayLabel(at.date)} ${minutesLabel(at.minutes)}`;
 }
 
-function reminderLine(r: AppointmentReminder, timeZone: string): string {
+function reminderStatus(r: AppointmentReminder, timeZone: string): string {
   switch (r.status) {
     case "scheduled":
-      return `Scheduled for ${localWhen(r.sendAt, timeZone)}`;
+      return `scheduled for ${localWhen(r.sendAt, timeZone)}`;
     case "sent":
-      return `Sent ${localWhen(r.sentAt ?? r.sendAt, timeZone)}`;
+      return `sent ${localWhen(r.sentAt ?? r.sendAt, timeZone)}`;
     case "failed":
-      return `Couldn't be sent (due ${localWhen(r.sendAt, timeZone)})`;
+      return `couldn't be sent (due ${localWhen(r.sendAt, timeZone)})`;
     case "cancelled":
-      return `Cancelled when the appointment changed (was due ${localWhen(r.sendAt, timeZone)})`;
+      return `cancelled when something changed (was due ${localWhen(r.sendAt, timeZone)})`;
   }
 }
 
-/** Its reminder emails (FR-APT-15), latest first; the database keeps them in step with it. */
+const reminderLine = (r: AppointmentReminder, timeZone: string) =>
+  `${CHANNEL_LABELS[r.channel]}: ${reminderStatus(r, timeZone)}`;
+
+/**
+ * Its reminders (FR-APT-15): by email, and by WhatsApp or SMS; latest first.
+ * The database keeps them in step with it, the customer and their choices.
+ */
 function Reminders({
   tenantId,
   appointment: a,
@@ -532,15 +539,15 @@ function Reminders({
   if (reminders.data.length === 0) {
     return a.status === "booked" || a.status === "confirmed" ? (
       <p className="text-muted-foreground">
-        No reminder email: the customer has no email address, reminders are off, or it was booked
-        after the reminder time.
+        No reminder: the customer can&apos;t be reached on a channel the business uses, reminders
+        are off, or it was booked after the reminder time.
       </p>
     ) : null;
   }
 
   return (
     <section aria-label="Reminders" className="flex flex-col gap-1">
-      <p className="font-medium">Reminder email</p>
+      <p className="font-medium">Reminders</p>
       <ul className="flex flex-col gap-1 text-muted-foreground">
         {reminders.data.map((r) => (
           <li key={r.id}>{reminderLine(r, timeZone)}</li>

@@ -36,6 +36,15 @@ export function getWhatsAppProvider(): WhatsAppProvider | null {
   return accessToken && phoneNumberId ? metaWhatsApp({ accessToken, phoneNumberId }) : null;
 }
 
+/**
+ * Whether the platform can send on the channel: its provider is configured,
+ * or this is development (where messages are logged instead).
+ */
+export function messagingAvailable(channel: "sms" | "whatsapp"): boolean {
+  if (serverEnv.NODE_ENV === "development") return true;
+  return (channel === "sms" ? getSmsProvider() : getWhatsAppProvider()) !== null;
+}
+
 function notConfigured(channel: string, variables: string, message: { to: string; text: string }) {
   if (serverEnv.NODE_ENV === "development") {
     // The development copy, like emails: the whole number and text, to follow it locally.

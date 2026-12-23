@@ -153,6 +153,12 @@ begin
   from public.subscription_payments sp
   cross join (select case p_slug when 'iso-one' then 1 else 2 end as seq) n
   where sp.tenant_id = p_tenant;
+  -- Channels, preferences and consent (10.2): the member's own, and a customer's.
+  insert into public.tenant_notification_channels (tenant_id, channel, is_enabled) values (p_tenant, 'sms', true);
+  insert into public.notification_preferences (tenant_id, user_id, event_key, channel, enabled, source)
+  values (p_tenant, p_member, 'booking.online', 'in_app', false, 'self');
+  insert into public.notification_preferences (tenant_id, customer_id, channel, enabled, source)
+  select p_tenant, c.id, 'whatsapp', true, 'staff' from public.customers c where c.tenant_id = p_tenant limit 1;
 end;
 $$;
 

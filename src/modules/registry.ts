@@ -265,6 +265,13 @@ const registry: Registry = {
       perMonth("sms_per_month", "SMS messages per month"),
       perMonth("whatsapp_per_month", "WhatsApp messages per month"),
     ],
+    nav: [
+      {
+        label: "Channels and preferences",
+        href: "/settings/notifications",
+        permission: "notifications.template.view",
+      },
+    ],
   }),
   appointments: mod("appointments", {
     name: "Appointment Management",

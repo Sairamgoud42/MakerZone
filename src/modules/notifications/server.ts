@@ -8,6 +8,17 @@ export {
   type EnqueueInput,
 } from "./services/notification-service";
 export {
+  getCustomerChannels,
+  getNotificationSettings,
+  listMyNotificationPreferences,
+  setCustomerChannel,
+  setMyNotificationPreference,
+  setNotificationChannel,
+  type ChannelSetting,
+  type CustomerChannelChoice,
+  type UserPreference,
+} from "./services/preferences";
+export {
   listInAppNotifications,
   markInAppRead,
   type InAppList,

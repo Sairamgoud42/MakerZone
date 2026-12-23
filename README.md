@@ -864,7 +864,7 @@ Rooms, chairs and machines that only one booking can use at a time (§24.4 `reso
 
 ## Booking rules
 
-How far ahead customers can book online, until when they can cancel or move a booking, and when they are emailed a reminder (FR-APT-12, FR-APT-15, §24.4 `booking_policies`). Needs the Appointments module. Code: `src/modules/appointments` (`booking-policies.ts`, `services/booking-policies.ts`). Page: `/booking-policies` (**Booking rules** under **Appointments** in the sidebar).
+How far ahead customers can book online, until when they can cancel or move a booking, and when they are sent a reminder (FR-APT-12, FR-APT-15, §24.4 `booking_policies`). Needs the Appointments module. Code: `src/modules/appointments` (`booking-policies.ts`, `services/booking-policies.ts`). Page: `/booking-policies` (**Booking rules** under **Appointments** in the sidebar).
 
 | Endpoint                                              | Does                                                                       |
 | ----------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -873,16 +873,16 @@ How far ahead customers can book online, until when they can cancel or move a bo
 | `PUT /api/v1/booking-policies/{business \| branchId}` | change any rules (a new version); the rest stay as they are in force there |
 | `DELETE /api/v1/booking-policies/{branchId}`          | the branch follows the business's rules again (204)                        |
 
-| Rule                    | Means                                                                          | Built-in |
-| ----------------------- | ------------------------------------------------------------------------------ | -------- |
-| `minAdvanceMin`         | online bookings start at least this many minutes from now                      | 60       |
-| `maxAdvanceDays`        | … and at most this many days ahead (1–365)                                     | 60       |
-| `cancelCutoffHours`     | customers can cancel until this many hours before the start                    | 24       |
-| `rescheduleCutoffHours` | customers can move a booking until this many hours before                      | 24       |
-| `maxReschedules`        | moves allowed per booking (0: never)                                           | 2        |
-| `slotIntervalMin`       | start times offered every 5, 10, 15, 20, 30 or 60 minutes                      | 15       |
-| `reminderHours`         | customers are emailed a reminder this many hours before (0: none, at most 168) | 24       |
-| `onlineBooking`         | customers can book on the business's site ([booking portal](#booking-portal))  | off      |
+| Rule                    | Means                                                                         | Built-in |
+| ----------------------- | ----------------------------------------------------------------------------- | -------- |
+| `minAdvanceMin`         | online bookings start at least this many minutes from now                     | 60       |
+| `maxAdvanceDays`        | … and at most this many days ahead (1–365)                                    | 60       |
+| `cancelCutoffHours`     | customers can cancel until this many hours before the start                   | 24       |
+| `rescheduleCutoffHours` | customers can move a booking until this many hours before                     | 24       |
+| `maxReschedules`        | moves allowed per booking (0: never)                                          | 2        |
+| `slotIntervalMin`       | start times offered every 5, 10, 15, 20, 30 or 60 minutes                     | 15       |
+| `reminderHours`         | customers get a reminder this many hours before (0: none, at most 168)        | 24       |
+| `onlineBooking`         | customers can book on the business's site ([booking portal](#booking-portal)) | off      |
 
 - **Where they come from:** a branch's own rules, else the business's, else the built-in ones (`BOOKING_POLICY_DEFAULTS`, the same as `app_private.default_booking_policy`). `effectiveBookingPolicy(policies, branchId)` and `app_private.effective_booking_policy(tenant, branch)` answer that.
 - **Versioned:** a change adds a version and marks the old one superseded; versions are never edited or deleted. Appointments (7.6) will point at the version they were booked under, so later changes don't move a customer's cut-off. Saving the same rules adds nothing. The reminder is the exception: a new `reminderHours` moves (or, for 0, cancels) the reminders of upcoming appointments where it is in force, as does a branch going back to the business's rules.
@@ -922,7 +922,7 @@ Booking a customer in for one or more services (FR-APT-08 – FR-APT-10, §24.4 
 | `GET /api/v1/appointments/{id}/history`                                                             | its status history, oldest first: the booking, then each change                                                                                                         |
 | `POST /api/v1/appointments/{id}/invoice`                                                            | `{ version, discount?, discountApprovalCode?, notes? }`: bills it and completes it; 201 `{ invoice, appointment }` (200 when billed already)                            |
 | `GET /api/v1/appointments/{id}/invoice`                                                             | `{ data }`: its invoice (the one not cancelled: `id`, `invoiceNumber`, `status`, `grandTotal`), or null                                                                 |
-| `GET /api/v1/appointments/{id}/reminders`                                                           | `{ data }`: its reminder emails, latest first (`hoursBefore`, `sendAt`, `status`: scheduled, sent, failed or cancelled, `sentAt`)                                       |
+| `GET /api/v1/appointments/{id}/reminders`                                                           | `{ data }`: its reminders, latest first (`channel`, `hoursBefore`, `sendAt`, `status`: scheduled, sent, failed or cancelled, `sentAt`)                                  |
 
 Each appointment comes with `customer: { name, phone }` (null when the caller can't see customers) and its `version`.
 
@@ -934,7 +934,7 @@ Each appointment comes with `customer: { name, phone }` (null when the caller ca
 - **Statuses (FR-APT-11, `set_appointment_status`):** `booked → confirmed → checked_in → in_progress → completed`. Steps may be skipped. An appointment can also end as `cancelled` (from booked, confirmed or checked in) or `no_show` (from booked or confirmed, once its start has passed). A no-show who turns up after all can be checked in, if their time is still free. Completed and cancelled are final. Checking in, starting and completing wait for the appointment's day (on the branch's clock). Cancelled and no-show appointments free their time: the lines' `is_active` follows the status (trigger `appointment_services_follow_status`). A cancellation keeps its reason (`cancelledReason`). A change its status or time doesn't allow is `409 CONFLICT` with the reason ("This appointment is cancelled, so it can't be completed."); a stale `version` is also `409 CONFLICT`. A change to the status it already has does nothing. Each change raises `version` and is audited (`appointment.status_changed`).
 - **History (`appointment_status_history`):** the booking (a trigger) and every status change, with who (named as they were then: their staff profile, else their own name), when, why and whether it was late. It is read with the appointment and never changed.
 - **Billing (FR-APT-17, `invoice_appointment`):** one step, one transaction. It makes an invoice through `create_invoice` (GST, the gap-free number, and a bill `discount` with its approval as on the [billing screen](#billing-screen)). The invoice has the appointment's services at the prices booked, each with who did it, for its customer at its branch. It is linked to the appointment (`source_type: appointment`), and the appointment is completed if it wasn't yet (history and audit as for **Complete**). If the invoice can't be made (a discount that needs approval, say), the appointment stays as it was. Billing one that has an invoice already returns that invoice (200), even from an older `version`, so a second click doesn't bill twice. Once its invoice is cancelled, it can be billed again. A service deleted since, or no longer offered at the branch, is billed as an item with its name, tax rate and SAC code. Staff who have left aren't named on the line. Cancelled and no-show appointments aren't billed, nor any before its day (`409 CONFLICT`). It is audited (`appointment.invoiced`, with the invoice). Payment is recorded on the invoice.
-- **Reminder emails (FR-APT-15, `appointment_reminders`):** the customer is emailed a reminder `reminderHours` (booking rules in force at the branch now; 24 by default) before the start, while the appointment is booked or confirmed. None when the customer has no email address, when reminders are off (0), or when the reminder time has already passed at booking. The reminder is a notification (`appointment.reminder`, email) queued with its `send_at` and sent by the [dispatcher](#notifications), on the branch's clock: "Monday, 7 January 2030 at 10:00 AM", the services, the branch, and its phone number to change it. **Cancelled on change:** triggers call `app_private.sync_appointment_reminders` whenever something a reminder says changes: booking, moving, a status change (cancelled, no-show, checked in…), another customer, the customer's name or email address or deletion, and the reminder time (booking rules). It cancels the queued notification (`cancelled` in `notification_logs`, "the appointment changed") and queues the right one; a reminder that hasn't changed (confirming, say) is kept. One already being sent can't be stopped. A reminder's `status` follows its notification: `scheduled`, `sent`, `failed` (dead after retries, or bounced) or `cancelled`. Reminders are read with the appointment and written only by the database.
+- **Reminders (FR-APT-15, `appointment_reminders`):** the customer gets a reminder `reminderHours` (booking rules in force at the branch now; 24 by default) before the start, while the appointment is booked or confirmed: by email, and by WhatsApp or SMS when the business uses them and the customer accepts them ([channels](#channels-preferences-and-consent-task-102)). None on a channel the customer can't be reached on, when reminders are off (0), or when the reminder time has already passed at booking. Each is a notification (`appointment.reminder`) queued with its `send_at` and sent by the [dispatcher](#notifications), on the branch's clock: "Monday, 7 January 2030 at 10:00 AM", the services, the branch, and its phone number to change it. **Cancelled on change:** triggers call `app_private.sync_appointment_reminders` whenever something a reminder says changes: booking, moving, a status change (cancelled, no-show, checked in…), another customer, the customer's name, email address, phone number or deletion, the reminder time (booking rules), and (Task 10.2) the business's channels, the customer's answers and the templates being registered. It cancels the queued notification (`cancelled` in `notification_logs`, "the appointment changed") and queues the right one; a reminder that hasn't changed (confirming, say) is kept. One already being sent can't be stopped. A reminder's `status` follows its notification: `scheduled`, `sent`, `failed` (dead after retries, or bounced) or `cancelled`. Reminders are read with the appointment and written only by the database.
 - **Who:** `appointments.appointment.create` in the branch books (Owner, Admin, Branch Manager, Staff); `appointments.appointment.update` moves appointments and changes their status (the same roles); billing needs that and `core.invoice.create` (so not the Accountant); `appointments.appointment.view` in the branch reads them, their history and their reminders (also the Accountant), and `core.invoice.view` an appointment's invoice. Booking is audited (`appointment.created`). Appointments are never deleted.
 - **Booking rules for changes (FR-APT-12):** an appointment keeps the rules it was booked under (`bookingPolicyId`; null: the built-in ones, 24 hours and 2 moves). `app_private.late_change_rules` says which rules a change made now would break: `cancel_cutoff` (cancelling less than `cancel_cutoff_hours` before the start), `reschedule_cutoff` (moving less than `reschedule_cutoff_hours` before it) and `max_reschedules` (moved that many times already). These are the customers' rules: the booking portal (7.11) will refuse such changes. The desk may still make them for the customer, and they are recorded as late: `late` in the history for a cancellation, and `late: [rules]` in the `appointment.rescheduled` audit entry for a move. Reports can use this, and fees can later (CR).
 - **Moving (`reschedule_appointment`):** the whole appointment moves to `startAt`. Its services stay in order, one after another, and each is checked again like a new booking. The appointment's own current time doesn't count, so it can move by a few minutes. `lineId` + `staffId` gives one service to someone else (someone who performs it there). Prices stay as booked. Only `booked` and `confirmed` appointments move, from now to two years ahead. Each move raises `version` and `rescheduleCount` and is audited (`appointment.rescheduled`, from and to). Landing where it already is changes nothing. Errors: a taken time is `409 SLOT_UNAVAILABLE`; a stale `version` (someone else moved it since it was read) is `409 CONFLICT`, so reload. Needs `appointments.appointment.update` in the branch.
@@ -947,7 +947,7 @@ The **Calendar** page (`/calendar`, FR-APT-11) shows a branch's appointments on 
 - **Week:** a column for each day, one block per appointment. You can filter it to one staff member.
 - **Move:** drag a block to another time, snapped to the branch's slot interval. In the day view you can also drag it to another person's column. The block moves at once and goes back, with a message, if the database refuses (taken time, or someone else moved it first). An appointment's details have a **Move** form that does the same from the keyboard.
 - **Status:** an appointment's details offer its next steps: **Confirm**, **Check in**, **Start**, **Complete** and **No-show**. **Cancel appointment** asks why first. They also show its history: the booking and each change, with who, when and why, and late cancellations marked.
-- **Reminder:** an appointment's details show its reminder email: when it is scheduled for, sent, couldn't be sent, or was cancelled when the appointment changed. Without one, they say why there might be none.
+- **Reminders:** an appointment's details show its reminders, each with its channel: when it is scheduled for, sent, couldn't be sent, or was cancelled when something changed. Without one, they say why there might be none.
 - **Bill:** an appointment's details offer **Bill** (asking first). It makes the invoice and completes the appointment. Once billed, the details show the invoice's number, total and status, with **Open invoice** to take the payment there.
 - **Book:** click free time, or **New appointment**, to book there. You find or add the customer, pick the services (one after another) and who does each ("Anyone free"), and set the day, time and notes. Each booking dialog sends its own idempotency key. Booking needs `appointments.appointment.create` and access to customers.
 - The appointments are fetched with TanStack Query (`["appointments", tenant, branch, from, to]`). The day, view and branch are kept in the address (`?date=&view=&branchId=`).
@@ -1309,7 +1309,7 @@ Email (Resend), in-app, SMS (MSG91) and WhatsApp (Meta's Cloud API), through one
 - `tenant.welcome`: email + in-app to the owner of a new business.
 - `invitation.accepted`: in-app to the person who sent the invitation.
 - `usage.warning`, `usage.at_limit`: email + in-app to the owners when the business reaches a plan's warning level or limit ([Usage alerts](#usage-alerts-and-upgrade-prompts-task-97)). Variables: `plan_name`, `limit`, `used`, `until`.
-- `appointment.reminder`: email to the customer before their appointment, queued ahead (`send_at`) and cancelled when the appointment changes ([Appointments](#appointments)). Variables: `customer_name`, `date`, `time`, `services`, `branch_name`, `branch_phone`, `contact`. It also has SMS and WhatsApp texts, which nothing queues yet (see below).
+- `appointment.reminder`: to the customer before their appointment, by email and by WhatsApp or SMS ([channels](#channels-preferences-and-consent-task-102)). Queued ahead (`send_at`) and cancelled when the appointment changes ([Appointments](#appointments)). Variables: `customer_name`, `date`, `time`, `services`, `branch_name`, `branch_phone`, `contact`.
 
 **Running the dispatcher:**
 
@@ -1348,11 +1348,54 @@ Adapters in `src/services/messaging`, behind the `SmsProvider` and `WhatsAppProv
   - **Dead at once:** errors that sending again can't fix, such as an invalid number, an unknown template, or a missing parameter.
   - **Retried:** outages, rate limits, and token or key problems.
   - Meta's error details become the notification's `last_error`.
+- **Who gets them:** see [Channels, preferences and consent](#channels-preferences-and-consent-task-102).
 - **Not yet:**
-  - Who gets SMS/WhatsApp, the business's channel settings, and customer consent: Task 10.2.
   - Delivery reports: Task 10.4.
   - Messaging credits: Task 10.5.
 - **Open decision (plan §34, question 9):** the providers are defaults that can be changed, not choices the plan made: MSG91 for SMS, and Meta directly rather than a BSP for WhatsApp. MSG91's documentation could not be read when this was written, so its request shape (`POST /api/v5/flow` with `authkey`, `template_id`, `recipients[].mobiles`) comes from its v5 Flow API as known before. Check it against the account's API page before going live. Success counts only when MSG91 answers `type: "success"`.
+
+### Channels, preferences and consent (Task 10.2)
+
+Who gets what, on which channel (§8.F, A11). The rules live in the database, where messages are queued (`app_private.enqueue_notification`): a message the recipient turned off, or a message to a customer on a channel the business doesn't use, is not queued. `notificationService.enqueue()` then returns `null`.
+
+- **The business's channels** (`tenant_notification_channels`, Settings → Notifications):
+  - Email is on and SMS and WhatsApp are off until turned on. They apply to every message to customers.
+  - A channel can only be turned on once MakerZone can send on it (the provider keys are set, or under `next dev`). Turning one off is always possible.
+  - Each change is audited (`notification_channel.changed`).
+  - Needs `notifications.template.manage` (Owner, Admin). Anyone with `notifications.template.view` sees the settings.
+- **What a customer accepts** (`notification_preferences` with `customer_id`, the customer's page → Messages):
+  - Email and SMS go unless the customer said no. Reminders and booking messages are transactional (A11).
+  - WhatsApp goes only once the customer agreed, as Meta requires.
+  - Staff record the answer (`core.customer.update`). The row keeps who (`updated_by`), when (`updated_at`) and how (`source: staff`), and the change is audited (`customer.channel_changed`).
+  - Offers still need `customers.marketing_consent`.
+- **Appointment reminders** go by email, and by one message to the phone:
+  - WhatsApp when the business uses it, its template is approved (`provider_template_id`) and the customer agreed.
+  - Otherwise SMS, when the business uses it and its DLT template is registered.
+  - Never both.
+  - They follow every change: the business's channels, the customer's answers, their phone number, and a template being registered or withdrawn (`app_private.sync_tenant_reminders`, `sync_customer_reminders`). A reminder that is still right is kept.
+- **Your own notifications** (`notification_preferences` with `user_id`, Settings → Notifications, or "Notifications" in the header): each member can turn off, per channel and per business, these events:
+  - online bookings (`booking.online`);
+  - accepted invitations (`invitation.accepted`);
+  - payment receipts (`subscription.payment_received`);
+  - plan-limit warnings (`usage.warning`).
+
+  Account, billing and limit-reached messages can't be turned off. The list is `app_private.optional_notification_events()`, kept in step with `USER_NOTIFICATION_EVENTS`.
+
+**API:**
+
+| Endpoint                                             | Who                             | What                                                                             |
+| ---------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/v1/notification-settings`                  | `notifications.template.view`   | `{ data: [{ channel, enabled, remindersReady, available, updatedAt }] }`         |
+| `PATCH /api/v1/notification-settings`                | `notifications.template.manage` | `{ channel, enabled }`; 409 when the platform can't send on it                   |
+| `GET /api/v1/me/notification-preferences`            | any member                      | `{ data: [{ eventKey, label, description, channels: [{ channel, enabled }] }] }` |
+| `PATCH /api/v1/me/notification-preferences`          | any member                      | `{ eventKey, channel, enabled }`; 422 for events that can't be turned off        |
+| `GET /api/v1/customers/{id}/notification-channels`   | `core.customer.view`            | `{ data: [{ channel, accepted, recordedAt, source }] }`                          |
+| `PATCH /api/v1/customers/{id}/notification-channels` | `core.customer.update`          | `{ channel, accepted }`                                                          |
+
+- **Not yet:**
+  - WhatsApp agreement when booking online, and customers choosing for themselves: the customer portal (Task 10.8).
+  - "STOP" replies (`source: reply`): delivery webhooks (Task 10.4).
+  - What each message costs the business: messaging credits (Task 10.5).
 
 ## Super Admin portal
 

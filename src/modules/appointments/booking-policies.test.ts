@@ -126,7 +126,7 @@ describe("describing the rules", () => {
       "They can cancel until 1 day before.",
       "A booking can be moved until 1 day before, up to 2 times.",
       "Start times every 15 minutes.",
-      "Customers get a reminder email 1 day before.",
+      "Customers get a reminder 1 day before.",
     ]);
   });
 
@@ -147,13 +147,13 @@ describe("describing the rules", () => {
       "They can cancel until it starts.",
       "Bookings can't be moved online.",
       "Start times every 30 minutes.",
-      "No reminder emails.",
+      "No reminders.",
     ]);
     expect(describeBookingPolicy({ ...BOOKING_POLICY_DEFAULTS, maxReschedules: 1 })[2]).toBe(
       "A booking can be moved until 1 day before, once.",
     );
     expect(describeBookingPolicy({ ...BOOKING_POLICY_DEFAULTS, reminderHours: 2 })[4]).toBe(
-      "Customers get a reminder email 2 hours before.",
+      "Customers get a reminder 2 hours before.",
     );
   });
 });
