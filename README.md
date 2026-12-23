@@ -615,6 +615,26 @@ Data comes from `subscription_history(tenant, before, limit)`. It is a security 
 
 Tests: `history.test.ts`, `history-list.test.tsx` and pgTAP `073_subscription_history` (moments, who, documents, pages, access).
 
+### Payment and webhook tests (Task 9.10)
+
+Where each case in the plan's payment webhook tests (§30) is covered. Nothing calls Razorpay: events are signed with a test secret, and a stand-in plays the provider.
+
+| Case                                                                                                              | Tests                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Signatures: valid, tampered, wrong secret, missing; old events refused as replays                                 | `razorpay.test.ts`, `webhooks.test.ts`, the route's test                                             |
+| Duplicates: the same event again, the same payment under a new event id, two deliveries at once                   | `webhooks.test.ts`, pgTAP `067_subscription_checkout` / `069_subscription_plan_changes`              |
+| Out of order: an older renewal never moves the period back; a failure older than the last payment changes nothing | pgTAP `067_subscription_checkout`, `068_subscription_lifecycle`                                      |
+| Reconciliation: payments and events the webhooks missed, then the late webhook                                    | `reconciliation.test.ts`, pgTAP `071_subscription_reconciliation`                                    |
+| All of the above end to end                                                                                       | `tests/integration/subscription-webhooks.test.ts`, plus `payment-webhooks` / `subscription-checkout` |
+
+`subscription-webhooks.test.ts` posts real signed events to `POST /api/webhooks/razorpay` and lets the real handlers write to the local database. One business checks out Growth monthly, then:
+
+1. Unsigned, forged, tampered and wrong-secret deliveries are refused with 401, and a correctly signed event older than 72 hours with 422. None of them is stored.
+2. The first charge puts the business on Growth. Sent again, it is acknowledged as a duplicate, and under a new event id it is still recorded once.
+3. Renewals arrive out of order: the later period is kept, and the older renewal, delivered twice at the same moment, is recorded once.
+4. A failed charge older than the last payment is ignored. A newer one moves the subscription to past due, and the retry's payment makes it active again. A late "retries used up" event changes nothing.
+5. A renewal whose webhook never came is recorded by the reconciliation, and the webhook arriving later changes nothing.
+
 ## Branding
 
 `/settings/branding` (FR-BA-03) needs `business_admin.settings.view` to see and `business_admin.settings.update` to change. It covers the app name, main and accent colours, customer theme, email sender name, invoice footer, logo and favicon.
