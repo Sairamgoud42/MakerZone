@@ -6,9 +6,11 @@ import { Suspense, type ReactNode } from "react";
 import { isAppError } from "@/lib/errors";
 import {
   getEntitlements,
+  getMessagingCredits,
   getSubscription,
   getTenant,
   type AdminEntitlements,
+  type AdminMessagingCredits,
   type AdminSubscription,
   type TenantDetail,
 } from "@/modules/saas/server";
@@ -16,6 +18,7 @@ import {
 import { StatusBadge } from "../../_components/status-badge";
 import { dateTime, humanise } from "../../_lib/format";
 import { requireAdminPage } from "../../_lib/require-admin";
+import { CreditsPanel } from "./credits-panel";
 import { StatusActions } from "./status-actions";
 import { EntitlementsPanel } from "./entitlements-panel";
 import { SubscriptionPanel } from "./subscription-panel";
@@ -50,11 +53,13 @@ function Detail({
   t,
   sub,
   entitlements,
+  credits,
   canChange,
 }: {
   t: TenantDetail;
   sub: AdminSubscription;
   entitlements: AdminEntitlements;
+  credits: AdminMessagingCredits;
   canChange: boolean;
 }) {
   const address = Object.values(t.tenant.address).filter(Boolean).join(", ");
@@ -106,6 +111,8 @@ function Detail({
         <SubscriptionPanel tenantId={t.tenant.id} data={sub} canChange={canChange} />
 
         <EntitlementsPanel tenantId={t.tenant.id} data={entitlements} canChange={canChange} />
+
+        <CreditsPanel tenantId={t.tenant.id} data={credits} canChange={canChange} />
 
         <Section title="Team">
           <Facts
@@ -177,11 +184,13 @@ async function Business({ params }: { params: Promise<{ id: string }> }) {
   let tenant: TenantDetail;
   let sub: AdminSubscription;
   let entitlements: AdminEntitlements;
+  let credits: AdminMessagingCredits;
   try {
-    [tenant, sub, entitlements] = await Promise.all([
+    [tenant, sub, entitlements, credits] = await Promise.all([
       getTenant(ctx.client, id),
       getSubscription(ctx.client, id),
       getEntitlements(ctx.client, id),
+      getMessagingCredits(ctx.client, id),
     ]);
   } catch (error) {
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
@@ -192,6 +201,7 @@ async function Business({ params }: { params: Promise<{ id: string }> }) {
       t={tenant}
       sub={sub}
       entitlements={entitlements}
+      credits={credits}
       canChange={ctx.role === "super_admin"}
     />
   );

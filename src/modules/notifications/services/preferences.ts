@@ -57,6 +57,11 @@ export interface ChannelSetting {
   /** The platform can send on it (SMS, WhatsApp: the provider is set up). */
   available: boolean;
   updatedAt: string | null;
+  /**
+   * SMS, WhatsApp (Task 10.5): messages sent this month, the month's allowance
+   * (null: no limit) and the credits used after it. Email: null (not metered).
+   */
+  usage: { used: number; allowance: number | null; credits: number } | null;
 }
 
 const settingsSchema = z.array(
@@ -65,6 +70,9 @@ const settingsSchema = z.array(
     enabled: z.boolean(),
     reminders_ready: z.boolean(),
     updated_at: z.string().nullable(),
+    used: z.number().nullable().default(null),
+    allowance: z.number().nullable().default(null),
+    credits: z.number().nullable().default(null),
   }),
 );
 
@@ -83,6 +91,10 @@ export async function getNotificationSettings(
     remindersReady: row.reminders_ready,
     available: available(row.channel),
     updatedAt: row.updated_at,
+    usage:
+      row.channel === "email"
+        ? null
+        : { used: row.used ?? 0, allowance: row.allowance, credits: row.credits ?? 0 },
   }));
 }
 

@@ -42,6 +42,10 @@ import {
   DELETE as overrideRouteDelete,
   PUT as overrideRoutePut,
 } from "@/app/api/v1/admin/tenants/[id]/limit-overrides/[metric]/route";
+import {
+  GET as creditsRoute,
+  POST as grantCreditsRoute,
+} from "@/app/api/v1/admin/tenants/[id]/messaging-credits/route";
 import { GET as adminTenant } from "@/app/api/v1/admin/tenants/[id]/route";
 import { PUT as addonRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/addons/[module]/route";
 import { POST as assignRoute } from "@/app/api/v1/admin/tenants/[id]/subscription/assign/route";
@@ -51,6 +55,7 @@ import { GET as subscriptionRoute } from "@/app/api/v1/admin/tenants/[id]/subscr
 import { GET as adminTenants } from "@/app/api/v1/admin/tenants/route";
 import { GET as listBranches, POST as createBranch } from "@/app/api/v1/branches/route";
 import { GET as meContext } from "@/app/api/v1/me/context/route";
+import { GET as notificationSettings } from "@/app/api/v1/notification-settings/route";
 import type { Database } from "@/types/database";
 
 import {
@@ -498,6 +503,61 @@ describe.skipIf(!INTEGRATION)("Super Admin API access (local Supabase)", () => {
     expect(
       (await call(entitlementsRoute, "/api", { token: admin.token, params: { id } })).status,
     ).toBe(403);
+  });
+
+  // Task 10.5
+  it("adds SMS credits the business sees, and never takes it below 0", async () => {
+    const owner = await createUser("credited");
+    const provisioned = await userClient(owner.token).rpc("provision_tenant", {
+      p_slug: slug("credited"),
+      p_legal_name: "Credited Pvt Ltd",
+      p_display_name: "Credited",
+      p_business_type: "salon",
+    });
+    expect(provisioned.error).toBeNull();
+    const id = provisioned.data!;
+    const grant = (body: Record<string, unknown>, token = aal2Token) =>
+      call(grantCreditsRoute, "/api", { token, method: "POST", params: { id }, body });
+
+    const added = await grant({ channel: "sms", amount: 100, reason: "Paid by bank transfer" });
+    expect(added.status).toBe(200);
+    expect(added.json).toEqual({ data: { balance: 100 } });
+    const tooMany = await grant({ channel: "sms", amount: -101, reason: "Correction" });
+    expect(tooMany.status).toBe(422);
+    expect(tooMany.json.error).toMatchObject({ code: "VALIDATION_FAILED" });
+    expect((await grant({ channel: "sms", amount: 0, reason: "Nothing" })).status).toBe(422);
+    expect((await grant({ channel: "sms", amount: 5, reason: "No MFA" }, admin.token)).status).toBe(
+      403,
+    );
+
+    const credits = await call(creditsRoute, "/api", { token: aal2Token, params: { id } });
+    expect(credits.status).toBe(200);
+    expect(credits.json.data).toMatchObject({
+      balances: [
+        { channel: "sms", balance: 100, usedThisMonth: 0 },
+        { channel: "whatsapp", balance: 0, usedThisMonth: 0, updatedAt: null },
+      ],
+      grants: [
+        {
+          channel: "sms",
+          amount: 100,
+          balanceAfter: 100,
+          reason: "Paid by bank transfer",
+          by: admin.email,
+        },
+      ],
+    });
+
+    // Starter includes no SMS: the credits are all the business can send.
+    const settings = await call(notificationSettings, "/api/v1/notification-settings", {
+      token: owner.token,
+      tenantId: id,
+    });
+    expect((settings.json.data as { usage: unknown }[]).map((s) => s.usage)).toEqual([
+      null,
+      { used: 0, allowance: 0, credits: 100 },
+      { used: 0, allowance: 0, credits: 0 },
+    ]);
   });
 
   // Task 4.8

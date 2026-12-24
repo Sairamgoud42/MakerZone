@@ -6,6 +6,8 @@
  * something). Each notification is independent: a failure is recorded with
  * fail_notification() (retry with backoff, dead letter at the end) and never
  * stops the batch. Concurrent runs are safe: claim_notifications() locks rows.
+ * An SMS or WhatsApp message is paid for right before it goes to the provider
+ * (charge_message: the month's allowance, else a credit; Task 10.5).
  */
 import "server-only";
 
@@ -58,6 +60,30 @@ const permanent = (err: unknown): boolean =>
 /** Our locale ("en", "en-IN") as a WhatsApp language code ("en", "en_IN"). */
 const whatsAppLanguage = (locale: string) => locale.replace("-", "_");
 
+const chargeSchema = z.object({
+  charged: z.boolean(),
+  reason: z.enum(["subscription", "allowance"]).optional(),
+});
+
+/**
+ * Pays for an SMS or WhatsApp message (Task 10.5): the month's allowance, else
+ * a credit. Charged once per message (a retry reuses it) and given back when
+ * it is never sent. Nothing left to pay with: not sent (the owners are told).
+ */
+async function chargeMessage(id: string, channel: "SMS" | "WhatsApp"): Promise<void> {
+  const { data, error } = await getSupabaseAdminClient().rpc("charge_message", {
+    p_notification_id: id,
+  });
+  if (error) throw new Error(`charge_message: ${error.message}`);
+  const charge = chargeSchema.parse(data);
+  if (charge.charged) return;
+  throw new PermanentError(
+    charge.reason === "subscription"
+      ? `${channel} is paused: the business's subscription isn't active`
+      : `${channel} is paused: this month's ${channel} messages are used up and there are no credits left`,
+  );
+}
+
 /** SMS and WhatsApp: a registered template, sent to the recipient's phone. */
 async function sendMessage(
   notification: Claimed & { template: NonNullable<Claimed["template"]> },
@@ -72,6 +98,7 @@ async function sendMessage(
     );
   }
   const { text, parameters } = renderMessage(notification.template, variables);
+  await chargeMessage(notification.id, channel);
 
   const { id } =
     notification.channel === "sms"

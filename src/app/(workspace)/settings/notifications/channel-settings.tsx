@@ -12,6 +12,27 @@ export interface ChannelRow {
   enabled: boolean;
   remindersReady: boolean;
   available: boolean;
+  /** SMS, WhatsApp: this month's messages, the allowance (null: no limit) and credits. */
+  usage?: { used: number; allowance: number | null; credits: number } | null;
+}
+
+const count = (n: number) => n.toLocaleString("en-IN");
+
+/** What the business has left on a paid channel this month (Task 10.5). */
+export function usageText(usage: NonNullable<ChannelRow["usage"]>): string {
+  const { used, allowance, credits } = usage;
+  const left = `${count(credits)} ${credits === 1 ? "credit" : "credits"} left`;
+  if (allowance === null) return `This month: ${count(used)} sent. Your plan has no limit.`;
+  if (allowance === 0) {
+    return credits > 0
+      ? `Not included in your plan: ${left}.`
+      : "Not included in your plan, and no credits: these messages aren't sent.";
+  }
+  const included = `This month: ${count(Math.min(used, allowance))} of ${count(allowance)} included`;
+  if (used >= allowance && credits === 0) {
+    return `${included}, and no credits left: these messages are paused until next month.`;
+  }
+  return `${included} · ${left}`;
 }
 
 const DESCRIPTION: Record<CustomerChannel, string> = {
@@ -79,6 +100,11 @@ export function ChannelSettings({
                   <> Appointment reminders wait for their template to be approved.</>
                 )}
               </p>
+              {row.usage && (
+                <p id={`${id}-usage`} className="text-sm">
+                  {usageText(row.usage)}
+                </p>
+              )}
             </div>
           </li>
         );

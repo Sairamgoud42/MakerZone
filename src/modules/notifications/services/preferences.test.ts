@@ -16,8 +16,24 @@ vi.mock("@/services/messaging", () => ({ messagingAvailable: vi.fn() }));
 
 const SETTINGS = [
   { channel: "email", enabled: true, reminders_ready: true, updated_at: null },
-  { channel: "sms", enabled: false, reminders_ready: true, updated_at: null },
-  { channel: "whatsapp", enabled: false, reminders_ready: false, updated_at: null },
+  {
+    channel: "sms",
+    enabled: false,
+    reminders_ready: true,
+    updated_at: null,
+    used: 120,
+    allowance: 500,
+    credits: 40,
+  },
+  {
+    channel: "whatsapp",
+    enabled: false,
+    reminders_ready: false,
+    updated_at: null,
+    used: 0,
+    allowance: null,
+    credits: 0,
+  },
 ];
 
 /** rpc() answers per function; from() returns `rows` for any filter chain. */
@@ -45,14 +61,30 @@ describe("business channels", () => {
     vi.mocked(messagingAvailable).mockImplementation((channel) => channel === "sms");
     const c = client({ notification_settings: { data: SETTINGS, error: null } });
     expect(await getNotificationSettings(c.client, "t-1")).toEqual([
-      { channel: "email", enabled: true, remindersReady: true, available: true, updatedAt: null },
-      { channel: "sms", enabled: false, remindersReady: true, available: true, updatedAt: null },
+      {
+        channel: "email",
+        enabled: true,
+        remindersReady: true,
+        available: true,
+        updatedAt: null,
+        usage: null,
+      },
+      {
+        channel: "sms",
+        enabled: false,
+        remindersReady: true,
+        available: true,
+        updatedAt: null,
+        // What it has left this month (Task 10.5).
+        usage: { used: 120, allowance: 500, credits: 40 },
+      },
       {
         channel: "whatsapp",
         enabled: false,
         remindersReady: false,
         available: false,
         updatedAt: null,
+        usage: { used: 0, allowance: null, credits: 0 },
       },
     ]);
   });

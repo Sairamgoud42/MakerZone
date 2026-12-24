@@ -28,9 +28,14 @@ const base = {
   branding: { business_name: "Glow", primary_colour: null, email_from_name: null },
 };
 
-function respond(claimed: unknown[], failStatus = "queued") {
+function respond(
+  claimed: unknown[],
+  failStatus = "queued",
+  charge: Record<string, unknown> = { charged: true, to: "allowance" },
+) {
   rpc.mockImplementation(async (fn: string) => {
     if (fn === "claim_notifications") return { data: claimed, error: null };
+    if (fn === "charge_message") return { data: charge, error: null };
     if (fn === "fail_notification") return { data: failStatus, error: null };
     return { data: null, error: null };
   });
@@ -153,6 +158,36 @@ describe("dispatchNotifications", () => {
       p_id: "n-2",
       p_provider_message_id: "wamid.1",
     });
+    // Each was paid for first (Task 10.5).
+    expect(rpc).toHaveBeenCalledWith("charge_message", { p_notification_id: "n-1" });
+    expect(rpc).toHaveBeenCalledWith("charge_message", { p_notification_id: "n-2" });
+  });
+
+  it("doesn't send what the business can't pay for", async () => {
+    respond([{ ...message, id: "n-1", channel: "sms", template: reminder("65f1c0ffee") }], "dead", {
+      charged: false,
+      reason: "allowance",
+    });
+    await expect(dispatchNotifications()).resolves.toMatchObject({ sent: 0, dead: 1 });
+    expect(sendSms).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("fail_notification", {
+      p_id: "n-1",
+      p_error: "SMS is paused: this month's SMS messages are used up and there are no credits left",
+      p_permanent: true,
+    });
+
+    respond(
+      [{ ...message, id: "n-2", channel: "whatsapp", template: reminder("appointment_reminder") }],
+      "dead",
+      { charged: false, reason: "subscription" },
+    );
+    await dispatchNotifications();
+    expect(sendWhatsApp).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("fail_notification", {
+      p_id: "n-2",
+      p_error: "WhatsApp is paused: the business's subscription isn't active",
+      p_permanent: true,
+    });
   });
 
   it("gives up at once without a phone number or a registered template", async () => {
@@ -178,6 +213,8 @@ describe("dispatchNotifications", () => {
     });
     expect(sendSms).not.toHaveBeenCalled();
     expect(sendWhatsApp).not.toHaveBeenCalled();
+    // Nothing is charged for a message that can't be sent anyway.
+    expect(rpc).not.toHaveBeenCalledWith("charge_message", expect.anything());
   });
 
   it("gives up when a provider refuses the message for good, and retries otherwise", async () => {

@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiFetch } from "@/lib/query";
 
-import { ChannelSettings, type ChannelRow } from "./channel-settings";
+import { ChannelSettings, usageText, type ChannelRow } from "./channel-settings";
 
 vi.mock("@/lib/query", async (original) => ({
   ...(await original<typeof import("@/lib/query")>()),
@@ -74,6 +74,42 @@ describe("ChannelSettings", () => {
     fireEvent.click(box("Email"));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This business is not active."));
     expect(box("Email").checked).toBe(true);
+  });
+
+  it("shows what SMS and WhatsApp have left this month", () => {
+    withQueries(
+      <ChannelSettings
+        tenantId="t-1"
+        canEdit
+        initial={[
+          ROWS[0]!,
+          { ...ROWS[1]!, usage: { used: 120, allowance: 500, credits: 40 } },
+          { ...ROWS[2]!, usage: { used: 0, allowance: 0, credits: 0 } },
+        ]}
+      />,
+    );
+    expect(document.getElementById("channel-sms-usage")?.textContent).toBe(
+      "This month: 120 of 500 included · 40 credits left",
+    );
+    expect(document.getElementById("channel-whatsapp-usage")?.textContent).toBe(
+      "Not included in your plan, and no credits: these messages aren't sent.",
+    );
+    expect(document.getElementById("channel-email-usage")).toBeNull();
+  });
+
+  it("says when a channel is paused, and when there is no limit", () => {
+    expect(usageText({ used: 512, allowance: 500, credits: 0 })).toBe(
+      "This month: 500 of 500 included, and no credits left: these messages are paused until next month.",
+    );
+    expect(usageText({ used: 512, allowance: 500, credits: 1 })).toBe(
+      "This month: 500 of 500 included · 1 credit left",
+    );
+    expect(usageText({ used: 2500, allowance: null, credits: 0 })).toBe(
+      "This month: 2,500 sent. Your plan has no limit.",
+    );
+    expect(usageText({ used: 0, allowance: 0, credits: 1200 })).toBe(
+      "Not included in your plan: 1,200 credits left.",
+    );
   });
 
   it("is read-only without the permission", () => {

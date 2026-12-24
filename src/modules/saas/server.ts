@@ -54,6 +54,11 @@ export {
   type AdminSubscription,
 } from "./services/subscriptions";
 export {
+  getMessagingCredits,
+  grantMessagingCredits,
+  type AdminMessagingCredits,
+} from "./services/messaging-credits";
+export {
   getEntitlements,
   listUsageAlerts,
   removeLimitOverride,
