@@ -41,7 +41,13 @@ const RAZORPAY = "https://api.razorpay.com/v1";
 
 /** Razorpay, as far as deposits go: keys, orders, an order's payments. */
 const razorpay = {
-  orders: [] as { id: string; amount: number; currency: string; receipt: string }[],
+  orders: [] as {
+    id: string;
+    amount: number;
+    currency: string;
+    receipt: string;
+    notes: Record<string, string>;
+  }[],
   payments: [] as Record<string, unknown>[],
 };
 
@@ -122,6 +128,7 @@ describe.skipIf(!INTEGRATION)("booking deposits", () => {
           amount: number;
           currency: string;
           receipt: string;
+          notes: Record<string, string>;
         };
         const order = { id: `order_moss${razorpay.orders.length + 1}`, ...body };
         razorpay.orders.push(order);
@@ -239,7 +246,13 @@ describe.skipIf(!INTEGRATION)("booking deposits", () => {
       description: "Deposit for Cut",
     });
     expect(razorpay.orders).toEqual([
-      { id: "order_moss1", amount: 10000, currency: "INR", receipt: booking.deposit.id },
+      {
+        id: "order_moss1",
+        amount: 10000,
+        currency: "INR",
+        receipt: booking.deposit.id,
+        notes: { deposit_id: booking.deposit.id },
+      },
     ]);
 
     // Checkout says it's paid: not believed until Razorpay has the payment.

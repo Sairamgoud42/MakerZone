@@ -122,7 +122,7 @@ select throws_ok(
   '22023', 'the earliest booking must come before the latest', 'the window is not empty');
 select throws_ok(
   $$ select public.set_booking_policy(pg_temp.id('t1'), '{"deposit_type": "fixed"}') $$,
-  '22023', 'unknown field: deposit_type', 'deposits come later (FR-APT-16)');
+  '22023', 'deposit_value: enter an amount from 1 to 10,00,000', 'a fixed deposit needs its amount (FR-APT-16)');
 select throws_ok(
   $$ select public.set_booking_policy(pg_temp.id('t1'), '{"max_reschedules": 1}', pg_temp.id('old')) $$,
   '22023', 'choose an active branch of this business', 'only for an open branch');
