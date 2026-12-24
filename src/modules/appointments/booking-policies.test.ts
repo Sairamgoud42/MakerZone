@@ -64,6 +64,36 @@ describe("bookingPolicySchema", () => {
     expect(bookingPolicySchema.safeParse({ depositType: "fixed" }).success).toBe(false);
   });
 
+  it("takes a deposit: a fixed amount, or a whole percentage (Task 10.6)", () => {
+    expect(bookingPolicySchema.parse({ depositType: "fixed", depositValue: "199.50" })).toEqual({
+      depositType: "fixed",
+      depositValue: 199.5,
+    });
+    expect(bookingPolicySchema.parse({ depositType: "percent", depositValue: 25 })).toEqual({
+      depositType: "percent",
+      depositValue: 25,
+    });
+    // No deposit: the form's blank amount is left out.
+    expect(bookingPolicySchema.parse({ depositType: "none", depositValue: "" })).toEqual({
+      depositType: "none",
+    });
+    expect(messages(bookingPolicySchema.safeParse({ depositType: "fixed" }))).toEqual([
+      "depositValue: Enter the deposit amount.",
+    ]);
+    expect(
+      messages(bookingPolicySchema.safeParse({ depositType: "percent", depositValue: 12.5 })),
+    ).toEqual(["depositValue: Enter a whole percentage from 1 to 100."]);
+    expect(
+      messages(bookingPolicySchema.safeParse({ depositType: "percent", depositValue: 101 })),
+    ).toEqual(["depositValue: Enter a whole percentage from 1 to 100."]);
+    expect(
+      messages(bookingPolicySchema.safeParse({ depositType: "fixed", depositValue: 0.5 })),
+    ).toEqual(["depositValue: Enter at least 1."]);
+    expect(messages(bookingPolicySchema.safeParse({ depositType: "half" }))).toEqual([
+      "depositType: Choose no deposit, an amount or a percentage.",
+    ]);
+  });
+
   it("needs the earliest booking before the latest", () => {
     expect(
       messages(bookingPolicySchema.safeParse({ minAdvanceMin: 1440, maxAdvanceDays: 1 })),
@@ -141,6 +171,8 @@ describe("describing the rules", () => {
         slotIntervalMin: 30,
         reminderHours: 0,
         onlineBooking: true,
+        depositType: "none",
+        depositValue: 0,
       }),
     ).toEqual([
       "Customers can book online up to 1 day ahead.",
@@ -155,5 +187,19 @@ describe("describing the rules", () => {
     expect(describeBookingPolicy({ ...BOOKING_POLICY_DEFAULTS, reminderHours: 2 })[4]).toBe(
       "Customers get a reminder 2 hours before.",
     );
+    expect(
+      describeBookingPolicy({
+        ...BOOKING_POLICY_DEFAULTS,
+        depositType: "fixed",
+        depositValue: 200,
+      })[5],
+    ).toBe("A deposit of ₹200 (or the price, if less) is paid when booking online.");
+    expect(
+      describeBookingPolicy({
+        ...BOOKING_POLICY_DEFAULTS,
+        depositType: "percent",
+        depositValue: 25,
+      })[5],
+    ).toBe("A deposit of 25% of the price is paid when booking online.");
   });
 });

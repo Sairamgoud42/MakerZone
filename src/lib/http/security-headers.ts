@@ -9,8 +9,9 @@
  * Next.js CSP guide). Everything else is locked to the app itself and the
  * services it talks to: Supabase (API, Storage, Realtime), Sentry and, when
  * configured, Cloudflare Turnstile (the booking portal's CAPTCHA) and Razorpay
- * Checkout (paying for the subscription). React's escaping remains the first
- * defence against XSS; tenants can't add HTML.
+ * Checkout (paying for the subscription, and customers paying booking
+ * deposits). React's escaping remains the first defence against XSS; tenants
+ * can't add HTML.
  *
  * Each document keeps the headers it was loaded with through client-side
  * navigation, so these allowances are app-wide, not per page.
@@ -31,10 +32,10 @@ export interface SecurityHeaderOptions {
    */
   captcha?: boolean;
   /**
-   * RAZORPAY_KEY_ID is set: the subscription page loads Razorpay Checkout. Its
-   * script opens the payment form in a frame, reports to Razorpay, and some
-   * payment methods (netbanking, card checks) continue in a popup that must
-   * be able to report back, so popups keep their opener.
+   * Razorpay Checkout can load (the subscription page, the booking portal's
+   * deposits). Its script opens the payment form in a frame, reports to
+   * Razorpay, and some payment methods (netbanking, card checks) continue in
+   * a popup that must be able to report back, so popups keep their opener.
    */
   payments?: boolean;
 }

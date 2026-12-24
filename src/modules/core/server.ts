@@ -93,3 +93,9 @@ export {
   type TaxResult,
   type TaxSettings,
 } from "./services/tax";
+export {
+  connectPaymentAccount,
+  disconnectPaymentAccount,
+  getPaymentAccount,
+  hasPaymentAccount,
+} from "./services/payment-account";

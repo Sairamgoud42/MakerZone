@@ -6,6 +6,8 @@
  * The free times come from /api/public/booking/slots; the booking goes to
  * /api/public/booking, which checks every rule again. A time taken meanwhile
  * is refused there: the times are fetched again and the customer picks another.
+ * Where the business asks for a deposit (Task 10.6), it is paid right after
+ * booking (./deposit-payment).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -19,6 +21,7 @@ import { apiFetch, isApiError } from "@/lib/query";
 import {
   addDays,
   dayLabel,
+  depositFor,
   formatBookingDate,
   formatSlotTime,
   todayIn,
@@ -29,6 +32,8 @@ import {
   type PortalSlot,
 } from "@/modules/appointments";
 import { addressLines, formatMoney } from "@/modules/core";
+
+import { DepositPayment } from "./deposit-payment";
 
 const SELECT = "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm";
 const TEXTAREA =
@@ -139,6 +144,8 @@ export function BookingPortal({
       setBooked({ booking, branch: request.branch, service: request.service });
     },
     onError: (error) => {
+      // The booking wasn't kept (its deposit couldn't be paid): book anew.
+      if (isApiError(error) && error.code === "CONFLICT") idempotencyKey.current = null;
       if (isApiError(error) && error.code === "SLOT_UNAVAILABLE") {
         setStartAt("");
         void queryClient.invalidateQueries({ queryKey: ["portal-slots"] });
@@ -167,6 +174,8 @@ export function BookingPortal({
 
   if (booked) {
     const { booking } = booked;
+    const deposit = booking.deposit;
+    const kept = !deposit || deposit.status === "paid";
     return (
       <section
         aria-labelledby="booking-done"
@@ -174,7 +183,11 @@ export function BookingPortal({
         className="flex flex-col gap-3 rounded-xl border p-6"
       >
         <h2 id="booking-done" className="font-heading text-xl font-semibold">
-          Booking requested
+          {kept
+            ? "Booking requested"
+            : deposit.status === "pending"
+              ? "Pay the deposit to finish booking"
+              : "Booking not kept"}
         </h2>
         <p>
           {booked.service.name} on {formatBookingDate(booking.localStart.slice(0, 10))} at{" "}
@@ -186,10 +199,24 @@ export function BookingPortal({
             .filter(Boolean)
             .join(", ")}
         </p>
-        <p className="text-muted-foreground">
-          {business.name} will confirm it with you.
-          {email.trim() ? " We've emailed you the details." : ""}
-        </p>
+        {deposit && (
+          <DepositPayment
+            booking={booking}
+            autoOpen={deposit.status === "pending"}
+            prefill={{
+              name: name.trim() || undefined,
+              contact: phone.trim() || undefined,
+              email: email.trim() || undefined,
+            }}
+            onChange={(next) => setBooked((b) => (b ? { ...b, booking: next } : b))}
+          />
+        )}
+        {kept && (
+          <p className="text-muted-foreground">
+            {business.name} will confirm it with you.
+            {email.trim() ? " We've emailed you the details." : ""}
+          </p>
+        )}
         <Button
           variant="outline"
           className="self-start"
@@ -206,6 +233,7 @@ export function BookingPortal({
     );
   }
 
+  const depositDue = service ? depositFor(branch.deposit, service.price) : null;
   const ready =
     slot !== undefined &&
     name.trim() !== "" &&
@@ -450,6 +478,12 @@ export function BookingPortal({
           {formatMoney(service.price, business.currency)}
         </p>
       )}
+      {depositDue !== null && (
+        <p className="text-sm text-muted-foreground" data-testid="deposit-notice">
+          A deposit of {formatMoney(depositDue, business.currency)} is paid online when booking,
+          into {business.name}&apos;s account. The rest is paid at the appointment.
+        </p>
+      )}
       {book.error && (
         <p role="alert" className="text-sm text-destructive">
           {problem(book.error)}
@@ -457,7 +491,11 @@ export function BookingPortal({
       )}
 
       <Button type="submit" size="lg" className="self-start" disabled={!ready || book.isPending}>
-        {book.isPending ? "Sending…" : "Request booking"}
+        {book.isPending
+          ? "Sending…"
+          : depositDue !== null
+            ? `Book and pay ${formatMoney(depositDue, business.currency)}`
+            : "Request booking"}
       </Button>
     </form>
   );

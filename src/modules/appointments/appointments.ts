@@ -8,6 +8,8 @@ import { z } from "zod";
 
 import { billDiscountSchema, type InvoiceStatus } from "@/modules/core";
 
+import type { BookingDeposit } from "./deposits";
+
 export const APPOINTMENT_STATUSES = [
   "booked",
   "confirmed",
@@ -267,6 +269,8 @@ export interface Appointment {
   version: number;
   createdAt: string;
   lines: AppointmentLine[];
+  /** Booked online with a deposit to pay (Task 10.6); null: none. */
+  deposit: BookingDeposit | null;
 }
 
 /** The appointment's total price. */

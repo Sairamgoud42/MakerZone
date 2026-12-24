@@ -86,6 +86,21 @@ export {
   type BookingPolicyInput,
   type BookingPolicyRules,
 } from "./booking-policies";
+export {
+  DEPOSIT_HOLD_MINUTES,
+  DEPOSIT_STATUSES,
+  DEPOSIT_STATUS_LABEL,
+  DEPOSIT_TYPES,
+  MIN_DEPOSIT,
+  depositFor,
+  describeDeposit,
+  minutesLeft,
+  type BookingDeposit,
+  type DepositCheckout,
+  type DepositRule,
+  type DepositStatus,
+  type DepositType,
+} from "./deposits";
 export { groupSlotsByTime, slotTime, slotsQuerySchema, type Slot, type SlotsQuery } from "./slots";
 export {
   APPOINTMENT_SOURCES,

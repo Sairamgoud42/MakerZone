@@ -1,7 +1,8 @@
 /**
  * Razorpay (§16.3): the REST API for plans, subscriptions (and their paid
  * invoices), payments and refunds, and its signatures. Plain fetch with the
- * key pair (Basic auth); no SDK.
+ * key pair (Basic auth); no SDK. A business's own account (Task 10.6) takes
+ * one-off payments through orders (razorpayCollections).
  *
  * Signatures are HMAC-SHA256, hex, compared in constant time:
  *   webhook   the raw request body, with the webhook secret (X-Razorpay-Signature)
@@ -15,11 +16,13 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 import {
   PaymentProviderError,
+  type CollectionAccount,
   type CreatePlanInput,
   type CreateSubscriptionInput,
   type PaymentProvider,
   type ProviderCharge,
   type ProviderEvent,
+  type ProviderOrder,
   type ProviderPayment,
   type ProviderRefund,
   type ProviderSubscription,
@@ -121,6 +124,15 @@ export function toCharge(entity: Entity): ProviderCharge | null {
   };
 }
 
+export function toOrder(entity: Entity): ProviderOrder {
+  return {
+    id: required(entity, "id", "order"),
+    amountMinor: count(entity.amount) ?? 0,
+    currency: text(entity.currency) ?? "INR",
+    status: required(entity, "status", "order"),
+  };
+}
+
 function toRefund(entity: Entity): ProviderRefund {
   return {
     id: required(entity, "id", "refund"),
@@ -187,7 +199,8 @@ export function razorpayWebhooks(webhookSecret: string): WebhookReceiver {
 
 // ── The API ────────────────────────────────────────────────────────────────
 
-export function razorpayProvider(config: RazorpayConfig): PaymentProvider {
+/** A call to the API with the key pair; Razorpay's refusals as PaymentProviderError. */
+function razorpayClient(config: RazorpayConfig) {
   const baseUrl = config.baseUrl ?? API_URL;
   const fetchImpl = config.fetch ?? fetch;
   const authorization = `Basic ${Buffer.from(`${config.keyId}:${config.keySecret}`).toString("base64")}`;
@@ -230,6 +243,14 @@ export function razorpayProvider(config: RazorpayConfig): PaymentProvider {
     return data;
   }
 
+  return call;
+}
+
+const items = (list: Entity): Entity[] =>
+  Array.isArray(list.items) ? (list.items as Entity[]) : [];
+
+export function razorpayProvider(config: RazorpayConfig): PaymentProvider {
+  const call = razorpayClient(config);
   const seconds = (at: Date) => Math.floor(at.getTime() / 1000);
 
   return {
@@ -285,13 +306,12 @@ export function razorpayProvider(config: RazorpayConfig): PaymentProvider {
           count: String(PAGE_SIZE),
           skip: String(page * PAGE_SIZE),
         });
-        const list = await call("GET", `/invoices?${query}`);
-        const items = Array.isArray(list.items) ? (list.items as Entity[]) : [];
-        for (const item of items) {
+        const listed = items(await call("GET", `/invoices?${query}`));
+        for (const item of listed) {
           const charge = toCharge(item);
           if (charge) charges.push(charge);
         }
-        if (items.length < PAGE_SIZE) break;
+        if (listed.length < PAGE_SIZE) break;
       }
       const at = (charge: ProviderCharge) => (charge.paidAt ?? charge.periodStart)?.getTime() ?? 0;
       return charges.sort((a, b) => at(a) - at(b));
@@ -312,12 +332,72 @@ export function razorpayProvider(config: RazorpayConfig): PaymentProvider {
 
     async listRefunds(paymentId) {
       const list = await call("GET", `/payments/${encodeURIComponent(paymentId)}/refunds`);
-      const items = Array.isArray(list.items) ? (list.items as Entity[]) : [];
-      return items.map(toRefund);
+      return items(list).map(toRefund);
     },
 
     verifyCheckout({ subscriptionId, paymentId, signature }) {
       return validSignature(`${paymentId}|${subscriptionId}`, signature, config.keySecret);
+    },
+  };
+}
+
+/**
+ * A business's own Razorpay account (Task 10.6): orders its customers pay
+ * once (deposits), their payments and refunds. The money goes to the
+ * business, never through the platform.
+ */
+export function razorpayCollections(config: RazorpayConfig): CollectionAccount {
+  const call = razorpayClient(config);
+  const payment = (id: string) => `/payments/${encodeURIComponent(id)}`;
+
+  return {
+    provider: "razorpay",
+    publicKey: config.keyId,
+
+    // Any authenticated call will do: listing one order needs no setup.
+    async verifyKeys() {
+      try {
+        await call("GET", "/orders?count=1");
+        return true;
+      } catch (error) {
+        if (error instanceof PaymentProviderError && error.status === 401) return false;
+        throw error;
+      }
+    },
+
+    async createOrder(input) {
+      return toOrder(
+        await call("POST", "/orders", {
+          amount: input.amountMinor,
+          currency: input.currency,
+          receipt: input.receipt,
+          ...(input.notes ? { notes: input.notes } : {}),
+        }),
+      );
+    },
+
+    async listOrderPayments(orderId) {
+      const list = await call("GET", `/orders/${encodeURIComponent(orderId)}/payments`);
+      return items(list).map(toPayment);
+    },
+
+    async capturePayment(paymentId, amountMinor, currency) {
+      return toPayment(
+        await call("POST", `${payment(paymentId)}/capture`, { amount: amountMinor, currency }),
+      );
+    },
+
+    async refund(paymentId, input = {}) {
+      return toRefund(
+        await call("POST", `${payment(paymentId)}/refund`, {
+          ...(input.amountMinor === undefined ? {} : { amount: input.amountMinor }),
+          ...(input.notes ? { notes: input.notes } : {}),
+        }),
+      );
+    },
+
+    async listRefunds(paymentId) {
+      return items(await call("GET", `${payment(paymentId)}/refunds`)).map(toRefund);
     },
   };
 }

@@ -873,21 +873,23 @@ How far ahead customers can book online, until when they can cancel or move a bo
 | `PUT /api/v1/booking-policies/{business \| branchId}` | change any rules (a new version); the rest stay as they are in force there |
 | `DELETE /api/v1/booking-policies/{branchId}`          | the branch follows the business's rules again (204)                        |
 
-| Rule                    | Means                                                                         | Built-in |
-| ----------------------- | ----------------------------------------------------------------------------- | -------- |
-| `minAdvanceMin`         | online bookings start at least this many minutes from now                     | 60       |
-| `maxAdvanceDays`        | … and at most this many days ahead (1–365)                                    | 60       |
-| `cancelCutoffHours`     | customers can cancel until this many hours before the start                   | 24       |
-| `rescheduleCutoffHours` | customers can move a booking until this many hours before                     | 24       |
-| `maxReschedules`        | moves allowed per booking (0: never)                                          | 2        |
-| `slotIntervalMin`       | start times offered every 5, 10, 15, 20, 30 or 60 minutes                     | 15       |
-| `reminderHours`         | customers get a reminder this many hours before (0: none, at most 168)        | 24       |
-| `onlineBooking`         | customers can book on the business's site ([booking portal](#booking-portal)) | off      |
+| Rule                    | Means                                                                                                | Built-in |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- | -------- |
+| `minAdvanceMin`         | online bookings start at least this many minutes from now                                            | 60       |
+| `maxAdvanceDays`        | … and at most this many days ahead (1–365)                                                           | 60       |
+| `cancelCutoffHours`     | customers can cancel until this many hours before the start                                          | 24       |
+| `rescheduleCutoffHours` | customers can move a booking until this many hours before                                            | 24       |
+| `maxReschedules`        | moves allowed per booking (0: never)                                                                 | 2        |
+| `slotIntervalMin`       | start times offered every 5, 10, 15, 20, 30 or 60 minutes                                            | 15       |
+| `reminderHours`         | customers get a reminder this many hours before (0: none, at most 168)                               | 24       |
+| `onlineBooking`         | customers can book on the business's site ([booking portal](#booking-portal))                        | off      |
+| `depositType`           | online bookings pay a deposit: `none`, `fixed` or `percent` ([deposits](#booking-deposits-task-106)) | none     |
+| `depositValue`          | fixed: the amount (at most the price, 1 to 10,00,000); percent: 1 to 100 (whole); none: 0            | 0        |
 
 - **Where they come from:** a branch's own rules, else the business's, else the built-in ones (`BOOKING_POLICY_DEFAULTS`, the same as `app_private.default_booking_policy`). `effectiveBookingPolicy(policies, branchId)` and `app_private.effective_booking_policy(tenant, branch)` answer that.
 - **Versioned:** a change adds a version and marks the old one superseded; versions are never edited or deleted. Appointments (7.6) will point at the version they were booked under, so later changes don't move a customer's cut-off. Saving the same rules adds nothing. The reminder is the exception: a new `reminderHours` moves (or, for 0, cancels) the reminders of upcoming appointments where it is in force, as does a branch going back to the business's rules.
 - **Who changes them:** `appointments.booking_policy.manage`: the business's rules need all branches; a branch's need that branch (Owner and Admin; an Admin limited to some branches sets theirs). Every member reads them.
-- **Where they apply:** online bookings and customers' own changes (slot engine 7.5, status flows 7.8, booking portal 7.11). Staff booking at the desk aren't held to the lead time or window. Deposits and refund rules come with FR-APT-16.
+- **Where they apply:** online bookings and customers' own changes (slot engine 7.5, status flows 7.8, booking portal 7.11). Staff booking at the desk aren't held to the lead time or window. Deposits: see [booking deposits](#booking-deposits-task-106); refund rules come with Task 10.7.
 - **Storage:** `booking_policies` (one current version per business or branch: `booking_policies_current_key`). Written only by `set_booking_policy(tenant, {...}, branch?)` and `clear_booking_policy(tenant, branch)`, which audit `booking_policy.changed` / `cleared`.
 
 ## Free times (slot engine)
@@ -957,11 +959,12 @@ The **Calendar** page (`/calendar`, FR-APT-11) shows a branch's appointments on 
 
 Customers book one service on the business's own site, without an account (FR-APT-13, task 7.11). Code: `src/modules/appointments` (`portal.ts`, `services/portal.ts`), the adapters `src/services/captcha` (Cloudflare Turnstile) and `src/services/rate-limit`, and migration `20261210090000_booking_portal`. Pages: `/book` on the business's site (`src/app/sites/[slug]/book`), linked from its home page while it takes bookings online.
 
-| Endpoint                                                            | Does                                                                                                                                                                             |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/public/booking`                                           | `{ data: { name, currency, branches: [{ id, name, address, phone, timeZone, services: [{ id, name, description, category, durationMin, price, staff }] }] } }`; 404 when closed  |
-| `GET /api/public/booking/slots?branchId=&serviceId=&date=&staffId=` | `{ data: [{ startAt, localStart }] }`: each free start time once (anyone, or that staff member)                                                                                  |
-| `POST /api/public/booking`                                          | `{ branchId, serviceId, staffId?, startAt, name, phone, email?, notes?, idempotencyKey?, captchaToken? }`; 201 `{ data: { id, status, startAt, endAt, localStart, staffName } }` |
+| Endpoint                                                            | Does                                                                                                                                                                                                |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/public/booking`                                           | `{ data: { name, currency, branches: [{ id, name, address, phone, timeZone, services: [{ id, name, description, category, durationMin, price, staff }] }] } }`; 404 when closed                     |
+| `GET /api/public/booking/slots?branchId=&serviceId=&date=&staffId=` | `{ data: [{ startAt, localStart }] }`: each free start time once (anyone, or that staff member)                                                                                                     |
+| `POST /api/public/booking`                                          | `{ branchId, serviceId, staffId?, startAt, name, phone, email?, notes?, idempotencyKey?, captchaToken? }`; 201 `{ data: { id, status, startAt, endAt, localStart, staffName, deposit, checkout } }` |
+| `POST /api/public/booking/{id}/deposit`                             | after paying: the booking as it now is (Razorpay asked); see [deposits](#booking-deposits-task-106)                                                                                                 |
 
 - **The page:** the customer picks a branch (when there are several), a service (by category, with its length and price), a staff member or "Anyone available", a day and one of the free times (fetched for that day; times are the branch's own). Then their name, phone number, and optionally an email address and a note, and **Request booking**. A time taken meanwhile: the message, the times fetched again, and the customer picks another. Then "Booking requested" with the day, time and who. The business's colour is used. Without online booking the page says so.
 - **Where:** only on a business's own host (`<slug>.<platform>` or a verified custom domain). The business is the one the proxy resolved from the host (`x-mz-site-tenant-id`), never one named in the request. Anywhere else the endpoints answer 404.
@@ -971,6 +974,32 @@ Customers book one service on the business's own site, without an account (FR-AP
 - **The customer:** the business's customer with that phone number, left as they are. A different name or email address typed goes into the appointment's notes, so the desk sees who booked. Otherwise a new customer (`source: booking`), with the email address unless another customer has it. Over the plan's customers or appointments per month: 402, "This business can't take online bookings right now".
 - **Abuse:** a Turnstile CAPTCHA (when `TURNSTILE_SECRET_KEY` is set; the page shows the widget when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set, and the CSP allows Cloudflare's script and frame only then) and rate limits counted in the database: 300 reads per IP per 10 minutes; 10 bookings per IP per hour, 5 per phone number per day and 60 per business per hour (`429 RATE_LIMITED` with `Retry-After`). Phone OTP comes with SMS (Phase 10). `idempotencyKey` makes a retry return the first booking.
 - **Storage:** `portal_business`, `portal_slots` and `portal_book` (security definer, executable by the service role only, so the checks above can't be skipped through the Data API), `take_rate_limits` and `app_private.rate_limit_hits` (hashed keys). Booking is audited as the system (`appointment.created`, `customer.created`, with the customer's IP).
+
+### Booking deposits (Task 10.6)
+
+A business can ask customers who book online to pay a deposit (FR-APT-16). The money goes into the business's **own Razorpay account**: MakerZone never holds it (plan §34 A8, question 5: the business's own keys first, Razorpay Route maybe later). Code: `src/modules/appointments` (`deposits.ts`, `services/deposits.ts`), `src/modules/core` (`payment-account.ts`, `services/payment-account.ts`), `razorpayCollections` in `src/services/payments`, and migration `20261230090000_booking_deposits`. Pages: **Settings → Online payments** (`/settings/payments`) and the deposit fields in **Booking rules**.
+
+| Endpoint                                | Who                              | Does                                                                                                                                                          |
+| --------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/payment-account`           | `business_admin.settings.view`   | `{ provider, keyId, mode: test \| live, connectedAt }` or `null`                                                                                              |
+| `PUT /api/v1/payment-account`           | `business_admin.settings.manage` | `{ keyId, keySecret }`: tried with Razorpay first (422 when refused, 409 when Razorpay can't be reached; 10 tries per hour), then saved, replacing any before |
+| `DELETE /api/v1/payment-account`        | `business_admin.settings.manage` | 204; 409 while booking rules ask for deposits or a deposit is being paid                                                                                      |
+| `POST /api/public/booking/{id}/deposit` | anyone, on the business's host   | asks Razorpay about the booking's deposit: `{ data: booking }` with `checkout` while still to pay; 120 per IP and 30 per booking per 10 minutes               |
+| `GET /api/internal/bookings/deposits`   | the scheduler (`CRON_SECRET`)    | the deposit job, **every 5 minutes**: `{ checked, paid, expired, refunded, failed }`                                                                          |
+
+- **The account:** the owner (or an Admin) types the key id and key secret from Razorpay (**Account & Settings → API keys**). Test keys take test payments only. The secret is kept in **Supabase Vault** (`tenant_payment_accounts.key_secret_id`): members never read it, not even its id, and the API never sends it back. Only the server reads it (`payment_account_credentials`, service role) to call Razorpay. Connecting and disconnecting are audited (`payment_account.connected` / `disconnected`, without the secret). Disconnecting deletes the Vault secret.
+- **The rule:** in the booking rules, for the business or a branch: a fixed amount (at most the service's price) or a whole percentage of the price. Under ₹1 (Razorpay's least) nothing is asked for. Turning a deposit on needs a connected account (409 "Deposits need a Razorpay account").
+- **Booking:** the portal shows "A deposit of ₹150 is paid online when booking" and **Book and pay ₹150**. The booking is made as before (`booked`, its time taken) with a deposit to pay within **15 minutes** (`appointment_deposits`, `pending`). The answer carries what Razorpay Checkout opens with: the business's key id and an order in its account, made once (`set_deposit_order` keeps the first). Checkout opens straight away, filled in with what the customer typed. If the order can't be made, the hold is released and the customer is told online payment isn't available (409).
+- **Paid?** The app never takes the browser's word. After Checkout, the page asks `POST /api/public/booking/{id}/deposit`, and the server lists the order's payments at Razorpay. An authorized payment is captured. `settle_deposit` records it: the amount and currency must be the deposit's. Then, and only then, the business is told (`booking.online`) and the customer emailed (`booking.received`), audited as `appointment.deposit_paid`. A second payment, or one of another amount, is refunded in full.
+- **Not paid in time:** the job (or the next check) expires the deposit. A booking still only booked is **cancelled** ("The deposit wasn't paid in time.", by the system), so its time is free again. One the business confirmed meanwhile is kept, and a later payment counts. A payment that comes after the cancellation is **refunded in full** and the customer emailed (`booking.deposit_refunded`). Expired deposits are asked about hourly for a day.
+- **No webhooks** from businesses' accounts: the job and the page's check are enough, and each step is idempotent (an existing refund is reused, never made twice).
+- **The calendar:** an appointment shows its deposit: to pay (until when), paid, not paid or refunded.
+- **The bill:** `invoice_appointment` takes a paid deposit off the appointment's bill: a payment `online` (provider `razorpay`, Razorpay's payment id as its reference, "Deposit paid online when booking"), up to the bill's total. If that payment is reversed and the appointment billed again, it comes off the new bill.
+- **The CSP** allows Razorpay Checkout everywhere now (a document keeps its CSP through client-side navigation, so it can't be only the pages that pay).
+- **Accepted for now:** an unpaid hold counts towards the month's appointments; a reminder could go out while a booking waits for its deposit (only for bookings within the reminder time).
+- **Open decisions:** refunds when a customer or the business cancels a paid booking come with Task 10.7 (until then the deposit stays paid). Razorpay Route (one platform account, payouts to businesses) instead of each business's own keys.
+
+Tests: `deposits.test.ts` (both), `portal.test.ts`, `booking-policies.test.ts`, `razorpay.test.ts`, pgTAP `080_booking_deposits` (privileges, Vault, the rules, booking, paying, expiry, late payments, refunds, the bill, who sees what) and the integration test `booking-deposits` (with Razorpay faked: connect, book, pay, disconnect).
 
 ## Tax and the GST engine
 

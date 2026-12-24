@@ -31,6 +31,7 @@ import type {
   RescheduleAppointmentInput,
   TargetStatus,
 } from "../appointments";
+import type { BookingDeposit } from "../deposits";
 import { appointmentsError, sentence } from "./errors";
 
 type Client = SupabaseClient<Database>;
@@ -68,23 +69,42 @@ const bookingError = (error: Parameters<typeof appointmentsError>[0]) =>
     },
   });
 
-// The customer comes with it where the caller can see customers (RLS), else null.
+// The customer comes with it where the caller can see customers (RLS), else
+// null; an online booking's deposit (one per appointment) likewise.
 const COLUMNS =
   "id, branch_id, customer_id, primary_staff_id, start_at, end_at, status, source, notes, " +
   "booking_policy_id, reschedule_count, cancelled_reason, version, created_at, " +
   "customers(full_name, phone_e164), " +
+  "appointment_deposits(id, amount, currency, status, expires_at, paid_at), " +
   "appointment_services(id, position, service_id, staff_id, resource_id, start_at, end_at, " +
   "buffer_before_min, buffer_after_min, blocked_start, blocked_end, price, is_active)";
 
 type AppointmentRow = Database["public"]["Tables"]["appointments"]["Row"];
 type LineRow = Database["public"]["Tables"]["appointment_services"]["Row"];
+type DepositRow = Pick<
+  Database["public"]["Tables"]["appointment_deposits"]["Row"],
+  "id" | "amount" | "currency" | "status" | "expires_at" | "paid_at"
+>;
 type Row = Omit<
   AppointmentRow,
   "tenant_id" | "idempotency_key" | "created_by" | "updated_at" | "updated_by"
 > & {
   customers: { full_name: string; phone_e164: string | null } | null;
   appointment_services: Omit<LineRow, "tenant_id" | "appointment_id" | "created_at">[];
+  appointment_deposits?: DepositRow | null;
 };
+
+const toDeposit = (d: DepositRow | null | undefined): BookingDeposit | null =>
+  d
+    ? {
+        id: d.id,
+        amount: Number(d.amount),
+        currency: d.currency,
+        status: d.status as BookingDeposit["status"],
+        expiresAt: d.expires_at,
+        paidAt: d.paid_at,
+      }
+    : null;
 
 function toAppointment(r: Row): Appointment {
   return {
@@ -120,6 +140,7 @@ function toAppointment(r: Row): Appointment {
         price: Number(l.price),
         isActive: l.is_active,
       })),
+    deposit: toDeposit(r.appointment_deposits),
   };
 }
 

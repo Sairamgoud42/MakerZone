@@ -199,6 +199,11 @@ const registry: Registry = {
       { label: "Branding", href: "/settings/branding", permission: "business_admin.settings.view" },
       { label: "Tax", href: "/settings/tax", permission: "business_admin.settings.view" },
       {
+        label: "Online payments",
+        href: "/settings/payments",
+        permission: "business_admin.settings.view",
+      },
+      {
         label: "Numbering",
         href: "/settings/numbering",
         permission: "business_admin.settings.view",

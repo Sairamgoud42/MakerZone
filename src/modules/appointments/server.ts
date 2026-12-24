@@ -51,7 +51,9 @@ export {
 export { listWorkingHours, type WorkingHours } from "./services/calendar";
 export {
   bookOnline,
+  checkDeposit,
   findPortalSlots,
   getPortalBusiness,
   type PortalCaller,
 } from "./services/portal";
+export { runDepositSweep, type DepositSweep } from "./services/deposits";

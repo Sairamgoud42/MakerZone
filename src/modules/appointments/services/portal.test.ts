@@ -4,11 +4,20 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
 vi.mock("@/services/rate-limit", () => ({ takeRateLimits: vi.fn() }));
 vi.mock("@/services/captcha", () => ({ verifyCaptcha: vi.fn() }));
+const deposits = vi.hoisted(() => ({
+  collectionAccountFor: vi.fn(),
+  depositCheckout: vi.fn(),
+  settleDeposit: vi.fn(),
+}));
+vi.mock("./deposits", async (original) => ({
+  ...(await original<typeof import("./deposits")>()),
+  ...deposits,
+}));
 
 import { verifyCaptcha } from "@/services/captcha";
 import { takeRateLimits } from "@/services/rate-limit";
 
-import { bookOnline, findPortalSlots, getPortalBusiness } from "./portal";
+import { bookOnline, checkDeposit, findPortalSlots, getPortalBusiness } from "./portal";
 
 const T = "t-1";
 const IP = { ip: "203.0.113.7" };
@@ -24,6 +33,7 @@ const INPUT = {
 
 beforeEach(() => {
   rpc.mockReset();
+  for (const fn of Object.values(deposits)) fn.mockReset();
   vi.mocked(takeRateLimits).mockReset().mockResolvedValue(undefined);
   vi.mocked(verifyCaptcha).mockReset().mockResolvedValue(undefined);
 });
@@ -67,6 +77,7 @@ describe("getPortalBusiness", () => {
           address: {},
           phone: null,
           timeZone: "Asia/Kolkata",
+          deposit: null,
           services: [
             {
               id: "s-1",
@@ -134,6 +145,8 @@ describe("bookOnline", () => {
       endAt: "e",
       localStart: "l",
       staffName: "Asha",
+      deposit: null,
+      checkout: null,
     });
     expect(takeRateLimits).toHaveBeenCalledWith([
       { bucket: "portal.book.ip", key: `${T}:203.0.113.7`, windowSeconds: 3600, max: 10 },
@@ -193,6 +206,142 @@ describe("bookOnline", () => {
     await expect(bookOnline(T, INPUT, IP)).rejects.toMatchObject({
       code: "VALIDATION_FAILED",
       message: "Choose a service.",
+    });
+  });
+});
+
+describe("deposits (Task 10.6)", () => {
+  const DEPOSIT = {
+    id: "dep-1",
+    amount: "200.00",
+    currency: "INR",
+    status: "pending",
+    expires_at: "2099-01-07T10:15:00Z",
+    order_id: "order_1",
+  };
+  const RESULT = {
+    id: "a-1",
+    status: "booked",
+    start_at: "s",
+    end_at: "e",
+    local_start: "l",
+    staff_name: null,
+    business_name: "Glow",
+    service_name: "Cut",
+    deposit: DEPOSIT,
+  };
+  const CHECKOUT = { keyId: "rzp_test_glow01", orderId: "order_1" };
+  const BOOKED_DEPOSIT = {
+    id: "dep-1",
+    amount: 200,
+    currency: "INR",
+    status: "pending",
+    expiresAt: "2099-01-07T10:15:00Z",
+  };
+
+  it("shows each branch's deposit", async () => {
+    rpc.mockResolvedValue({
+      data: {
+        name: "Glow",
+        currency: "INR",
+        branches: [
+          {
+            id: "b-1",
+            name: "Main",
+            address: null,
+            phone: null,
+            time_zone: "Asia/Kolkata",
+            deposit: { type: "fixed", value: "200.00" },
+            services: [],
+          },
+        ],
+      },
+      error: null,
+    });
+    const business = await getPortalBusiness(T, IP);
+    expect(business?.branches[0]?.deposit).toEqual({ type: "fixed", value: 200 });
+  });
+
+  it("books with the deposit to pay and what Checkout opens with", async () => {
+    rpc.mockResolvedValue({ data: RESULT, error: null });
+    deposits.depositCheckout.mockResolvedValue(CHECKOUT);
+    await expect(bookOnline(T, INPUT, IP)).resolves.toMatchObject({
+      id: "a-1",
+      deposit: BOOKED_DEPOSIT,
+      checkout: CHECKOUT,
+    });
+    expect(deposits.depositCheckout).toHaveBeenCalledWith(T, DEPOSIT, {
+      businessName: "Glow",
+      serviceName: "Cut",
+    });
+  });
+
+  it("refuses the same booking again once it wasn't kept", async () => {
+    rpc.mockResolvedValue({
+      data: { ...RESULT, status: "cancelled", deposit: { ...DEPOSIT, status: "expired" } },
+      error: null,
+    });
+    await expect(bookOnline(T, INPUT, IP)).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringContaining("book again"),
+    });
+    expect(deposits.depositCheckout).not.toHaveBeenCalled();
+  });
+
+  it("asks Razorpay after Checkout, then gives the booking as it now is", async () => {
+    const account = { publicKey: "rzp_test_glow01" };
+    deposits.collectionAccountFor.mockResolvedValue(account);
+    deposits.settleDeposit.mockResolvedValue("paid");
+    rpc.mockResolvedValueOnce({ data: RESULT, error: null }).mockResolvedValueOnce({
+      data: { ...RESULT, deposit: { ...DEPOSIT, status: "paid" } },
+      error: null,
+    });
+    deposits.depositCheckout.mockResolvedValue(null);
+
+    await expect(checkDeposit(T, "a-1", IP)).resolves.toMatchObject({
+      deposit: { status: "paid" },
+      checkout: null,
+    });
+    expect(rpc).toHaveBeenCalledWith("portal_booking", { p_tenant_id: T, p_appointment_id: "a-1" });
+    expect(deposits.settleDeposit).toHaveBeenCalledWith(
+      { id: "dep-1", tenantId: T, orderId: "order_1", status: "pending" },
+      account,
+    );
+    expect(takeRateLimits).toHaveBeenCalledWith([
+      { bucket: "portal.deposit.ip", key: `${T}:203.0.113.7`, windowSeconds: 600, max: 120 },
+      { bucket: "portal.deposit.booking", key: `${T}:a-1`, windowSeconds: 600, max: 30 },
+    ]);
+  });
+
+  it("gives the booking as it was when Razorpay fails, and skips what needs no check", async () => {
+    deposits.collectionAccountFor.mockResolvedValue({});
+    deposits.settleDeposit.mockRejectedValue(new Error("Razorpay is down"));
+    deposits.depositCheckout.mockResolvedValue(CHECKOUT);
+    rpc.mockResolvedValue({ data: RESULT, error: null });
+    await expect(checkDeposit(T, "a-1", {})).resolves.toMatchObject({
+      deposit: { status: "pending" },
+      checkout: CHECKOUT,
+    });
+
+    deposits.settleDeposit.mockReset();
+    rpc.mockResolvedValue({
+      data: { ...RESULT, deposit: { ...DEPOSIT, order_id: null } },
+      error: null,
+    });
+    await checkDeposit(T, "a-1", {});
+    rpc.mockResolvedValue({ data: { ...RESULT, deposit: null }, error: null });
+    await expect(checkDeposit(T, "a-1", {})).resolves.toMatchObject({
+      deposit: null,
+      checkout: null,
+    });
+    expect(deposits.settleDeposit).not.toHaveBeenCalled();
+  });
+
+  it("is NOT_FOUND for a booking not made online here", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "P0002", message: "booking not found" } });
+    await expect(checkDeposit(T, "a-9", IP)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Booking not found.",
     });
   });
 });

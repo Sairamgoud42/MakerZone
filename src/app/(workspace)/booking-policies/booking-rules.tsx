@@ -9,16 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ActionResult } from "@/lib/http/action-result";
 import {
+  DEPOSIT_HOLD_MINUTES,
   SLOT_INTERVALS,
   describeBookingPolicy,
   type BookingPolicy,
   type BookingPolicyRules,
+  type DepositType,
 } from "@/modules/appointments";
 
 const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
-type Form = Record<Exclude<keyof BookingPolicyRules, "onlineBooking">, string> & {
+type Form = Record<Exclude<keyof BookingPolicyRules, "onlineBooking" | "depositType">, string> & {
   onlineBooking: boolean;
+  depositType: DepositType;
 };
 
 const toForm = (rules: BookingPolicyRules): Form => ({
@@ -30,10 +33,19 @@ const toForm = (rules: BookingPolicyRules): Form => ({
   slotIntervalMin: String(rules.slotIntervalMin),
   reminderHours: String(rules.reminderHours),
   onlineBooking: rules.onlineBooking,
+  depositType: rules.depositType,
+  depositValue: rules.depositType === "none" ? "" : String(rules.depositValue),
 });
 
+/** What is sent: no deposit value without a deposit. */
+const toValues = (form: Form) =>
+  form.depositType === "none" ? { ...form, depositValue: "" } : form;
+
 const NUMBER_FIELDS: {
-  key: Exclude<keyof BookingPolicyRules, "slotIntervalMin" | "onlineBooking">;
+  key: Exclude<
+    keyof BookingPolicyRules,
+    "slotIntervalMin" | "onlineBooking" | "depositType" | "depositValue"
+  >;
   label: string;
   unit: string;
   max: number;
@@ -67,6 +79,7 @@ function RulesForm({
   initial,
   pending,
   submitLabel,
+  paymentsConnected,
   onSubmit,
   children,
 }: {
@@ -74,15 +87,19 @@ function RulesForm({
   initial: BookingPolicyRules;
   pending: boolean;
   submitLabel: string;
+  /** Deposits need the business's Razorpay account (Task 10.6). */
+  paymentsConnected: boolean;
   onSubmit: (values: Form) => void;
   children?: React.ReactNode;
 }) {
   const [form, setForm] = useState<Form>(() => toForm(initial));
+  // Without an account a deposit can only be turned off.
+  const depositLocked = !paymentsConnected && form.depositType === "none";
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit(form);
+        onSubmit(toValues(form));
       }}
       className="flex flex-col gap-4"
     >
@@ -138,6 +155,48 @@ function RulesForm({
           </select>
         </div>
       </div>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium">Deposit for online bookings</legend>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            id={`${id}-depositType`}
+            aria-label="Deposit"
+            className={`${SELECT} w-44`}
+            disabled={depositLocked}
+            value={form.depositType}
+            onChange={(e) => setForm((v) => ({ ...v, depositType: e.target.value as DepositType }))}
+          >
+            <option value="none">No deposit</option>
+            <option value="fixed">A fixed amount</option>
+            <option value="percent">A share of the price</option>
+          </select>
+          {form.depositType !== "none" && (
+            <span className="flex items-center gap-2">
+              <Input
+                id={`${id}-depositValue`}
+                aria-label={form.depositType === "fixed" ? "Deposit amount" : "Deposit percentage"}
+                type="number"
+                inputMode="decimal"
+                min={1}
+                max={form.depositType === "fixed" ? 1_000_000 : 100}
+                step={form.depositType === "fixed" ? 0.01 : 1}
+                required
+                className="w-28"
+                value={form.depositValue}
+                onChange={(e) => setForm((v) => ({ ...v, depositValue: e.target.value }))}
+              />
+              <span className="text-sm text-muted-foreground">
+                {form.depositType === "fixed" ? "(at most the price)" : "% of the price"}
+              </span>
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {paymentsConnected
+            ? `Paid into your Razorpay account when booking. A booking not paid within ${DEPOSIT_HOLD_MINUTES} minutes is cancelled.`
+            : "Connect your Razorpay account in Settings, Online payments, to ask for a deposit."}
+        </p>
+      </fieldset>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : submitLabel}
@@ -163,12 +222,14 @@ function Summary({ rules }: { rules: BookingPolicyRules }) {
 export function BookingRules({
   business,
   canEditBusiness,
+  paymentsConnected,
   branches,
   onSave,
   onClear,
 }: {
   business: BookingPolicy;
   canEditBusiness: boolean;
+  paymentsConnected: boolean;
   branches: { id: string; name: string; own: BookingPolicy | null; canEdit: boolean }[];
   onSave: (branchId: string | null, values: unknown) => Promise<ActionResult>;
   onClear: (branchId: string) => Promise<ActionResult>;
@@ -224,6 +285,7 @@ export function BookingRules({
               initial={business}
               pending={pending}
               submitLabel="Save rules"
+              paymentsConnected={paymentsConnected}
               onSubmit={(values) => save(null, values)}
             />
           ) : (
@@ -252,6 +314,7 @@ export function BookingRules({
                   initial={b.own ?? business}
                   pending={pending}
                   submitLabel={b.own ? "Save rules" : "Give it these rules"}
+                  paymentsConnected={paymentsConnected}
                   onSubmit={(values) => save(b.id, values)}
                 >
                   {b.own ? (

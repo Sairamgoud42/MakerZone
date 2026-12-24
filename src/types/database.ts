@@ -9,6 +9,98 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      appointment_deposits: {
+        Row: {
+          amount: number;
+          appointment_id: string;
+          checked_at: string | null;
+          contact_email: string | null;
+          contact_name: string;
+          created_at: string;
+          currency: string;
+          expires_at: string;
+          id: string;
+          invoice_payment_id: string | null;
+          order_id: string | null;
+          paid_at: string | null;
+          payment_id: string | null;
+          payment_method: string | null;
+          provider: string;
+          refund_id: string | null;
+          refunded_at: string | null;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          appointment_id: string;
+          checked_at?: string | null;
+          contact_email?: string | null;
+          contact_name: string;
+          created_at?: string;
+          currency?: string;
+          expires_at: string;
+          id?: string;
+          invoice_payment_id?: string | null;
+          order_id?: string | null;
+          paid_at?: string | null;
+          payment_id?: string | null;
+          payment_method?: string | null;
+          provider?: string;
+          refund_id?: string | null;
+          refunded_at?: string | null;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          amount?: number;
+          appointment_id?: string;
+          checked_at?: string | null;
+          contact_email?: string | null;
+          contact_name?: string;
+          created_at?: string;
+          currency?: string;
+          expires_at?: string;
+          id?: string;
+          invoice_payment_id?: string | null;
+          order_id?: string | null;
+          paid_at?: string | null;
+          payment_id?: string | null;
+          payment_method?: string | null;
+          provider?: string;
+          refund_id?: string | null;
+          refunded_at?: string | null;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_deposits_appointment_fkey";
+            columns: ["tenant_id", "appointment_id"];
+            isOneToOne: true;
+            referencedRelation: "appointments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_deposits_invoice_payment_fkey";
+            columns: ["tenant_id", "invoice_payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_deposits_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointment_reminders: {
         Row: {
           appointment_id: string;
@@ -329,6 +421,8 @@ export type Database = {
           cancel_cutoff_hours: number;
           created_at: string;
           created_by: string | null;
+          deposit_type: string;
+          deposit_value: number;
           id: string;
           max_advance_days: number;
           max_reschedules: number;
@@ -348,6 +442,8 @@ export type Database = {
           cancel_cutoff_hours: number;
           created_at?: string;
           created_by?: string | null;
+          deposit_type?: string;
+          deposit_value?: number;
           id?: string;
           max_advance_days: number;
           max_reschedules: number;
@@ -366,6 +462,8 @@ export type Database = {
           cancel_cutoff_hours?: number;
           created_at?: string;
           created_by?: string | null;
+          deposit_type?: string;
+          deposit_value?: number;
           id?: string;
           max_advance_days?: number;
           max_reschedules?: number;
@@ -3788,6 +3886,45 @@ export type Database = {
           },
         ];
       };
+      tenant_payment_accounts: {
+        Row: {
+          connected_at: string;
+          connected_by: string | null;
+          key_id: string;
+          key_secret_id: string;
+          provider: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          connected_at?: string;
+          connected_by?: string | null;
+          key_id: string;
+          key_secret_id: string;
+          provider?: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          connected_at?: string;
+          connected_by?: string | null;
+          key_id?: string;
+          key_secret_id?: string;
+          provider?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "tenant_payment_accounts_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tenant_settings: {
         Row: {
           booking_settings: NonNullable<Json>;
@@ -4397,6 +4534,10 @@ export type Database = {
         Args: { p_provider: string; p_provider_subscription_id: string };
         Returns: Json;
       };
+      connect_payment_account: {
+        Args: { p_key_id: string; p_key_secret: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       create_appointment: {
         Args: { p_appointment: Json; p_tenant_id: string };
         Returns: string;
@@ -4464,6 +4605,14 @@ export type Database = {
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
       delete_tag: { Args: { p_tag_id: string; p_tenant_id: string }; Returns: undefined };
+      deposits_to_check: {
+        Args: { p_limit?: number };
+        Returns: Json;
+      };
+      disconnect_payment_account: {
+        Args: { p_tenant_id: string };
+        Returns: undefined;
+      };
       document_numbering: {
         Args: { p_doc_type?: string; p_tenant_id: string };
         Returns: Json;
@@ -4520,6 +4669,10 @@ export type Database = {
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       notification_settings: { Args: { p_tenant_id: string }; Returns: Json };
+      payment_account_credentials: {
+        Args: { p_tenant_id: string };
+        Returns: Json;
+      };
       payment_summary: {
         Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
         Returns: Json;
@@ -4527,6 +4680,10 @@ export type Database = {
       platform_notice: { Args: Record<PropertyKey, never>; Returns: Json };
       portal_book: {
         Args: { p_booking: Json; p_ip?: unknown; p_tenant_id: string };
+        Returns: Json;
+      };
+      portal_booking: {
+        Args: { p_appointment_id: string; p_tenant_id: string };
         Returns: Json;
       };
       portal_business: { Args: { p_tenant_id: string }; Returns: Json };
@@ -4581,6 +4738,10 @@ export type Database = {
         };
         Returns: string;
       };
+      record_deposit_refund: {
+        Args: { p_deposit_id: string; p_payment_id: string; p_refund_id: string };
+        Returns: undefined;
+      };
       record_export: {
         Args: { p_entity: string; p_format: string; p_rows: number; p_tenant_id: string };
         Returns: undefined;
@@ -4622,6 +4783,10 @@ export type Database = {
       };
       record_whatsapp_opt_out: { Args: { p_phone: string }; Returns: number };
       register_file: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      release_deposit: {
+        Args: { p_deposit_id: string };
+        Returns: undefined;
+      };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };
         Returns: undefined;
@@ -4740,6 +4905,10 @@ export type Database = {
         Args: { p_customer_id: string; p_tags: Json; p_tenant_id: string };
         Returns: undefined;
       };
+      set_deposit_order: {
+        Args: { p_deposit_id: string; p_order_id: string };
+        Returns: string;
+      };
       set_document_series: {
         Args: { p_branch_id: string; p_config: Json; p_doc_type: string; p_tenant_id: string };
         Returns: undefined;
@@ -4770,6 +4939,10 @@ export type Database = {
         Returns: undefined;
       };
       set_staff_services: { Args: { p_services: Json; p_staff_id: string }; Returns: undefined };
+      settle_deposit: {
+        Args: { p_deposit_id: string; p_payment?: Json };
+        Returns: string;
+      };
       slug_availability: { Args: { p_slug: string }; Returns: string };
       start_subscription_checkout: {
         Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };

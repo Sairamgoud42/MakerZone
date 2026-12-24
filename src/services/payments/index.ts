@@ -1,6 +1,7 @@
 /**
  * Payments adapter (§28: infrastructure adapters live in src/services): the
- * provider behind platform subscriptions (§16.3) and its incoming webhooks.
+ * provider behind platform subscriptions (§16.3) and its incoming webhooks,
+ * and a business's own account for its customers' deposits (Task 10.6).
  *
  * Without RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET there is no provider and no
  * self-service billing (Super Admin assigns plans by hand). Without
@@ -10,8 +11,8 @@ import "server-only";
 
 import { serverEnv } from "@/lib/env/server";
 
-import { razorpayProvider, razorpayWebhooks } from "./razorpay";
-import type { PaymentProvider, WebhookReceiver } from "./types";
+import { razorpayCollections, razorpayProvider, razorpayWebhooks } from "./razorpay";
+import type { CollectionAccount, PaymentProvider, WebhookReceiver } from "./types";
 
 export * from "./types";
 
@@ -25,4 +26,12 @@ export function getPaymentProvider(): PaymentProvider | null {
 export function getWebhookReceiver(): WebhookReceiver | null {
   const secret = serverEnv.RAZORPAY_WEBHOOK_SECRET;
   return secret ? razorpayWebhooks(secret) : null;
+}
+
+/** A business's own Razorpay account, from its keys (kept in Vault). */
+export function getCollectionAccount(keys: {
+  keyId: string;
+  keySecret: string;
+}): CollectionAccount {
+  return razorpayCollections(keys);
 }

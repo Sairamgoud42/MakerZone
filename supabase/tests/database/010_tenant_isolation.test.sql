@@ -163,6 +163,13 @@ begin
   insert into public.messaging_credits (tenant_id, channel, balance) values (p_tenant, 'sms', 10);
   insert into public.messaging_credit_entries (tenant_id, channel, kind, amount, balance_after, reason)
   values (p_tenant, 'sms', 'granted', 10, 10, 'Seed top-up');
+  -- The business's Razorpay account, and a deposit paid for the appointment (10.6).
+  insert into public.tenant_payment_accounts (tenant_id, key_id, key_secret_id)
+  values (p_tenant, 'rzp_test_' || replace(p_slug, '-', ''), gen_random_uuid());
+  insert into public.appointment_deposits (tenant_id, appointment_id, amount, status, order_id, payment_id,
+                                           expires_at, paid_at, contact_name)
+  values (p_tenant, p_tenant, 100, 'paid', 'order_' || p_slug, 'pay_dep_' || p_slug, '2027-01-03 05:00+00',
+          '2027-01-03 04:50+00', 'Seed');
 end;
 $$;
 

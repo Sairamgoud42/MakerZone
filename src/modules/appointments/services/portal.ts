@@ -6,14 +6,20 @@
  * the Data API. The business is the one the proxy resolved from the host,
  * never one named in the request.
  *
+ * Where the business asks for a deposit (Task 10.6), a booking comes back
+ * with what Razorpay Checkout opens with, and the page asks here once paid
+ * (checkDeposit: the answer comes from Razorpay, see ./deposits).
+ *
  * Rate limits (fixed windows; an IP address counts per business):
  *   reading (offer, free times)   300 per IP per 10 minutes
  *   booking                       10 per IP per hour · 5 per phone number per day
  *                                 · 60 per business per hour
+ *   checking a deposit            120 per IP per 10 minutes · 30 per booking per 10 minutes
  */
 import "server-only";
 
 import { AppError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { verifyCaptcha } from "@/services/captcha";
 import { takeRateLimits, type RateLimit } from "@/services/rate-limit";
@@ -25,6 +31,13 @@ import type {
   PortalSlot,
   PortalSlotsQuery,
 } from "../portal";
+import {
+  collectionAccountFor,
+  depositCheckout,
+  settleDeposit,
+  toBookingDeposit,
+  type DepositJson,
+} from "./deposits";
 import { appointmentsError } from "./errors";
 
 /** Who is asking (the client IP, from the platform's headers). */
@@ -73,6 +86,7 @@ interface BusinessJson {
     address: Record<string, unknown> | null;
     phone: string | null;
     time_zone: string;
+    deposit?: { type: "fixed" | "percent"; value: number | string } | null;
     services: {
       id: string;
       name: string;
@@ -106,6 +120,7 @@ export async function getPortalBusiness(
       address: b.address ?? {},
       phone: b.phone,
       timeZone: b.time_zone,
+      deposit: b.deposit ? { type: b.deposit.type, value: Number(b.deposit.value) } : null,
       services: b.services.map((s) => ({
         id: s.id,
         name: s.name,
@@ -183,20 +198,116 @@ export async function bookOnline(
     p_ip: caller.ip,
   });
   if (error) throw portalError(error);
-  const r = data as unknown as {
-    id: string;
-    status: string;
-    start_at: string;
-    end_at: string;
-    local_start: string;
-    staff_name: string | null;
-  };
-  return {
-    id: r.id,
-    status: r.status,
-    startAt: r.start_at,
-    endAt: r.end_at,
-    localStart: r.local_start,
-    staffName: r.staff_name,
-  };
+  const r = data as unknown as BookingJson;
+  // The same booking again (its idempotency key), no longer held: book anew.
+  if (r.status === "cancelled" && r.deposit && r.deposit.status !== "paid") {
+    throw new AppError("CONFLICT", {
+      message: "That booking wasn't kept, as its deposit wasn't paid in time. Please book again.",
+    });
+  }
+  return withCheckout(tenantId, r);
+}
+
+/** A booking as the database gives it (portal_booking_result). */
+interface BookingJson {
+  id: string;
+  status: string;
+  start_at: string;
+  end_at: string;
+  local_start: string;
+  staff_name: string | null;
+  business_name: string | null;
+  service_name: string | null;
+  deposit: DepositJson | null;
+}
+
+const toPortalBooking = (r: BookingJson): Omit<PortalBooking, "checkout"> => ({
+  id: r.id,
+  status: r.status,
+  startAt: r.start_at,
+  endAt: r.end_at,
+  localStart: r.local_start,
+  staffName: r.staff_name,
+  deposit: r.deposit ? toBookingDeposit(r.deposit) : null,
+});
+
+async function withCheckout(tenantId: string, r: BookingJson): Promise<PortalBooking> {
+  const checkout =
+    r.deposit && r.status !== "cancelled"
+      ? await depositCheckout(tenantId, r.deposit, {
+          businessName: r.business_name ?? "",
+          serviceName: r.service_name ?? "your booking",
+        })
+      : null;
+  return { ...toPortalBooking(r), checkout };
+}
+
+async function readBooking(tenantId: string, bookingId: string): Promise<BookingJson> {
+  const { data, error } = await getSupabaseAdminClient().rpc("portal_booking", {
+    p_tenant_id: tenantId,
+    p_appointment_id: bookingId,
+  });
+  if (error) {
+    throw appointmentsError(error, {
+      codes: {
+        P0002: (e) => new AppError("NOT_FOUND", { message: "Booking not found.", cause: e }),
+      },
+    });
+  }
+  return data as unknown as BookingJson;
+}
+
+/** How long after its time to pay a deposit is still asked about. */
+const LATE_PAYMENT_HOURS = 24;
+
+/**
+ * After Checkout (or to see whether it was paid): asks Razorpay about the
+ * booking's deposit and gives the booking as it now is. Razorpay failing
+ * isn't the customer's: the booking comes back as it was, still to check.
+ */
+export async function checkDeposit(
+  tenantId: string,
+  bookingId: string,
+  caller: PortalCaller,
+): Promise<PortalBooking> {
+  await takeRateLimits([
+    ...(caller.ip
+      ? [
+          {
+            bucket: "portal.deposit.ip",
+            key: `${tenantId}:${caller.ip}`,
+            windowSeconds: 600,
+            max: 120,
+          },
+        ]
+      : []),
+    {
+      bucket: "portal.deposit.booking",
+      key: `${tenantId}:${bookingId}`,
+      windowSeconds: 600,
+      max: 30,
+    },
+  ]);
+  let booking = await readBooking(tenantId, bookingId);
+  const deposit = booking.deposit;
+  if (
+    deposit?.order_id &&
+    deposit.status !== "refunded" &&
+    Date.parse(deposit.expires_at) > Date.now() - LATE_PAYMENT_HOURS * 3_600_000
+  ) {
+    try {
+      await settleDeposit(
+        { id: deposit.id, tenantId, orderId: deposit.order_id, status: deposit.status },
+        await collectionAccountFor(tenantId),
+      );
+      booking = await readBooking(tenantId, bookingId);
+    } catch (cause) {
+      logger.warn("deposit not checked", {
+        tenant_id: tenantId,
+        deposit_id: deposit.id,
+        error: cause instanceof Error ? cause.message : String(cause),
+      });
+    }
+  }
+  return withCheckout(tenantId, booking);
 }

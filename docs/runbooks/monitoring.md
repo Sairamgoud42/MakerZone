@@ -83,6 +83,8 @@ Do these once production exists. Each is a dashboard step, not code. The Sentry 
 
    **Subscription lifecycle schedule.** The same scheduler calls `GET /api/internal/subscriptions/lifecycle`, with the same header, **hourly**. It has no cron monitor, because the free plan's one is the dispatch's. A failed run is still a `request failed` issue. A missed run delays reminders and status emails, but not access: access already applies the end dates. On a paid Sentry plan, add a monitor the way the dispatch route does.
 
+   **Booking deposit schedule (Task 10.6).** The same scheduler calls `GET /api/internal/bookings/deposits`, with the same header, **every 5 minutes**. No cron monitor either. A missed run leaves unpaid bookings holding their time longer, and late payments unrefunded until the next run. A customer's own check after paying doesn't wait for it. Logs: `deposit check run` (counts), `deposit not checked` (warning, retried next run).
+
 4. **Vercel budget** (Pro): Settings → Spend Management → a budget with email notifications.
 5. **Test the alerts that would fail silently.** Do it once, and again after any change to them:
    - Uptime: point the monitor at `/api/health/missing` (404) until the email arrives, then point it back.
