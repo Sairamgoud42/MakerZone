@@ -75,6 +75,8 @@ describe("POST /api/public/booking", () => {
       endAt: "e",
       localStart: "l",
       staffName: "Asha",
+      deposit: null,
+      checkout: null,
     };
     vi.mocked(bookOnline).mockResolvedValue(booking);
     const res = await post(SITE);

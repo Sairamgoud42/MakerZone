@@ -4,10 +4,11 @@
  * 4 January 2027, 08:30 in Kolkata.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, apiFetch } from "@/lib/query";
+import type { RazorpayOrderOptions } from "@/lib/razorpay-checkout";
 import type { PortalBooking, PortalBusiness, PortalSlot } from "@/modules/appointments";
 
 import { BookingPortal } from "./booking-portal";
@@ -39,6 +40,7 @@ const business: PortalBusiness = {
       address: { line1: "12 MG Road", city: "Bengaluru" },
       phone: "+919800000000",
       timeZone: "Asia/Kolkata",
+      deposit: null,
       services: [
         {
           id: HAIRCUT,
@@ -76,6 +78,8 @@ const booked: PortalBooking = {
   endAt: "2027-01-04T05:00:00Z",
   localStart: TEN.localStart,
   staffName: "Asha",
+  deposit: null,
+  checkout: null,
 };
 
 const fetchMock = vi.mocked(apiFetch);
@@ -293,5 +297,105 @@ describe("BookingPortal", () => {
     expect(bookings[0]).toMatchObject({ captchaToken: "captcha-token" });
     // The token was used: the customer solves a fresh one before trying again.
     expect(isDisabled(submit())).toBe(true);
+  });
+});
+
+describe("BookingPortal with a deposit (Task 10.6)", () => {
+  const withDeposit: PortalBusiness = {
+    ...business,
+    branches: [{ ...business.branches[0]!, deposit: { type: "fixed", value: 200 } }],
+  };
+  const DEPOSIT = {
+    id: "dep-1",
+    amount: 200,
+    currency: "INR",
+    status: "pending" as const,
+    expiresAt: "2027-01-04T03:15:00Z",
+  };
+  const CHECKOUT = {
+    keyId: "rzp_test_glow01",
+    orderId: "order_1",
+    amountMinor: 20000,
+    currency: "INR",
+    businessName: "Glow Salon",
+    description: "Deposit for Haircut",
+    timeoutSeconds: 840,
+  };
+  let opened: RazorpayOrderOptions[];
+  let checks: number;
+
+  beforeEach(() => {
+    opened = [];
+    checks = 0;
+    window.Razorpay = vi.fn(function (this: unknown, options: RazorpayOrderOptions) {
+      opened.push(options);
+      return { open: vi.fn(), on: vi.fn() };
+    }) as unknown as typeof window.Razorpay;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = new URL(String(input), "http://glow.localhost");
+      if (url.pathname === "/api/public/booking/slots") return { data: [TEN] } as never;
+      if (url.pathname === "/api/public/booking" && init?.method === "POST") {
+        bookings.push(init.json as Record<string, unknown>);
+        return { data: { ...booked, deposit: DEPOSIT, checkout: CHECKOUT } } as never;
+      }
+      if (url.pathname === "/api/public/booking/a-1/deposit" && init?.method === "POST") {
+        checks += 1;
+        return {
+          data: { ...booked, deposit: { ...DEPOSIT, status: "paid" }, checkout: null },
+        } as never;
+      }
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+  });
+  afterEach(() => {
+    delete window.Razorpay;
+  });
+
+  function renderWithDeposit() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <BookingPortal business={withDeposit} />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("says what is paid, opens Checkout after booking, and shows it paid once the server says so", async () => {
+    renderWithDeposit();
+    fireEvent.click(screen.getByRole("radio", { name: /^Haircut/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "10:00 AM" }));
+    fillDetails();
+    expect(screen.getByTestId("deposit-notice").textContent).toContain(
+      "A deposit of ₹200 is paid online when booking",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Book and pay ₹200" }));
+
+    await screen.findByRole("region", { name: "Pay the deposit to finish booking" });
+    await waitFor(() => expect(opened).toHaveLength(1));
+    expect(opened[0]).toMatchObject({
+      key: "rzp_test_glow01",
+      order_id: "order_1",
+      amount: 20000,
+      currency: "INR",
+      name: "Glow Salon",
+      timeout: 840,
+      prefill: { name: "Kavya", contact: "98765 43210" },
+    });
+    expect(screen.getByTestId("deposit-pending").textContent).toContain("15 minutes left");
+
+    // Checkout's word isn't taken: the server is asked.
+    act(() =>
+      opened[0]!.handler({
+        razorpay_payment_id: "pay_1",
+        razorpay_order_id: "order_1",
+        razorpay_signature: "sig",
+      }),
+    );
+    const done = await screen.findByRole("region", { name: "Booking requested" });
+    expect(within(done).getByTestId("deposit-paid").textContent).toBe(
+      "Deposit of ₹200 paid. Thank you!",
+    );
+    expect(done.textContent).toContain("Glow Salon will confirm it with you.");
+    expect(checks).toBe(1);
   });
 });

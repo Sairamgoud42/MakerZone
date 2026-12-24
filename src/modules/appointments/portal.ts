@@ -2,13 +2,15 @@
  * The public booking portal (FR-APT-13, Task 7.11): what a customer sees and
  * sends on the business's own site. Client-safe. No account: the customer
  * gives a name and phone number (email optional); the booking arrives as
- * "booked" (online) and the business confirms it. The database checks every
- * rule again (portal_book).
+ * "booked" (online) and the business confirms it. Where the business asks for
+ * a deposit (Task 10.6), it is paid right after booking. The database checks
+ * every rule again (portal_book).
  */
 import { z } from "zod";
 
 import { normalisePhone } from "@/modules/customers";
 
+import type { BookingDeposit, DepositCheckout, DepositRule } from "./deposits";
 import { isoDate } from "./schedule";
 
 export interface PortalStaff {
@@ -35,6 +37,8 @@ export interface PortalBranch {
   phone: string | null;
   timeZone: string;
   services: PortalService[];
+  /** The deposit bookings here pay (Task 10.6); null: none. */
+  deposit: DepositRule | null;
 }
 
 /** What the portal offers: branches with online booking on and something to book. */
@@ -59,6 +63,10 @@ export interface PortalBooking {
   endAt: string;
   localStart: string;
   staffName: string | null;
+  /** Its deposit (Task 10.6); null: none. */
+  deposit: BookingDeposit | null;
+  /** While the deposit is pending: what Razorpay Checkout opens with. */
+  checkout: DepositCheckout | null;
 }
 
 /** "2030-01-07T14:30:00" (wall clock at the branch) → "2:30 PM". */

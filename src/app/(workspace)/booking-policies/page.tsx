@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { effectiveBookingPolicy } from "@/modules/appointments";
 import { listBookingPolicies } from "@/modules/appointments/server";
+import { hasPaymentAccount } from "@/modules/core/server";
 import { listBranches } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../_lib/require-workspace";
@@ -24,9 +25,10 @@ async function Rules() {
       </p>
     );
   }
-  const [policies, branches] = await Promise.all([
+  const [policies, branches, paymentsConnected] = await Promise.all([
     listBookingPolicies(ctx.client, ctx.tenant.id),
     listBranches(ctx.client, ctx.tenant.id),
+    hasPaymentAccount(ctx.tenant.id),
   ]);
   const { allBranches, branchIds } = ctx.membership;
   const canManage =
@@ -36,6 +38,7 @@ async function Rules() {
     <BookingRules
       business={effectiveBookingPolicy(policies, null)}
       canEditBusiness={canManage && allBranches}
+      paymentsConnected={paymentsConnected}
       branches={branches.map((b) => ({
         id: b.id,
         name: b.name,
@@ -54,9 +57,9 @@ export default function BookingPoliciesPage() {
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Booking rules</h1>
         <p className="text-sm text-muted-foreground">
-          How far ahead customers can book online, until when they can cancel or move a booking, and
-          when they are sent a reminder. A booking keeps the rules it was made under, except the
-          reminder: a new reminder time applies to upcoming bookings too.
+          How far ahead customers can book online, until when they can cancel or move a booking,
+          when they are sent a reminder and whether they pay a deposit. A booking keeps the rules it
+          was made under, except the reminder: a new reminder time applies to upcoming bookings too.
         </p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>

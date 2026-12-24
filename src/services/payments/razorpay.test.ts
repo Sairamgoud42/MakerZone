@@ -2,7 +2,13 @@ import { createHmac } from "node:crypto";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { parseEvent, razorpayProvider, razorpayWebhooks, validSignature } from "./razorpay";
+import {
+  parseEvent,
+  razorpayCollections,
+  razorpayProvider,
+  razorpayWebhooks,
+  validSignature,
+} from "./razorpay";
 import { PaymentProviderError } from "./types";
 
 const hmac = (message: string, secret: string) =>
@@ -439,5 +445,121 @@ describe("razorpayProvider", () => {
       provider.verifyCheckout({ subscriptionId: "sub_2", paymentId: "pay_1", signature }),
     ).toBe(false);
     expect(provider.publicKey).toBe("rzp_test_key");
+  });
+});
+
+describe("razorpayCollections (a business's own account, Task 10.6)", () => {
+  function setup(responses: { status?: number; body: unknown }[]) {
+    const fetch = vi.fn(async () => {
+      const next = responses.shift() ?? { body: {} };
+      return new Response(JSON.stringify(next.body), { status: next.status ?? 200 });
+    });
+    const account = razorpayCollections({
+      keyId: "rzp_live_business1",
+      keySecret: "business-secret",
+      baseUrl: "https://razorpay.test/v1",
+      fetch: fetch as unknown as typeof globalThis.fetch,
+    });
+    const request = (i: number) => {
+      const [url, init] = fetch.mock.calls[i] as unknown as [string, RequestInit];
+      return {
+        url,
+        method: init.method,
+        headers: new Headers(init.headers),
+        body: init.body ? (JSON.parse(String(init.body)) as unknown) : undefined,
+      };
+    };
+    return { account, request, fetch };
+  }
+
+  it("checks the keys: true when Razorpay answers, false when it refuses them", async () => {
+    const { account, request } = setup([
+      { body: { entity: "collection", count: 0, items: [] } },
+      {
+        status: 401,
+        body: { error: { code: "BAD_REQUEST_ERROR", description: "Authentication failed" } },
+      },
+    ]);
+    await expect(account.verifyKeys()).resolves.toBe(true);
+    expect(request(0)).toMatchObject({
+      url: "https://razorpay.test/v1/orders?count=1",
+      method: "GET",
+    });
+    expect(request(0).headers.get("authorization")).toBe(
+      `Basic ${Buffer.from("rzp_live_business1:business-secret").toString("base64")}`,
+    );
+    await expect(account.verifyKeys()).resolves.toBe(false);
+    expect(account.publicKey).toBe("rzp_live_business1");
+  });
+
+  it("throws when Razorpay fails otherwise while checking the keys", async () => {
+    const { account } = setup([{ status: 500, body: { error: { description: "down" } } }]);
+    await expect(account.verifyKeys()).rejects.toMatchObject({ status: 500 });
+  });
+
+  it("creates an order for the deposit", async () => {
+    const { account, request } = setup([
+      {
+        body: { id: "order_1", entity: "order", amount: 20000, currency: "INR", status: "created" },
+      },
+    ]);
+    await expect(
+      account.createOrder({
+        amountMinor: 20000,
+        currency: "INR",
+        receipt: "dep-1",
+        notes: { deposit_id: "dep-1" },
+      }),
+    ).resolves.toEqual({ id: "order_1", amountMinor: 20000, currency: "INR", status: "created" });
+    expect(request(0)).toMatchObject({
+      url: "https://razorpay.test/v1/orders",
+      method: "POST",
+      body: { amount: 20000, currency: "INR", receipt: "dep-1", notes: { deposit_id: "dep-1" } },
+    });
+  });
+
+  it("lists an order's payments, captures and refunds", async () => {
+    const { account, request } = setup([
+      { body: { items: [{ ...PAYMENT, order_id: "order_1", status: "authorized" }] } },
+      { body: { ...PAYMENT, order_id: "order_1", status: "captured" } },
+      {
+        body: {
+          id: "rfnd_1",
+          payment_id: PAYMENT.id,
+          amount: 117882,
+          status: "pending",
+          notes: {},
+        },
+      },
+      { body: { items: [] } },
+    ]);
+    const [payment] = await account.listOrderPayments("order_1");
+    expect(payment).toMatchObject({ id: PAYMENT.id, status: "authorized", orderId: "order_1" });
+    expect(request(0)).toMatchObject({
+      url: "https://razorpay.test/v1/orders/order_1/payments",
+      method: "GET",
+    });
+
+    await expect(account.capturePayment(PAYMENT.id, 117882, "INR")).resolves.toMatchObject({
+      status: "captured",
+    });
+    expect(request(1)).toMatchObject({
+      url: `https://razorpay.test/v1/payments/${PAYMENT.id}/capture`,
+      method: "POST",
+      body: { amount: 117882, currency: "INR" },
+    });
+
+    await expect(
+      account.refund(PAYMENT.id, { notes: { deposit_id: "dep-1", reason: "late" } }),
+    ).resolves.toMatchObject({ id: "rfnd_1", paymentId: PAYMENT.id });
+    // In full: no amount.
+    expect(request(2)).toMatchObject({
+      url: `https://razorpay.test/v1/payments/${PAYMENT.id}/refund`,
+      method: "POST",
+      body: { notes: { deposit_id: "dep-1", reason: "late" } },
+    });
+
+    await expect(account.listRefunds(PAYMENT.id)).resolves.toEqual([]);
+    expect(request(3).url).toBe(`https://razorpay.test/v1/payments/${PAYMENT.id}/refunds`);
   });
 });

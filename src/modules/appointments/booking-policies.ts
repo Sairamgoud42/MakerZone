@@ -12,6 +12,8 @@
  */
 import { z } from "zod";
 
+import { DEPOSIT_TYPES, describeDeposit, type DepositType } from "./deposits";
+
 /** Start times can be offered every 5, 10, 15, 20, 30 or 60 minutes. */
 export const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60] as const;
 
@@ -32,6 +34,10 @@ export interface BookingPolicyRules {
   reminderHours: number;
   /** Customers can book on the business's site (off until the business turns it on). */
   onlineBooking: boolean;
+  /** Online bookings pay a deposit (Task 10.6; needs a connected Razorpay account). */
+  depositType: DepositType;
+  /** fixed: the amount (at most the price); percent: 1 to 100; none: 0. */
+  depositValue: number;
 }
 
 /** The built-in rules. Keep in step with app_private.default_booking_policy. */
@@ -44,6 +50,8 @@ export const BOOKING_POLICY_DEFAULTS: Readonly<BookingPolicyRules> = {
   slotIntervalMin: 15,
   reminderHours: 24,
   onlineBooking: false,
+  depositType: "none",
+  depositValue: 0,
 };
 
 export interface BookingPolicy extends BookingPolicyRules {
@@ -81,9 +89,38 @@ export const bookingPolicySchema = z
     ),
     reminderHours: wholeNumber(0, 168, "Use 0 to 168 hours (7 days)."),
     onlineBooking: z.boolean({ error: "Use true or false." }).optional(),
+    depositType: z
+      .enum(DEPOSIT_TYPES, { error: "Choose no deposit, an amount or a percentage." })
+      .optional(),
+    depositValue: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+      z.coerce
+        .number({ error: "Enter the deposit." })
+        .min(1, { error: "Enter at least 1." })
+        .max(1_000_000, { error: "Use at most 10,00,000." })
+        .multipleOf(0.01, { error: "Use up to 2 decimal places." })
+        .optional(),
+    ),
   })
   .strict()
   .superRefine((p, ctx) => {
+    if (p.depositType === "fixed" && p.depositValue === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["depositValue"],
+        message: "Enter the deposit amount.",
+      });
+    }
+    if (
+      p.depositType === "percent" &&
+      (p.depositValue === undefined || p.depositValue > 100 || !Number.isInteger(p.depositValue))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["depositValue"],
+        message: "Enter a whole percentage from 1 to 100.",
+      });
+    }
     if (
       p.minAdvanceMin !== undefined &&
       p.maxAdvanceDays !== undefined &&
@@ -159,5 +196,10 @@ export function describeBookingPolicy(rules: BookingPolicyRules): string[] {
     rules.reminderHours === 0
       ? "No reminders."
       : `Customers get a reminder ${formatMinutes(rules.reminderHours * 60)} before.`,
+    ...(rules.depositType === "none"
+      ? []
+      : [
+          `${describeDeposit({ type: rules.depositType, value: rules.depositValue })} is paid when booking online.`,
+        ]),
   ];
 }

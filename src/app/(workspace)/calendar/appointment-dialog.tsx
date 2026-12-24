@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { apiFetch } from "@/lib/query";
 import {
   APPOINTMENT_STATUS_LABEL,
+  DEPOSIT_STATUS_LABEL,
   STATUS_ACTION_LABEL,
   STATUS_CHANGES,
   appointmentTotal,
@@ -149,6 +150,15 @@ export function AppointmentDialog({
           <div className="flex flex-col gap-1 text-muted-foreground">
             {a.notes && <p className="whitespace-pre-line text-foreground">{a.notes}</p>}
             {a.source === "online" && <p>Booked online.</p>}
+            {a.deposit && (
+              <p data-testid="appointment-deposit">
+                {DEPOSIT_STATUS_LABEL[a.deposit.status]}:{" "}
+                {formatMoney(a.deposit.amount, a.deposit.currency)}
+                {a.deposit.status === "pending" &&
+                  `, until ${minutesLabel(toLocal(a.deposit.expiresAt, tz).minutes)}. Not paid by then, the booking is cancelled.`}
+                {a.deposit.status === "paid" && " (online; it comes off the bill)."}
+              </p>
+            )}
             {a.rescheduleCount > 0 && (
               <p>
                 Moved {a.rescheduleCount} time{a.rescheduleCount === 1 ? "" : "s"}.

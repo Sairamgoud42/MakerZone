@@ -1,6 +1,6 @@
 /**
  * Public API of the core module: staff, services catalogue, tax, invoices,
- * payments, files.
+ * payments, files, the business's own payment account.
  *
  * This entry is client-safe (schemas, constants, helpers). Server code imports
  * the services from "@/modules/core/server".
@@ -191,3 +191,10 @@ export {
   type ListStaffQuery,
   type UpdateStaffInput,
 } from "./staff";
+export {
+  RAZORPAY_KEY_ID_PATTERN,
+  paymentAccountMode,
+  paymentAccountSchema,
+  type PaymentAccount,
+  type PaymentAccountInput,
+} from "./payment-account";

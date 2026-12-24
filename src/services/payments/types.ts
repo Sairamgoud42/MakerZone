@@ -122,6 +122,51 @@ export interface PaymentProvider {
   verifyCheckout(input: { subscriptionId: string; paymentId: string; signature: string }): boolean;
 }
 
+/** An order: what a customer pays once, e.g. a booking's deposit (Task 10.6). */
+export interface ProviderOrder {
+  id: string;
+  amountMinor: number;
+  currency: string;
+  /** Razorpay: created · attempted · paid. */
+  status: string;
+}
+
+export interface CreateOrderInput {
+  amountMinor: number;
+  currency: string;
+  /** Ours, at most 40 characters (e.g. the deposit's id). */
+  receipt: string;
+  notes?: Record<string, string>;
+}
+
+/**
+ * A business's own account (Task 10.6): one-off payments it collects from its
+ * customers. The platform never holds the money. Failures throw
+ * PaymentProviderError.
+ */
+export interface CollectionAccount {
+  readonly provider: ProviderName;
+  /** The key Checkout opens with (public by design). */
+  readonly publicKey: string;
+  /** Whether the key pair works: false when the provider refuses it. */
+  verifyKeys(): Promise<boolean>;
+  createOrder(input: CreateOrderInput): Promise<ProviderOrder>;
+  /** The order's payments, whatever their status. */
+  listOrderPayments(orderId: string): Promise<ProviderPayment[]>;
+  /** Captures an authorized payment (an account that doesn't capture on its own). */
+  capturePayment(
+    paymentId: string,
+    amountMinor: number,
+    currency: string,
+  ): Promise<ProviderPayment>;
+  /** Refunds a captured payment, in full without an amount. */
+  refund(
+    paymentId: string,
+    input?: { amountMinor?: number; notes?: Record<string, string> },
+  ): Promise<ProviderRefund>;
+  listRefunds(paymentId: string): Promise<ProviderRefund[]>;
+}
+
 /** Incoming webhooks from one provider. */
 export interface WebhookReceiver {
   readonly provider: ProviderName;

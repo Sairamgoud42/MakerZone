@@ -90,6 +90,7 @@ const appointment: Appointment = {
   cancelledReason: null,
   version: 2,
   createdAt: "2026-12-01T00:00:00+00:00",
+  deposit: null,
   lines: [
     {
       id: "l-1",
