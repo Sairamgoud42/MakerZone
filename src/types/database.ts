@@ -4605,10 +4605,7 @@ export type Database = {
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
       delete_tag: { Args: { p_tag_id: string; p_tenant_id: string }; Returns: undefined };
-      deposits_to_check: {
-        Args: { p_limit?: number };
-        Returns: Json;
-      };
+      deposits_to_check: { Args: { p_limit?: number }; Returns: Json };
       disconnect_payment_account: {
         Args: { p_tenant_id: string };
         Returns: undefined;
@@ -4783,10 +4780,7 @@ export type Database = {
       };
       record_whatsapp_opt_out: { Args: { p_phone: string }; Returns: number };
       register_file: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
-      release_deposit: {
-        Args: { p_deposit_id: string };
-        Returns: undefined;
-      };
+      release_deposit: { Args: { p_deposit_id: string }; Returns: undefined };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };
         Returns: undefined;
