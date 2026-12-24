@@ -57,3 +57,21 @@ export {
   type PortalCaller,
 } from "./services/portal";
 export { refundEndedBooking, runDepositSweep, type DepositSweep } from "./services/deposits";
+export {
+  cancelCustomerBooking,
+  customerFromSession,
+  listCustomerBookings,
+  requireCustomer,
+  sendCustomerCode,
+  signOutCustomer,
+  verifyCustomerCode,
+} from "./services/customer-portal";
+export {
+  clearedSessionCookie,
+  cookieValue,
+  customerCaller,
+  customerToken,
+  sessionCookie,
+  siteTenantId,
+  type CustomerCaller,
+} from "./services/customer-session";

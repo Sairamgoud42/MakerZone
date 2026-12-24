@@ -512,6 +512,61 @@ export type Database = {
           },
         ];
       };
+      customer_login_codes: {
+        Row: {
+          attempts: number;
+          channel: string | null;
+          code_hash: string | null;
+          consumed_at: string | null;
+          created_at: string;
+          customer_id: string | null;
+          expires_at: string;
+          id: string;
+          phone_e164: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          channel?: string | null;
+          code_hash?: string | null;
+          consumed_at?: string | null;
+          created_at?: string;
+          customer_id?: string | null;
+          expires_at: string;
+          id?: string;
+          phone_e164: string;
+          tenant_id: string;
+        };
+        Update: {
+          attempts?: number;
+          channel?: string | null;
+          code_hash?: string | null;
+          consumed_at?: string | null;
+          created_at?: string;
+          customer_id?: string | null;
+          expires_at?: string;
+          id?: string;
+          phone_e164?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_login_codes_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_login_codes_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_notes: {
         Row: {
           author_name: string | null;
@@ -566,6 +621,58 @@ export type Database = {
           },
           {
             foreignKeyName: "customer_notes_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      customer_sessions: {
+        Row: {
+          created_at: string;
+          customer_id: string;
+          expires_at: string;
+          id: string;
+          last_seen_at: string;
+          revoked_at: string | null;
+          tenant_id: string;
+          token_hash: string;
+          user_agent: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          customer_id: string;
+          expires_at: string;
+          id?: string;
+          last_seen_at?: string;
+          revoked_at?: string | null;
+          tenant_id: string;
+          token_hash: string;
+          user_agent?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          customer_id?: string;
+          expires_at?: string;
+          id?: string;
+          last_seen_at?: string;
+          revoked_at?: string | null;
+          tenant_id?: string;
+          token_hash?: string;
+          user_agent?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_sessions_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_sessions_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -4589,6 +4696,41 @@ export type Database = {
       create_staff: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_staff_break: { Args: { p_break: Json; p_staff_id: string }; Returns: string };
       create_tax_rate: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      customer_bookings: {
+        Args: { p_customer_id: string; p_tenant_id: string };
+        Returns: Json;
+      };
+      customer_cancel_booking: {
+        Args: {
+          p_appointment_id: string;
+          p_customer_id: string;
+          p_reason?: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
+      customer_login_start: {
+        Args: { p_phone: string; p_tenant_id: string };
+        Returns: Json;
+      };
+      customer_login_verify: {
+        Args: {
+          p_code: string;
+          p_ip?: unknown;
+          p_phone: string;
+          p_tenant_id: string;
+          p_user_agent?: string;
+        };
+        Returns: Json;
+      };
+      customer_logout: {
+        Args: { p_tenant_id: string; p_token: string };
+        Returns: undefined;
+      };
+      customer_session: {
+        Args: { p_tenant_id: string; p_token: string };
+        Returns: Json;
+      };
       customer_summary: {
         Args: { p_customer_id: string; p_tenant_id: string };
         Returns: Json;

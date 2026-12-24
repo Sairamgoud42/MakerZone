@@ -41,6 +41,9 @@ async function Book({ params }: { params: Promise<{ slug: string }> }) {
           {site.displayName}
         </Link>
         <h1 className="font-heading text-2xl font-semibold tracking-tight">Book an appointment</h1>
+        <Link href="/my-bookings" className="text-sm text-muted-foreground hover:underline">
+          Already booked? See or cancel your bookings
+        </Link>
       </header>
       {business === "busy" ? (
         <p className="text-muted-foreground" role="alert">
