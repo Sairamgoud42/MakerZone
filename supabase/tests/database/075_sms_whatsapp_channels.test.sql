@@ -22,6 +22,9 @@ grant select, insert on ids to authenticated, service_role;
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000007501'); end $$;
 insert into ids values ('t', public.provision_tenant('msg-one', 'One', 'Glow Salon', 'salon'));
 reset role;
+-- The business uses SMS and WhatsApp (off until turned on, Task 10.2).
+insert into public.tenant_notification_channels (tenant_id, channel, is_enabled)
+select id, c, true from ids, unnest(array['sms', 'whatsapp']) as c where name = 't';
 
 -- ── Queuing: the phone as one more argument ────────────────────────────────
 select function_privs_are('public', 'enqueue_notification',
