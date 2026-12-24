@@ -3,7 +3,8 @@
  * online, until when they can cancel or move a booking, how often they can
  * move it, how often start times are offered, when customers are emailed a
  * reminder (FR-APT-15, Task 7.10), and whether they can book on the
- * business's site at all (FR-APT-13, Task 7.11). Client-safe.
+ * business's site at all (FR-APT-13, Task 7.11), the deposit online bookings
+ * pay (Task 10.6) and how much of it goes back (Task 10.7). Client-safe.
  *
  * The business has one set of rules, and a branch may have its own instead.
  * Without any, the built-in BOOKING_POLICY_DEFAULTS apply. Every change is a
@@ -12,7 +13,7 @@
  */
 import { z } from "zod";
 
-import { DEPOSIT_TYPES, describeDeposit, type DepositType } from "./deposits";
+import { DEPOSIT_TYPES, describeDeposit, describeRefunds, type DepositType } from "./deposits";
 
 /** Start times can be offered every 5, 10, 15, 20, 30 or 60 minutes. */
 export const SLOT_INTERVALS = [5, 10, 15, 20, 30, 60] as const;
@@ -38,6 +39,12 @@ export interface BookingPolicyRules {
   depositType: DepositType;
   /** fixed: the amount (at most the price); percent: 1 to 100; none: 0. */
   depositValue: number;
+  /** Share of a paid deposit refunded when cancelled by the cut-off (Task 10.7). */
+  cancelRefundPercent: number;
+  /** … when cancelled later (at most cancelRefundPercent). */
+  lateCancelRefundPercent: number;
+  /** … when marked a no-show. */
+  noShowRefundPercent: number;
 }
 
 /** The built-in rules. Keep in step with app_private.default_booking_policy. */
@@ -52,6 +59,9 @@ export const BOOKING_POLICY_DEFAULTS: Readonly<BookingPolicyRules> = {
   onlineBooking: false,
   depositType: "none",
   depositValue: 0,
+  cancelRefundPercent: 100,
+  lateCancelRefundPercent: 0,
+  noShowRefundPercent: 0,
 };
 
 export interface BookingPolicy extends BookingPolicyRules {
@@ -101,6 +111,9 @@ export const bookingPolicySchema = z
         .multipleOf(0.01, { error: "Use up to 2 decimal places." })
         .optional(),
     ),
+    cancelRefundPercent: wholeNumber(0, 100, "Use a whole percentage from 0 to 100."),
+    lateCancelRefundPercent: wholeNumber(0, 100, "Use a whole percentage from 0 to 100."),
+    noShowRefundPercent: wholeNumber(0, 100, "Use a whole percentage from 0 to 100."),
   })
   .strict()
   .superRefine((p, ctx) => {
@@ -119,6 +132,17 @@ export const bookingPolicySchema = z
         code: "custom",
         path: ["depositValue"],
         message: "Enter a whole percentage from 1 to 100.",
+      });
+    }
+    if (
+      p.cancelRefundPercent !== undefined &&
+      p.lateCancelRefundPercent !== undefined &&
+      p.lateCancelRefundPercent > p.cancelRefundPercent
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["lateCancelRefundPercent"],
+        message: "A late cancellation can't get back more than one in time.",
       });
     }
     if (
@@ -200,6 +224,12 @@ export function describeBookingPolicy(rules: BookingPolicyRules): string[] {
       ? []
       : [
           `${describeDeposit({ type: rules.depositType, value: rules.depositValue })} is paid when booking online.`,
+          ...describeRefunds({
+            cancelCutoffHours: rules.cancelCutoffHours,
+            cancelPercent: rules.cancelRefundPercent,
+            lateCancelPercent: rules.lateCancelRefundPercent,
+            noShowPercent: rules.noShowRefundPercent,
+          }),
         ]),
   ];
 }

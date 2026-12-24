@@ -135,6 +135,24 @@ export function DepositPayment({
       </p>
     );
   }
+  if (
+    (deposit.status === "refunded" || deposit.status === "refunding") &&
+    deposit.refundReason &&
+    deposit.refundReason !== "late"
+  ) {
+    const back = formatMoney(deposit.refundAmount ?? deposit.amount, deposit.currency);
+    return (
+      <p data-testid="deposit-refund">
+        {deposit.refundReason === "no_show"
+          ? "This booking was marked as missed."
+          : "This booking was cancelled."}{" "}
+        {deposit.status === "refunded"
+          ? `${back} of your deposit has been refunded`
+          : `${back} of your deposit is being refunded`}
+        : your bank usually shows it within 5 to 7 working days.
+      </p>
+    );
+  }
   if (deposit.status === "refunded") {
     return (
       <p data-testid="deposit-refunded">

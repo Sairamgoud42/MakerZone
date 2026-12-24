@@ -156,13 +156,22 @@ export function Calendar({
 
   // Confirm, check in, start, complete, cancel, no-show (from the details).
   const changeStatus = useMutation({
-    mutationFn: (c: { appointment: Appointment; status: TargetStatus; reason?: string }) =>
+    mutationFn: (c: {
+      appointment: Appointment;
+      status: TargetStatus;
+      reason?: string;
+      refundInFull?: boolean;
+    }) =>
       apiFetch<Appointment>(
         `/api/v1/appointments/${c.appointment.id}/${STATUS_ACTIONS[c.status]}`,
         {
           method: "POST",
           headers,
-          json: { version: c.appointment.version, ...(c.reason ? { reason: c.reason } : {}) },
+          json: {
+            version: c.appointment.version,
+            ...(c.reason ? { reason: c.reason } : {}),
+            ...(c.refundInFull ? { refundInFull: true } : {}),
+          },
         },
       ),
     onSuccess: (updated) =>
@@ -485,9 +494,10 @@ export function Calendar({
           canUpdate={can.update}
           canBill={can.bill}
           canViewInvoices={can.viewInvoices}
+          canRefund={can.refund}
           onBill={() => bill.mutateAsync(opened)}
-          onStatus={(status, reason) =>
-            changeStatus.mutateAsync({ appointment: opened, status, reason })
+          onStatus={(status, reason, refundInFull) =>
+            changeStatus.mutateAsync({ appointment: opened, status, reason, refundInFull })
           }
           onMove={(m) =>
             reschedule.mutateAsync({ ...m, appointment: opened, queryKey, via: "form" })

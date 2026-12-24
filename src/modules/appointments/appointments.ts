@@ -157,7 +157,11 @@ export const STATUS_ACTION_LABEL: Record<TargetStatus, string> = {
   no_show: "No-show",
 };
 
-/** The body of each status endpoint: the version read, and why (kept for a cancellation). */
+/**
+ * The body of each status endpoint: the version read, why (kept for a
+ * cancellation) and, cancelling or marking a no-show, whether to refund the
+ * deposit in full instead of as the booking rules say (core.refund.create).
+ */
 export const appointmentStatusChangeSchema = z
   .object({
     version: z.number({ error: "Send the version you read." }).int().min(1),
@@ -165,6 +169,7 @@ export const appointmentStatusChangeSchema = z
       blankToUndefined,
       z.string().trim().max(500, { error: "Keep the reason to 500 characters." }).optional(),
     ),
+    refundInFull: z.boolean({ error: "Use true or false." }).optional(),
   })
   .strict();
 export type AppointmentStatusChangeInput = z.infer<typeof appointmentStatusChangeSchema>;

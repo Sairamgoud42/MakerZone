@@ -26,7 +26,10 @@ export type Database = {
           payment_id: string | null;
           payment_method: string | null;
           provider: string;
+          refund_amount: number | null;
           refund_id: string | null;
+          refund_reason: string | null;
+          refund_requested_at: string | null;
           refunded_at: string | null;
           status: string;
           tenant_id: string;
@@ -49,7 +52,10 @@ export type Database = {
           payment_id?: string | null;
           payment_method?: string | null;
           provider?: string;
+          refund_amount?: number | null;
           refund_id?: string | null;
+          refund_reason?: string | null;
+          refund_requested_at?: string | null;
           refunded_at?: string | null;
           status?: string;
           tenant_id: string;
@@ -71,7 +77,10 @@ export type Database = {
           payment_id?: string | null;
           payment_method?: string | null;
           provider?: string;
+          refund_amount?: number | null;
           refund_id?: string | null;
+          refund_reason?: string | null;
+          refund_requested_at?: string | null;
           refunded_at?: string | null;
           status?: string;
           tenant_id?: string;
@@ -419,14 +428,17 @@ export type Database = {
         Row: {
           branch_id: string | null;
           cancel_cutoff_hours: number;
+          cancel_refund_percent: number;
           created_at: string;
           created_by: string | null;
           deposit_type: string;
           deposit_value: number;
           id: string;
+          late_cancel_refund_percent: number;
           max_advance_days: number;
           max_reschedules: number;
           min_advance_min: number;
+          no_show_refund_percent: number;
           online_booking: boolean;
           reminder_hours: number;
           reschedule_cutoff_hours: number;
@@ -440,14 +452,17 @@ export type Database = {
         Insert: {
           branch_id?: string | null;
           cancel_cutoff_hours: number;
+          cancel_refund_percent?: number;
           created_at?: string;
           created_by?: string | null;
           deposit_type?: string;
           deposit_value?: number;
           id?: string;
+          late_cancel_refund_percent?: number;
           max_advance_days: number;
           max_reschedules: number;
           min_advance_min: number;
+          no_show_refund_percent?: number;
           online_booking?: boolean;
           reminder_hours?: number;
           reschedule_cutoff_hours: number;
@@ -460,14 +475,17 @@ export type Database = {
         Update: {
           branch_id?: string | null;
           cancel_cutoff_hours?: number;
+          cancel_refund_percent?: number;
           created_at?: string;
           created_by?: string | null;
           deposit_type?: string;
           deposit_value?: number;
           id?: string;
+          late_cancel_refund_percent?: number;
           max_advance_days?: number;
           max_reschedules?: number;
           min_advance_min?: number;
+          no_show_refund_percent?: number;
           online_booking?: boolean;
           reminder_hours?: number;
           reschedule_cutoff_hours?: number;
@@ -4605,6 +4623,10 @@ export type Database = {
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
       delete_tag: { Args: { p_tag_id: string; p_tenant_id: string }; Returns: undefined };
+      deposit_refunds_due: {
+        Args: { p_appointment_id?: string; p_limit?: number; p_tenant_id?: string };
+        Returns: Json;
+      };
       deposits_to_check: { Args: { p_limit?: number }; Returns: Json };
       disconnect_payment_account: {
         Args: { p_tenant_id: string };

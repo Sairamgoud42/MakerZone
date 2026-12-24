@@ -15,7 +15,13 @@ import {
   type ProviderRefund,
 } from "@/services/payments";
 
-import { depositCheckout, runDepositSweep, settleDeposit, type DepositJson } from "./deposits";
+import {
+  depositCheckout,
+  refundEndedBooking,
+  runDepositSweep,
+  settleDeposit,
+  type DepositJson,
+} from "./deposits";
 
 const T = "t-1";
 const NOW = new Date("2030-01-07T10:00:00Z");
@@ -262,6 +268,7 @@ describe("runDepositSweep", () => {
     );
     answer({
       deposits_to_check: () => due,
+      deposit_refunds_due: () => [],
       payment_account_credentials: () => CREDENTIALS,
       settle_deposit: (args) =>
         args.p_payment ? "paid" : args.p_deposit_id === "d-4" ? "expired" : "expired",
@@ -274,6 +281,7 @@ describe("runDepositSweep", () => {
       failed: 0,
     });
     expect(calls("deposits_to_check")).toEqual([{ p_limit: 50 }]);
+    expect(calls("deposit_refunds_due")).toEqual([{ p_limit: 50 }]);
     expect(calls("payment_account_credentials")).toEqual([
       { p_tenant_id: T },
       { p_tenant_id: "t-2" },
@@ -288,8 +296,86 @@ describe("runDepositSweep", () => {
       deposits_to_check: () => [
         { id: "d-1", tenant_id: T, order_id: "order_1", status: "pending" },
       ],
+      deposit_refunds_due: () => [],
       payment_account_credentials: () => CREDENTIALS,
     });
     await expect(runDepositSweep()).resolves.toMatchObject({ checked: 1, failed: 1 });
+  });
+
+  it("makes the refunds still due, and counts them", async () => {
+    account.refund.mockResolvedValue(refund("rfnd_9"));
+    answer({
+      deposits_to_check: () => [],
+      deposit_refunds_due: () => [DUE],
+      payment_account_credentials: () => CREDENTIALS,
+      record_deposit_refund: () => null,
+    });
+    await expect(runDepositSweep()).resolves.toEqual({
+      checked: 0,
+      paid: 0,
+      expired: 0,
+      refunded: 1,
+      failed: 0,
+    });
+    expect(calls("record_deposit_refund")).toEqual([
+      { p_deposit_id: "dep-1", p_payment_id: "pay_1", p_refund_id: "rfnd_9" },
+    ]);
+  });
+});
+
+const DUE = {
+  id: "dep-1",
+  tenant_id: T,
+  payment_id: "pay_1",
+  amount: "100.00",
+  currency: "INR",
+  reason: "cancelled",
+};
+
+describe("refundEndedBooking (Task 10.7)", () => {
+  it("refunds what the booking rules give back, straight away", async () => {
+    account.refund.mockResolvedValue(refund("rfnd_1"));
+    answer({
+      deposit_refunds_due: () => [DUE],
+      payment_account_credentials: () => CREDENTIALS,
+      record_deposit_refund: () => null,
+    });
+    await expect(refundEndedBooking(T, "appt-1")).resolves.toBe(true);
+    expect(calls("deposit_refunds_due")).toEqual([{ p_tenant_id: T, p_appointment_id: "appt-1" }]);
+    expect(account.refund).toHaveBeenCalledWith("pay_1", {
+      amountMinor: 10000,
+      notes: { deposit_id: "dep-1", reason: "cancelled" },
+    });
+    expect(calls("record_deposit_refund")).toEqual([
+      { p_deposit_id: "dep-1", p_payment_id: "pay_1", p_refund_id: "rfnd_1" },
+    ]);
+  });
+
+  it("reuses a refund Razorpay already has", async () => {
+    account.listRefunds.mockResolvedValue([refund("rfnd_0", "failed"), refund("rfnd_1")]);
+    answer({
+      deposit_refunds_due: () => [DUE],
+      payment_account_credentials: () => CREDENTIALS,
+      record_deposit_refund: () => null,
+    });
+    await expect(refundEndedBooking(T, "appt-1")).resolves.toBe(true);
+    expect(account.refund).not.toHaveBeenCalled();
+    expect(calls("record_deposit_refund")).toMatchObject([{ p_refund_id: "rfnd_1" }]);
+  });
+
+  it("does nothing when nothing is due, and leaves failures to the job", async () => {
+    answer({ deposit_refunds_due: () => [] });
+    await expect(refundEndedBooking(T, "appt-1")).resolves.toBe(false);
+    expect(getCollectionAccount).not.toHaveBeenCalled();
+
+    account.refund.mockRejectedValue(
+      new PaymentProviderError("razorpay", 400, { description: "low balance" }),
+    );
+    answer({ deposit_refunds_due: () => [DUE], payment_account_credentials: () => CREDENTIALS });
+    await expect(refundEndedBooking(T, "appt-1")).resolves.toBe(false);
+    expect(calls("record_deposit_refund")).toEqual([]);
+
+    rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "down" } });
+    await expect(refundEndedBooking(T, "appt-1")).resolves.toBe(false);
   });
 });

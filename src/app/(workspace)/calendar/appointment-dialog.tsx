@@ -20,6 +20,7 @@ import { apiFetch } from "@/lib/query";
 import {
   APPOINTMENT_STATUS_LABEL,
   DEPOSIT_STATUS_LABEL,
+  REFUND_REASON_LABEL,
   STATUS_ACTION_LABEL,
   STATUS_CHANGES,
   appointmentTotal,
@@ -63,8 +64,10 @@ interface Props {
   canBill: boolean;
   /** May see invoices (core.invoice.view): shows the one it has. */
   canViewInvoices: boolean;
+  /** May refund a deposit in full when cancelling (core.refund.create, Task 10.7). */
+  canRefund?: boolean;
   onMove: (move: MoveRequest) => Promise<unknown>;
-  onStatus: (status: TargetStatus, reason?: string) => Promise<unknown>;
+  onStatus: (status: TargetStatus, reason?: string, refundInFull?: boolean) => Promise<unknown>;
   /** Bills it (and so completes it). */
   onBill: () => Promise<{ invoice: AppointmentInvoice }>;
   onClose: () => void;
@@ -105,6 +108,7 @@ export function AppointmentDialog({
   canUpdate,
   canBill,
   canViewInvoices,
+  canRefund = false,
   onMove,
   onStatus,
   onBill,
@@ -156,7 +160,19 @@ export function AppointmentDialog({
                 {formatMoney(a.deposit.amount, a.deposit.currency)}
                 {a.deposit.status === "pending" &&
                   `, until ${minutesLabel(toLocal(a.deposit.expiresAt, tz).minutes)}. Not paid by then, the booking is cancelled.`}
-                {a.deposit.status === "paid" && " (online; it comes off the bill)."}
+                {a.deposit.status === "paid" &&
+                  (a.status === "cancelled" || a.status === "no_show"
+                    ? " (online). Kept: the booking rules give nothing back."
+                    : " (online; it comes off the bill).")}
+                {(a.deposit.status === "refunding" || a.deposit.status === "refunded") &&
+                  a.deposit.refundAmount != null &&
+                  `. ${formatMoney(a.deposit.refundAmount, a.deposit.currency)} ${
+                    a.deposit.status === "refunded" ? "refunded" : "to refund"
+                  }${a.deposit.refundReason ? ` (${REFUND_REASON_LABEL[a.deposit.refundReason]})` : ""}${
+                    a.deposit.refundAmount < a.deposit.amount
+                      ? `; ${formatMoney(a.deposit.amount - a.deposit.refundAmount, a.deposit.currency)} kept`
+                      : ""
+                  }.`}
               </p>
             )}
             {a.rescheduleCount > 0 && (
@@ -170,7 +186,14 @@ export function AppointmentDialog({
           <p className="text-muted-foreground">Cancelled: {a.cancelledReason}</p>
         )}
 
-        {canUpdate && <StatusActions key={a.version} appointment={a} onStatus={onStatus} />}
+        {canUpdate && (
+          <StatusActions
+            key={a.version}
+            appointment={a}
+            canRefund={canRefund}
+            onStatus={onStatus}
+          />
+        )}
         <Billing
           tenantId={tenantId}
           appointment={a}
@@ -326,15 +349,20 @@ function MoveForm({
 /** The next steps for its status, and cancelling (with a reason) where allowed. */
 function StatusActions({
   appointment: a,
+  canRefund,
   onStatus,
 }: {
   appointment: Appointment;
+  canRefund: boolean;
   onStatus: Props["onStatus"];
 }) {
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
+  const [inFull, setInFull] = useState(false);
+  const paidDeposit = a.deposit?.status === "paid" ? a.deposit : null;
   const change = useMutation({
-    mutationFn: (v: { status: TargetStatus; reason?: string }) => onStatus(v.status, v.reason),
+    mutationFn: (v: { status: TargetStatus; reason?: string; refundInFull?: boolean }) =>
+      onStatus(v.status, v.reason, v.refundInFull),
     onSuccess: (_, v) => toast.success(DONE[v.status]),
   });
   const actions = ACTIONS[a.status];
@@ -347,7 +375,9 @@ function StatusActions({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!change.isPending) change.mutate({ status: "cancelled", reason });
+            if (!change.isPending) {
+              change.mutate({ status: "cancelled", reason, refundInFull: inFull || undefined });
+            }
           }}
           className="flex flex-col gap-2 rounded-lg border p-3"
         >
@@ -361,6 +391,23 @@ function StatusActions({
             onChange={(e) => setReason(e.target.value)}
             className="rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
+          {paidDeposit && (
+            <p className="text-sm text-muted-foreground" data-testid="cancel-deposit">
+              The {formatMoney(paidDeposit.amount, paidDeposit.currency)} deposit is refunded as the
+              booking rules say (in time or late).
+            </p>
+          )}
+          {paidDeposit && canRefund && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-primary"
+                checked={inFull}
+                onChange={(e) => setInFull(e.target.checked)}
+              />
+              <span>Refund the deposit in full instead (the business called it off)</span>
+            </label>
+          )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setCancelling(false)}>
               Keep it

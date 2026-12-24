@@ -173,6 +173,9 @@ describe("describing the rules", () => {
         onlineBooking: true,
         depositType: "none",
         depositValue: 0,
+        cancelRefundPercent: 100,
+        lateCancelRefundPercent: 0,
+        noShowRefundPercent: 0,
       }),
     ).toEqual([
       "Customers can book online up to 1 day ahead.",
@@ -201,5 +204,53 @@ describe("describing the rules", () => {
         depositValue: 25,
       })[5],
     ).toBe("A deposit of 25% of the price is paid when booking online.");
+  });
+
+  it("says how much of the deposit goes back (Task 10.7)", () => {
+    expect(
+      describeBookingPolicy({
+        ...BOOKING_POLICY_DEFAULTS,
+        depositType: "fixed",
+        depositValue: 200,
+      }).slice(6),
+    ).toEqual([
+      "Cancelled at least 1 day before: the deposit is refunded in full.",
+      "Cancelled later: the deposit isn't refunded.",
+      "Not turning up: the deposit isn't refunded.",
+    ]);
+    expect(
+      describeBookingPolicy({
+        ...BOOKING_POLICY_DEFAULTS,
+        depositType: "percent",
+        depositValue: 20,
+        cancelCutoffHours: 0,
+        noShowRefundPercent: 50,
+      }).slice(6),
+    ).toEqual([
+      "Cancelled before it starts: the deposit is refunded in full.",
+      "Not turning up: 50% of the deposit is refunded.",
+    ]);
+    expect(describeBookingPolicy(BOOKING_POLICY_DEFAULTS)).toHaveLength(5);
+  });
+
+  it("checks the refund percentages", () => {
+    expect(
+      bookingPolicySchema.safeParse({
+        cancelRefundPercent: "100",
+        lateCancelRefundPercent: 50,
+        noShowRefundPercent: 0,
+      }).data,
+    ).toEqual({ cancelRefundPercent: 100, lateCancelRefundPercent: 50, noShowRefundPercent: 0 });
+    const issues = (input: Record<string, unknown>) =>
+      bookingPolicySchema.safeParse(input).error?.issues.map((i) => [i.path.join("."), i.message]);
+    expect(issues({ noShowRefundPercent: 101 })).toEqual([
+      ["noShowRefundPercent", "Use a whole percentage from 0 to 100."],
+    ]);
+    expect(issues({ cancelRefundPercent: 12.5 })).toEqual([
+      ["cancelRefundPercent", "Use a whole percentage from 0 to 100."],
+    ]);
+    expect(issues({ cancelRefundPercent: 50, lateCancelRefundPercent: 60 })).toEqual([
+      ["lateCancelRefundPercent", "A late cancellation can't get back more than one in time."],
+    ]);
   });
 });

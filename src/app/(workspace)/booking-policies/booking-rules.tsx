@@ -35,6 +35,9 @@ const toForm = (rules: BookingPolicyRules): Form => ({
   onlineBooking: rules.onlineBooking,
   depositType: rules.depositType,
   depositValue: rules.depositType === "none" ? "" : String(rules.depositValue),
+  cancelRefundPercent: String(rules.cancelRefundPercent),
+  lateCancelRefundPercent: String(rules.lateCancelRefundPercent),
+  noShowRefundPercent: String(rules.noShowRefundPercent),
 });
 
 /** What is sent: no deposit value without a deposit. */
@@ -44,7 +47,7 @@ const toValues = (form: Form) =>
 const NUMBER_FIELDS: {
   key: Exclude<
     keyof BookingPolicyRules,
-    "slotIntervalMin" | "onlineBooking" | "depositType" | "depositValue"
+    "slotIntervalMin" | "onlineBooking" | "depositType" | "depositValue" | RefundField
   >;
   label: string;
   unit: string;
@@ -66,6 +69,23 @@ const NUMBER_FIELDS: {
     unit: "hours before (0: none)",
     max: 168,
   },
+];
+
+type RefundField = "cancelRefundPercent" | "lateCancelRefundPercent" | "noShowRefundPercent";
+
+/** How much of a paid deposit goes back (Task 10.7). */
+const refundFields = (cutoffHours: string): { key: RefundField; label: string }[] => [
+  {
+    key: "cancelRefundPercent",
+    label:
+      Number(cutoffHours) > 0
+        ? `Cancelled at least ${cutoffHours} hours before`
+        : "Cancelled before it starts",
+  },
+  ...(Number(cutoffHours) > 0
+    ? [{ key: "lateCancelRefundPercent" as const, label: "Cancelled later" }]
+    : []),
+  { key: "noShowRefundPercent", label: "Didn't turn up (no-show)" },
 ];
 
 function problemsOf(result: Extract<ActionResult, { ok: false }>): string {
@@ -197,6 +217,40 @@ function RulesForm({
             : "Connect your Razorpay account in Settings, Online payments, to ask for a deposit."}
         </p>
       </fieldset>
+      {form.depositType !== "none" && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-medium">
+            Deposit refunded if the booking doesn&apos;t happen
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {refundFields(form.cancelCutoffHours).map((f) => (
+              <div key={f.key} className="flex flex-col gap-1">
+                <Label htmlFor={`${id}-${f.key}`}>{f.label}</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id={`${id}-${f.key}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    step={1}
+                    required
+                    className="w-28"
+                    value={form[f.key]}
+                    onChange={(e) => setForm((v) => ({ ...v, [f.key]: e.target.value }))}
+                  />
+                  <span className="text-sm text-muted-foreground">% refunded</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Refunded to the customer from your Razorpay account when the booking is cancelled or
+            marked a no-show. Customers see these rules before they pay; a booking keeps the rules
+            it was made under.
+          </p>
+        </fieldset>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
           {pending ? "Saving…" : submitLabel}

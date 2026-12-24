@@ -36,4 +36,6 @@ export interface CalendarCan {
   /** Bill an appointment (appointments.appointment.update and core.invoice.create). */
   bill: boolean;
   viewInvoices: boolean;
+  /** Refund a deposit in full when cancelling (core.refund.create). */
+  refund?: boolean;
 }
