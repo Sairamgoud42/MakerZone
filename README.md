@@ -1349,9 +1349,8 @@ Adapters in `src/services/messaging`, behind the `SmsProvider` and `WhatsAppProv
   - **Retried:** outages, rate limits, and token or key problems.
   - Meta's error details become the notification's `last_error`.
 - **Who gets them:** see [Channels, preferences and consent](#channels-preferences-and-consent-task-102).
-- **Not yet:**
-  - Delivery reports: Task 10.4.
-  - Messaging credits: Task 10.5.
+- **Delivery reports:** see [Delivery reports](#delivery-reports-task-104).
+- **Not yet:** messaging credits (Task 10.5).
 - **Open decision (plan §34, question 9):** the providers are defaults that can be changed, not choices the plan made: MSG91 for SMS, and Meta directly rather than a BSP for WhatsApp. MSG91's documentation could not be read when this was written, so its request shape (`POST /api/v5/flow` with `authkey`, `template_id`, `recipients[].mobiles`) comes from its v5 Flow API as known before. Check it against the account's API page before going live. Success counts only when MSG91 answers `type: "success"`.
 
 ### Channels, preferences and consent (Task 10.2)
@@ -1367,6 +1366,7 @@ Who gets what, on which channel (§8.F, A11). The rules live in the database, wh
   - Email and SMS go unless the customer said no. Reminders and booking messages are transactional (A11).
   - WhatsApp goes only once the customer agreed, as Meta requires.
   - Staff record the answer (`core.customer.update`). The row keeps who (`updated_by`), when (`updated_at`) and how (`source: staff`), and the change is audited (`customer.channel_changed`).
+  - A WhatsApp STOP or an email marked as spam withdraws it too (`source: reply`, [Task 10.4](#delivery-reports-task-104)).
   - Offers still need `customers.marketing_consent`.
 - **Appointment reminders** go by email, and by one message to the phone:
   - WhatsApp when the business uses it, its template is approved (`provider_template_id`) and the customer agreed.
@@ -1394,7 +1394,6 @@ Who gets what, on which channel (§8.F, A11). The rules live in the database, wh
 
 - **Not yet:**
   - WhatsApp agreement when booking online, and customers choosing for themselves: the customer portal (Task 10.8).
-  - "STOP" replies (`source: reply`): delivery webhooks (Task 10.4).
   - What each message costs the business: messaging credits (Task 10.5).
 
 ### Template management (Task 10.3)
@@ -1425,6 +1424,39 @@ The texts of the messages, per event, channel and language (§8.F). The dispatch
 | `PATCH /api/v1/admin/notification-templates/{id}`            | Super Admins                    | `{ subject, body, providerTemplateId, isActive, reason }`                                       |
 
 - **Not yet:** texts in other languages (the platform has English only), and businesses' own SMS/WhatsApp texts (they would need their own DLT and WhatsApp accounts).
+
+### Delivery reports (Task 10.4)
+
+What happened to a message after the provider took it (§8.F delivery tracking). Each provider posts reports to its webhook. The route checks the report came from the provider before anything else. Each report is stored once (`webhook_events`, unique per provider and report) and applied once, by the provider's id for the message (`notifications.provider_message_id`, saved when it was sent).
+
+| Webhook                     | Provider        | Checked with                                                                  | Env                                                    | Reports used                                                                                  |
+| --------------------------- | --------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `POST /api/webhooks/resend` | Resend (email)  | Svix signature (`svix-id`, `svix-timestamp`, `svix-signature`), ±5 minutes    | `RESEND_WEBHOOK_SECRET` (`whsec_…`)                    | `email.delivered`; `email.bounced`, `.failed`, `.suppressed`; `email.complained`              |
+| `POST /api/webhooks/sms`    | MSG91 (SMS)     | a token in the URL (`?token=`) or the `x-webhook-token` header                | `MSG91_WEBHOOK_TOKEN`                                  | delivered (`1`, `DELIVERED`); failed, rejected, NDNC, blocked (`2`, `9`, `16`, `17`)          |
+| `/api/webhooks/whatsapp`    | Meta (WhatsApp) | `X-Hub-Signature-256` (the app secret); GET answers Meta's subscription check | `WHATSAPP_APP_SECRET`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | statuses `delivered`, `read`, `played`, `failed`; a reply of STOP (only this number's events) |
+
+Without its env, a webhook answers 404. It answers 401 to a bad signature or token, 422 to a body that isn't a report, and 200 `{ received, applied, ignored, duplicates }` otherwise.
+
+- **What a report does** (`record_notification_delivery`, service role only):
+  - `sent` → `delivered`: the recipient got it. A WhatsApp "read" counts too.
+  - `sent` or `delivered` → `bounced`: the provider couldn't deliver it. Its reason becomes `last_error`.
+  - Reports only move a message forward: a late "delivered" after a bounce changes nothing. Each change is logged in `notification_logs`.
+  - An appointment reminder follows its message: delivered stays "sent", and bounced becomes "failed".
+- **Complaints:** a customer who marks an email as spam no longer gets email from that business. Their consent is withdrawn (`source: reply`, audited as the system, `customer.channel_changed`), and their upcoming email reminders are cancelled. A team member's complaint is only logged.
+- **STOP on WhatsApp** (`record_whatsapp_opt_out`):
+  - A reply that is only STOP (or "stop all", "unsubscribe", "opt out"), typed or tapped, withdraws WhatsApp consent with every business the number is a customer of. The platform's one number sends for all of them, so the customer can't tell them apart.
+  - Their reminders fall back to SMS where the business uses it. The customer's page says "No since …, at their request".
+  - Only staff (or later the customer portal) can record a new yes.
+- **Failures and retries:**
+  - A report that fails is marked `failed` and the delivery is answered 500, so the provider sends it again. Reports already applied are skipped next time.
+  - A report can arrive before the dispatcher saved the provider's id. A report for an unknown message is retried for 10 minutes, then ignored: it belongs to someone else, such as another environment on the same account.
+  - Reports older than 72 hours are dropped as replays.
+- **Setting up:**
+  - **Resend:** Webhooks → add `https://<app>/api/webhooks/resend` with the events above, and copy its signing secret.
+  - **MSG91:** set the delivery-report webhook to `https://<app>/api/webhooks/sms?token=<MSG91_WEBHOOK_TOKEN>`, using a long random token (`openssl rand -hex 24`). The token is in the URL, so it appears in the hosting provider's access logs. Rotate it if those logs are shared.
+  - **Meta:** App → WhatsApp → Configuration → Webhook: the callback URL `https://<app>/api/webhooks/whatsapp` and your verify token, then subscribe to `messages`. The app secret is under App settings → Basic.
+- **Open decision:** MSG91's documentation couldn't be read (like Task 10.1), so its report format (`requestId`, `report[].number/status/desc`, as JSON or a form field `data`) follows its long-standing format, and the parser accepts a few variants. Check a real report before relying on SMS statuses.
+- **Not yet:** opens and clicks (not tracked), and counting messages against credits (Task 10.5).
 
 ## Super Admin portal
 

@@ -4495,6 +4495,15 @@ export type Database = {
         Args: { p_entity: string; p_format: string; p_rows: number; p_tenant_id: string };
         Returns: undefined;
       };
+      record_notification_delivery: {
+        Args: {
+          p_channel: string;
+          p_detail?: string;
+          p_provider_message_id: string;
+          p_status: string;
+        };
+        Returns: string;
+      };
       record_payments: {
         Args: { p_idempotency_key?: string; p_invoice_id: string; p_payments: Json };
         Returns: Json;
@@ -4521,6 +4530,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      record_whatsapp_opt_out: { Args: { p_phone: string }; Returns: number };
       register_file: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };

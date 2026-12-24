@@ -1,6 +1,12 @@
 /** Server-only API of the notifications module. */
 import "server-only";
 
+export {
+  answerWhatsAppSubscription,
+  handleDeliveryWebhook,
+  receiveDeliveryWebhook,
+  type DeliveryWebhookOutcome,
+} from "./services/delivery-webhooks";
 export { dispatchNotifications, type DispatchSummary } from "./services/dispatcher";
 export {
   dispatchSoon,

@@ -11,6 +11,8 @@ export interface CustomerChannelRow {
   channel: CustomerChannel;
   accepted: boolean;
   recordedAt: string | null;
+  /** Who recorded it: staff · booking · customer · reply (they replied STOP, or marked an email as spam). */
+  source?: string | null;
 }
 
 const LABEL: Record<CustomerChannel, string> = {
@@ -23,6 +25,7 @@ const LABEL: Record<CustomerChannel, string> = {
  * What the customer accepts (§8.F, A11): reminders and booking messages by
  * email and SMS unless they said no; WhatsApp only once they agreed. Each
  * change is recorded with who and when, and their upcoming reminders follow.
+ * A WhatsApp STOP or an email marked as spam turns that channel off (Task 10.4).
  */
 export function CustomerMessages({
   tenantId,
@@ -79,7 +82,9 @@ export function CustomerMessages({
               <label htmlFor={id}>{LABEL[row.channel]}</label>
               <span id={`${id}-help`} className="text-muted-foreground">
                 {row.recordedAt
-                  ? `${row.accepted ? "Yes" : "No"} since ${recorded(row.recordedAt)}`
+                  ? `${row.accepted ? "Yes" : "No"} since ${recorded(row.recordedAt)}${
+                      row.source === "reply" && !row.accepted ? ", at their request" : ""
+                    }`
                   : row.channel === "whatsapp"
                     ? "Not asked yet"
                     : "Sent unless they say no"}

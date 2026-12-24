@@ -22,10 +22,8 @@ import "server-only";
 
 import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { toAppErrorFromDatabase } from "@/lib/supabase/errors";
+import { alreadyHandled, finishWebhookEvent, storeWebhookEvent } from "@/lib/webhook-events";
 import { getWebhookReceiver, type ProviderEvent, type WebhookReceiver } from "@/services/payments";
-import type { Json } from "@/types/database";
 
 import { SUBSCRIPTION_EVENTS, subscriptionEventHandler } from "./lifecycle";
 import { subscriptionAuthenticatedHandler } from "./plan-changes";
@@ -54,60 +52,8 @@ export interface WebhookOutcome {
   duplicate: boolean;
 }
 
-interface StoredEvent {
-  id: string;
-  status: string;
-  attempts: number;
-}
-
-const MAX_ERROR_LENGTH = 1000;
 /** Older events are refused: past the provider's retries, so a replay. */
 export const MAX_EVENT_AGE_HOURS = 72;
-
-/** Stores the event if it is new; either way, its row. */
-async function store(provider: string, event: ProviderEvent): Promise<StoredEvent> {
-  const admin = getSupabaseAdminClient();
-  const inserted = await admin
-    .from("webhook_events")
-    .upsert(
-      {
-        provider,
-        event_id: event.id,
-        event_type: event.type,
-        payload: event.payload as NonNullable<Json>,
-      },
-      { onConflict: "provider,event_id", ignoreDuplicates: true },
-    )
-    .select("id, status, attempts");
-  if (inserted.error) throw toAppErrorFromDatabase(inserted.error);
-  if (inserted.data[0]) return inserted.data[0];
-
-  const existing = await admin
-    .from("webhook_events")
-    .select("id, status, attempts")
-    .eq("provider", provider)
-    .eq("event_id", event.id)
-    .single();
-  if (existing.error) throw toAppErrorFromDatabase(existing.error);
-  return existing.data;
-}
-
-async function finish(
-  stored: StoredEvent,
-  status: "processed" | "ignored" | "failed",
-  error?: string,
-): Promise<void> {
-  const { error: dbError } = await getSupabaseAdminClient()
-    .from("webhook_events")
-    .update({
-      status,
-      attempts: stored.attempts + 1,
-      last_error: error ? error.slice(0, MAX_ERROR_LENGTH) : null,
-      processed_at: status === "failed" ? null : new Date().toISOString(),
-    })
-    .eq("id", stored.id);
-  if (dbError) throw toAppErrorFromDatabase(dbError);
-}
 
 /**
  * Checks, stores and handles one webhook delivery. Throws UNAUTHENTICATED for
@@ -140,15 +86,16 @@ export async function handleWebhook(
     logger.warn("webhook too old", { ...fields, created_at: event.createdAt.toISOString() });
     throw new AppError("VALIDATION_FAILED", { message: "The webhook event is too old." });
   }
-  const stored = await store(receiver.provider, event);
-  if (stored.status === "processed" || stored.status === "ignored") {
+  const stored = await storeWebhookEvent(receiver.provider, event);
+  if (alreadyHandled(stored)) {
     logger.info("webhook already handled", fields);
-    return { eventId: event.id, type: event.type, status: stored.status, duplicate: true };
+    const status = stored.status === "processed" ? "processed" : "ignored";
+    return { eventId: event.id, type: event.type, status, duplicate: true };
   }
 
   const handler = handlers[event.type];
   if (!handler) {
-    await finish(stored, "ignored");
+    await finishWebhookEvent(stored, "ignored");
     logger.info("webhook ignored", fields);
     return { eventId: event.id, type: event.type, status: "ignored", duplicate: false };
   }
@@ -158,11 +105,11 @@ export async function handleWebhook(
     result = await handler(event);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
-    await finish(stored, "failed", message);
+    await finishWebhookEvent(stored, "failed", message);
     throw new AppError("INTERNAL", { message: "The webhook could not be handled.", cause });
   }
   const status = result === "ignored" ? "ignored" : "processed";
-  await finish(stored, status);
+  await finishWebhookEvent(stored, status);
   logger.info(status === "ignored" ? "webhook ignored" : "webhook handled", fields);
   return { eventId: event.id, type: event.type, status, duplicate: false };
 }

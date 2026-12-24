@@ -80,6 +80,16 @@ describe("CustomerMessages", () => {
     expect(help("whatsapp")?.textContent).toMatch(/^Yes since 23.Dec.2026$/);
   });
 
+  it("says when the customer asked to stop themselves", () => {
+    const initial: CustomerChannelRow[] = [
+      DEFAULTS[0],
+      DEFAULTS[1],
+      { channel: "whatsapp", accepted: false, recordedAt: "2026-12-24T06:00:00Z", source: "reply" },
+    ];
+    withQueries(<CustomerMessages {...props} initial={initial} />);
+    expect(help("whatsapp")?.textContent).toMatch(/^No since 24.Dec.2026, at their request$/);
+  });
+
   it("is read-only without the permission", () => {
     withQueries(<CustomerMessages {...props} canEdit={false} />);
     expect(screen.getAllByRole("checkbox").every((b) => (b as HTMLInputElement).disabled)).toBe(
