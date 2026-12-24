@@ -159,6 +159,10 @@ begin
   values (p_tenant, p_member, 'booking.online', 'in_app', false, 'self');
   insert into public.notification_preferences (tenant_id, customer_id, channel, enabled, source)
   select p_tenant, c.id, 'whatsapp', true, 'staff' from public.customers c where c.tenant_id = p_tenant limit 1;
+  -- SMS credits added by MakerZone (10.5).
+  insert into public.messaging_credits (tenant_id, channel, balance) values (p_tenant, 'sms', 10);
+  insert into public.messaging_credit_entries (tenant_id, channel, kind, amount, balance_after, reason)
+  values (p_tenant, 'sms', 'granted', 10, 10, 'Seed top-up');
 end;
 $$;
 

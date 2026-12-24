@@ -1534,6 +1534,84 @@ export type Database = {
           },
         ];
       };
+      messaging_credit_entries: {
+        Row: {
+          amount: number;
+          balance_after: number;
+          channel: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          kind: string;
+          notification_id: string | null;
+          reason: string | null;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          balance_after: number;
+          channel: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kind: string;
+          notification_id?: string | null;
+          reason?: string | null;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number;
+          balance_after?: number;
+          channel?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          kind?: string;
+          notification_id?: string | null;
+          reason?: string | null;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "messaging_credit_entries_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      messaging_credits: {
+        Row: {
+          balance: number;
+          channel: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          balance?: number;
+          channel: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          balance?: number;
+          channel?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "messaging_credits_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       notification_logs: {
         Row: {
           detail: string | null;
@@ -1690,6 +1768,8 @@ export type Database = {
         Row: {
           attempts: number;
           channel: string;
+          charged_period: string | null;
+          charged_to: string | null;
           created_at: string;
           dedupe_key: string | null;
           event_key: string;
@@ -1713,6 +1793,8 @@ export type Database = {
         Insert: {
           attempts?: number;
           channel: string;
+          charged_period?: string | null;
+          charged_to?: string | null;
           created_at?: string;
           dedupe_key?: string | null;
           event_key: string;
@@ -1735,6 +1817,8 @@ export type Database = {
         Update: {
           attempts?: number;
           channel?: string;
+          charged_period?: string | null;
+          charged_to?: string | null;
           created_at?: string;
           dedupe_key?: string | null;
           event_key?: string;
@@ -4115,6 +4199,10 @@ export type Database = {
       admin_get_entitlements: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_subscription: { Args: { p_tenant_id: string }; Returns: Json };
       admin_get_tenant: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_grant_messaging_credits: {
+        Args: { p_amount: number; p_channel: string; p_reason: string; p_tenant_id: string };
+        Returns: number;
+      };
       admin_list_audit_logs: {
         Args: {
           p_action?: string;
@@ -4150,6 +4238,7 @@ export type Database = {
         Args: { p_cursor?: string; p_limit?: number; p_search?: string; p_status?: string };
         Returns: Json;
       };
+      admin_messaging_credits: { Args: { p_tenant_id: string }; Returns: Json };
       admin_remove_limit_override: {
         Args: { p_metric: string; p_reason: string; p_tenant_id: string };
         Returns: undefined;
@@ -4281,6 +4370,7 @@ export type Database = {
         Returns: undefined;
       };
       cancel_subscription: { Args: { p_tenant_id: string }; Returns: Json };
+      charge_message: { Args: { p_notification_id: string }; Returns: Json };
       check_usage_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };

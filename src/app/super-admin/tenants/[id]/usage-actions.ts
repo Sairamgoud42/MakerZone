@@ -1,13 +1,23 @@
 "use server";
 
-// Limit overrides from the business page (Super Admins). Same services as
-// /api/v1/admin/tenants/{id}/limit-overrides/{metric}.
+// Limit overrides and messaging credits from the business page (Super Admins).
+// Same services as /api/v1/admin/tenants/{id}/limit-overrides/{metric} and
+// /api/v1/admin/tenants/{id}/messaging-credits.
 import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { runAction, type ActionResult } from "@/lib/http";
-import { limitOverrideSchema, MODULE_KEY, reasonSchema } from "@/modules/saas";
-import { removeLimitOverride, setLimitOverride } from "@/modules/saas/server";
+import {
+  limitOverrideSchema,
+  messagingCreditsGrantSchema,
+  MODULE_KEY,
+  reasonSchema,
+} from "@/modules/saas";
+import {
+  grantMessagingCredits,
+  removeLimitOverride,
+  setLimitOverride,
+} from "@/modules/saas/server";
 
 import { requireAdminAction } from "../../_lib/require-admin-action";
 
@@ -41,6 +51,23 @@ export async function removeLimitOverrideAction(
     const ctx = await requireAdminAction(["super_admin"]);
     const { reason } = reasonSchema.parse(values);
     await removeLimitOverride(ctx.client, tenantId.parse(id), metricKey.parse(metric), reason);
+    refresh();
+    return undefined;
+  });
+}
+
+/** Adds SMS or WhatsApp credits, or takes some away (Task 10.5). */
+export async function grantMessagingCreditsAction(
+  id: string,
+  values: unknown,
+): Promise<ActionResult> {
+  return runAction("admin.messaging_credits.grant", async () => {
+    const ctx = await requireAdminAction(["super_admin"]);
+    await grantMessagingCredits(
+      ctx.client,
+      tenantId.parse(id),
+      messagingCreditsGrantSchema.parse(values),
+    );
     refresh();
     return undefined;
   });

@@ -48,11 +48,12 @@ async function Settings() {
             </p>
             <ChannelSettings
               tenantId={ctx.tenant.id}
-              initial={channels.map(({ channel, enabled, remindersReady, available }) => ({
+              initial={channels.map(({ channel, enabled, remindersReady, available, usage }) => ({
                 channel,
                 enabled,
                 remindersReady,
                 available,
+                usage,
               }))}
               canEdit={canEdit}
             />

@@ -61,15 +61,32 @@ describe.skipIf(!INTEGRATION)("messaging channels and preferences", () => {
     const as = { token: tara.token, tenantId: fern };
     const settings = await call(getSettings, "/api/v1/notification-settings", as);
     expect(settings.status).toBe(200);
+    // Starter includes no SMS or WhatsApp messages (Task 10.5).
+    const none = { used: 0, allowance: 0, credits: 0 };
     expect(settings.json.data).toEqual([
-      { channel: "email", enabled: true, remindersReady: true, available: true, updatedAt: null },
-      { channel: "sms", enabled: false, remindersReady: false, available: false, updatedAt: null },
+      {
+        channel: "email",
+        enabled: true,
+        remindersReady: true,
+        available: true,
+        updatedAt: null,
+        usage: null,
+      },
+      {
+        channel: "sms",
+        enabled: false,
+        remindersReady: false,
+        available: false,
+        updatedAt: null,
+        usage: none,
+      },
       {
         channel: "whatsapp",
         enabled: false,
         remindersReady: false,
         available: false,
         updatedAt: null,
+        usage: none,
       },
     ]);
 

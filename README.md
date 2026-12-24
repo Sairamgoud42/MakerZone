@@ -1350,7 +1350,7 @@ Adapters in `src/services/messaging`, behind the `SmsProvider` and `WhatsAppProv
   - Meta's error details become the notification's `last_error`.
 - **Who gets them:** see [Channels, preferences and consent](#channels-preferences-and-consent-task-102).
 - **Delivery reports:** see [Delivery reports](#delivery-reports-task-104).
-- **Not yet:** messaging credits (Task 10.5).
+- **What each message costs:** see [Messaging credits and quotas](#messaging-credits-and-quotas-task-105).
 - **Open decision (plan §34, question 9):** the providers are defaults that can be changed, not choices the plan made: MSG91 for SMS, and Meta directly rather than a BSP for WhatsApp. MSG91's documentation could not be read when this was written, so its request shape (`POST /api/v5/flow` with `authkey`, `template_id`, `recipients[].mobiles`) comes from its v5 Flow API as known before. Check it against the account's API page before going live. Success counts only when MSG91 answers `type: "success"`.
 
 ### Channels, preferences and consent (Task 10.2)
@@ -1392,9 +1392,8 @@ Who gets what, on which channel (§8.F, A11). The rules live in the database, wh
 | `GET /api/v1/customers/{id}/notification-channels`   | `core.customer.view`            | `{ data: [{ channel, accepted, recordedAt, source }] }`                          |
 | `PATCH /api/v1/customers/{id}/notification-channels` | `core.customer.update`          | `{ channel, accepted }`                                                          |
 
-- **Not yet:**
-  - WhatsApp agreement when booking online, and customers choosing for themselves: the customer portal (Task 10.8).
-  - What each message costs the business: messaging credits (Task 10.5).
+- **What each message costs the business:** see [Messaging credits and quotas](#messaging-credits-and-quotas-task-105).
+- **Not yet:** WhatsApp agreement when booking online, and customers choosing for themselves: the customer portal (Task 10.8).
 
 ### Template management (Task 10.3)
 
@@ -1456,7 +1455,33 @@ Without its env, a webhook answers 404. It answers 401 to a bad signature or tok
   - **MSG91:** set the delivery-report webhook to `https://<app>/api/webhooks/sms?token=<MSG91_WEBHOOK_TOKEN>`, using a long random token (`openssl rand -hex 24`). The token is in the URL, so it appears in the hosting provider's access logs. Rotate it if those logs are shared.
   - **Meta:** App → WhatsApp → Configuration → Webhook: the callback URL `https://<app>/api/webhooks/whatsapp` and your verify token, then subscribe to `messages`. The app secret is under App settings → Basic.
 - **Open decision:** MSG91's documentation couldn't be read (like Task 10.1), so its report format (`requestId`, `report[].number/status/desc`, as JSON or a form field `data`) follows its long-standing format, and the parser accepts a few variants. Check a real report before relying on SMS statuses.
-- **Not yet:** opens and clicks (not tracked), and counting messages against credits (Task 10.5).
+- **Not yet:** opens and clicks (not tracked).
+
+### Messaging credits and quotas (Task 10.5)
+
+Every SMS and WhatsApp message costs MakerZone money (plan §34), so each one is paid for before it is sent. Emails are not counted.
+
+- **Paying for a message** (`charge_message`, called by the dispatcher right before the provider, service role only):
+  1. **The plan's allowance for the month:** `sms_per_month` and `whatsapp_per_month`. Starter includes none, Growth 500 of each and Professional 2,000. Super Admin overrides and quota packs change it, as for every limit. It is counted in `usage_counters` for the business's month, in its time zone.
+  2. **Then the business's credits for that channel** (`messaging_credits`): one credit pays for one message, and credits don't expire.
+  3. **Else the message isn't sent.** It goes dead with "SMS is paused: this month's SMS messages are used up and there are no credits left". The owners are told in the app and by email (`messaging.paused`), once a month per channel.
+- **Only while the business may use the platform:** an active business whose subscription is trialing, active, past due, in grace or read only. When suspended, expired or closed, nothing is sent. Without this check, an expired subscription (no plan limits) would send without limit.
+- **Charged once:** the charge is saved on the message (`notifications.charged_to`: `allowance` or `credit`, and `charged_period`), so a retry doesn't pay again.
+- **Given back:** if the message is never sent, its allowance or credit comes back (trigger `refund_message_charge`). That covers dead (the provider refused it) and cancelled (a reminder no longer needed). A bounced message is not given back, because the provider charges for it.
+- **Credits:** Super Admins add them (a top-up paid outside the app) or take them away (a correction, never below 0), with a reason. Each change is audited (`messaging_credits.granted`).
+  - Every change to a balance is in `messaging_credit_entries`: granted ±n, used −1 or refunded +1, with the message it was for.
+  - Messages paid with credits don't count in the month's allowance, so usage alerts stay about the plan.
+- **The business sees it** in Settings → Notifications, under SMS and WhatsApp. For example: "This month: 120 of 500 included · 40 credits left", or "Not included in your plan, and no credits: these messages aren't sent." `GET /api/v1/notification-settings` adds `usage: { used, allowance (null: no limit), credits }` for SMS and WhatsApp (null for email).
+- **Super Admin:** the business page has a **Messaging credits** panel: what's left and what was used this month per channel, and the latest grants. Super Admins add or take away credits there.
+
+| Endpoint                                            | Who             | Body / response                                                                                                                                    |
+| --------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/admin/tenants/{id}/messaging-credits`  | platform admins | `{ data: { balances: [{ channel, balance, usedThisMonth, updatedAt }], grants: [{ id, channel, amount, balanceAfter, reason, by, createdAt }] } }` |
+| `POST /api/v1/admin/tenants/{id}/messaging-credits` | Super Admins    | `{ channel: sms \| whatsapp, amount (±1 to 1,000,000), reason }` → `{ data: { balance } }`; 422 when it would go below 0                           |
+
+Tests: `dispatcher.test.ts` (refused messages aren't sent), `preferences.test.ts`, `channel-settings.test.tsx`, `messaging-credits.test.ts`, `credits-form.test.tsx`, pgTAP `079_messaging_credits` (allowance, credits, once a month, retries, giving back, no limit, subscription, what the business and admins see, audit), and the integration tests `admin-mfa` and `messaging-channels`.
+
+- **Open decision:** businesses can't buy credits themselves yet. That needs one-time Razorpay payments and a GST invoice per pack, which can come with self-service credit packs. Until then, a Super Admin adds them after payment.
 
 ## Super Admin portal
 

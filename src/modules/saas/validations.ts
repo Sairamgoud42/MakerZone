@@ -174,6 +174,20 @@ export const limitOverrideSchema = z
   });
 export type LimitOverrideInput = z.infer<typeof limitOverrideSchema>;
 
+// ── Messaging credits (Task 10.5) ───────────────────────────────────────────
+/** POST /api/v1/admin/tenants/{id}/messaging-credits: add credits, or take some away. */
+export const messagingCreditsGrantSchema = z.object({
+  channel: z.enum(["sms", "whatsapp"], { error: "Choose SMS or WhatsApp." }),
+  amount: z.coerce
+    .number({ error: "Enter a number of credits." })
+    .int({ error: "Enter a whole number of credits." })
+    .min(-1_000_000, { error: "At most 1,000,000 at a time." })
+    .max(1_000_000, { error: "At most 1,000,000 at a time." })
+    .refine((n) => n !== 0, { error: "Enter a number other than 0." }),
+  reason,
+});
+export type MessagingCreditsGrantInput = z.infer<typeof messagingCreditsGrantSchema>;
+
 // ── Feature flags (FR-SA-12) ────────────────────────────────────────────────
 export const FLAG_KEY = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 export const FLAG_TYPES = ["release", "beta", "ops", "kill_switch"] as const;
