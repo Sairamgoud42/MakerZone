@@ -3,7 +3,7 @@
  * business); written only by set_booking_policy / clear_booking_policy, which
  * check appointments.booking_policy.manage in the branch (all branches for the
  * business's rules), add a version and audit. A deposit needs a connected
- * Razorpay account (MZ008 → 409).
+ * Razorpay account (MZ008 → 409). The refund rules (Task 10.7) come with them.
  */
 import "server-only";
 
@@ -22,7 +22,7 @@ import { appointmentsError } from "./errors";
 type Client = SupabaseClient<Database>;
 
 const COLUMNS =
-  "id, branch_id, version, min_advance_min, max_advance_days, cancel_cutoff_hours, reschedule_cutoff_hours, max_reschedules, slot_interval_min, reminder_hours, online_booking, deposit_type, deposit_value";
+  "id, branch_id, version, min_advance_min, max_advance_days, cancel_cutoff_hours, reschedule_cutoff_hours, max_reschedules, slot_interval_min, reminder_hours, online_booking, deposit_type, deposit_value, cancel_refund_percent, late_cancel_refund_percent, no_show_refund_percent";
 
 type Row = Pick<
   Database["public"]["Tables"]["booking_policies"]["Row"],
@@ -39,6 +39,9 @@ type Row = Pick<
   | "online_booking"
   | "deposit_type"
   | "deposit_value"
+  | "cancel_refund_percent"
+  | "late_cancel_refund_percent"
+  | "no_show_refund_percent"
 >;
 
 const toPolicy = (r: Row): BookingPolicy => ({
@@ -55,6 +58,9 @@ const toPolicy = (r: Row): BookingPolicy => ({
   onlineBooking: r.online_booking,
   depositType: r.deposit_type as BookingPolicy["depositType"],
   depositValue: Number(r.deposit_value),
+  cancelRefundPercent: r.cancel_refund_percent,
+  lateCancelRefundPercent: r.late_cancel_refund_percent,
+  noShowRefundPercent: r.no_show_refund_percent,
 });
 
 /**
@@ -107,6 +113,9 @@ export async function setBookingPolicy(
       online_booking: input.onlineBooking,
       deposit_type: input.depositType,
       deposit_value: input.depositValue,
+      cancel_refund_percent: input.cancelRefundPercent,
+      late_cancel_refund_percent: input.lateCancelRefundPercent,
+      no_show_refund_percent: input.noShowRefundPercent,
     },
   });
   if (error) {

@@ -86,7 +86,16 @@ interface BusinessJson {
     address: Record<string, unknown> | null;
     phone: string | null;
     time_zone: string;
-    deposit?: { type: "fixed" | "percent"; value: number | string } | null;
+    deposit?: {
+      type: "fixed" | "percent";
+      value: number | string;
+      refunds?: {
+        cancel_cutoff_hours: number;
+        cancel: number;
+        late_cancel: number;
+        no_show: number;
+      };
+    } | null;
     services: {
       id: string;
       name: string;
@@ -120,7 +129,22 @@ export async function getPortalBusiness(
       address: b.address ?? {},
       phone: b.phone,
       timeZone: b.time_zone,
-      deposit: b.deposit ? { type: b.deposit.type, value: Number(b.deposit.value) } : null,
+      deposit: b.deposit
+        ? {
+            type: b.deposit.type,
+            value: Number(b.deposit.value),
+            ...(b.deposit.refunds
+              ? {
+                  refunds: {
+                    cancelCutoffHours: b.deposit.refunds.cancel_cutoff_hours,
+                    cancelPercent: b.deposit.refunds.cancel,
+                    lateCancelPercent: b.deposit.refunds.late_cancel,
+                    noShowPercent: b.deposit.refunds.no_show,
+                  },
+                }
+              : {}),
+          }
+        : null,
       services: b.services.map((s) => ({
         id: s.id,
         name: s.name,
@@ -292,6 +316,7 @@ export async function checkDeposit(
   const deposit = booking.deposit;
   if (
     deposit?.order_id &&
+    deposit.status !== "refunding" &&
     deposit.status !== "refunded" &&
     Date.parse(deposit.expires_at) > Date.now() - LATE_PAYMENT_HOURS * 3_600_000
   ) {

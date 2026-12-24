@@ -303,7 +303,21 @@ describe("BookingPortal", () => {
 describe("BookingPortal with a deposit (Task 10.6)", () => {
   const withDeposit: PortalBusiness = {
     ...business,
-    branches: [{ ...business.branches[0]!, deposit: { type: "fixed", value: 200 } }],
+    branches: [
+      {
+        ...business.branches[0]!,
+        deposit: {
+          type: "fixed",
+          value: 200,
+          refunds: {
+            cancelCutoffHours: 24,
+            cancelPercent: 100,
+            lateCancelPercent: 50,
+            noShowPercent: 0,
+          },
+        },
+      },
+    ],
   };
   const DEPOSIT = {
     id: "dep-1",
@@ -367,6 +381,10 @@ describe("BookingPortal with a deposit (Task 10.6)", () => {
     fillDetails();
     expect(screen.getByTestId("deposit-notice").textContent).toContain(
       "A deposit of ₹200 is paid online when booking",
+    );
+    // The refund rules, before paying (Task 10.7).
+    expect(screen.getByTestId("refund-rules").textContent).toContain(
+      "Cancelled later: 50% of the deposit is refunded.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Book and pay ₹200" }));
 

@@ -997,9 +997,30 @@ A business can ask customers who book online to pay a deposit (FR-APT-16). The m
 - **The bill:** `invoice_appointment` takes a paid deposit off the appointment's bill: a payment `online` (provider `razorpay`, Razorpay's payment id as its reference, "Deposit paid online when booking"), up to the bill's total. If that payment is reversed and the appointment billed again, it comes off the new bill.
 - **The CSP** allows Razorpay Checkout everywhere now (a document keeps its CSP through client-side navigation, so it can't be only the pages that pay).
 - **Accepted for now:** an unpaid hold counts towards the month's appointments; a reminder could go out while a booking waits for its deposit (only for bookings within the reminder time).
-- **Open decisions:** refunds when a customer or the business cancels a paid booking come with Task 10.7 (until then the deposit stays paid). Razorpay Route (one platform account, payouts to businesses) instead of each business's own keys.
+- **Open decisions:** Razorpay Route (one platform account, payouts to businesses) instead of each business's own keys. Refunds when a paid booking is cancelled: Task 10.7, below.
 
-Tests: `deposits.test.ts` (both), `portal.test.ts`, `booking-policies.test.ts`, `razorpay.test.ts`, pgTAP `080_booking_deposits` (privileges, Vault, the rules, booking, paying, expiry, late payments, refunds, the bill, who sees what) and the integration test `booking-deposits` (with Razorpay faked: connect, book, pay, disconnect).
+Tests: `deposits.test.ts` (both), `portal.test.ts`, `booking-policies.test.ts`, `razorpay.test.ts`, pgTAP `080_booking_deposits` (privileges, Vault, the rules, booking, paying, expiry, late payments, refunds, the bill, who sees what) and the integration test `booking-deposits` (with Razorpay faked: connect, book, pay, cancel and refund, disconnect).
+
+### Deposit refunds (Task 10.7)
+
+The booking rules say how much of a paid deposit goes back when the visit doesn't happen (FR-APT-16 refund policies). Code: `refundFor`, `describeRefunds` and `refundEndedBooking` in `src/modules/appointments` (`deposits.ts`, `services/deposits.ts`), migration `20261231090000_deposit_refunds`.
+
+| Rule (booking rules)      | Default | Means                                                                   |
+| ------------------------- | ------- | ----------------------------------------------------------------------- |
+| `cancelRefundPercent`     | 100     | cancelled at least `cancelCutoffHours` before the start: this much back |
+| `lateCancelRefundPercent` | 0       | cancelled later (at most `cancelRefundPercent`)                         |
+| `noShowRefundPercent`     | 0       | marked a no-show                                                        |
+
+- **Customers see them before paying:** the booking portal lists them under the deposit ("Cancelled at least 1 day before: the deposit is refunded in full. Cancelled later: 50% of the deposit is refunded. Not turning up: the deposit isn't refunded."). A booking keeps the rules it was made under (`booking_policy_id`), so changing them later doesn't change what was promised.
+- **Cancelling or a no-show** (`POST /api/v1/appointments/{id}/cancel` or `/no-show`) works the refund out in the same transaction (`set_appointment_status` → `end_appointment_deposit`): the deposit becomes `refunding` with its `refund_amount` and `refund_reason` (`cancelled`, `late_cancel`, `no_show` or `business`), and the status change's audit says `deposit_refund` / `deposit_kept`. Under ₹1 back, the business keeps it all and the deposit stays `paid`.
+- **The refund** is made straight after, from the business's Razorpay account (`refundEndedBooking`: a partial refund of the deposit's payment, reusing one Razorpay already has), then `record_deposit_refund` marks it `refunded` and emails the customer (`booking.deposit_refund`: "…was cancelled, so we have refunded ₹100.00 of your deposit of ₹200.00"). If Razorpay fails then, the cancellation still stands and the deposit job (every 5 minutes, `deposit_refunds_due`) tries again.
+- **Refund in full instead:** staff with `core.refund.create` (owner, admin, branch manager, accountant) can tick "Refund the deposit in full instead" when cancelling (`refundInFull: true`, reason `business`), for when the business calls it off.
+- **Not paid yet:** cancelling a booking whose deposit is still to pay ends that deposit, so a payment that comes after is refunded in full (as a late one).
+- **Came after all:** a no-show checked in later and billed has what was kept (the deposit less its refund) taken off the bill.
+- **Disconnecting** the account waits until no refund is due (409).
+- **Accepted for now:** a refund, once due, is made even if a no-show is checked in a minute later. Customers can't cancel online yet (Task 10.8 adds their bookings page); the rules then apply in the same way.
+
+Tests: `deposits.test.ts` (both), `booking-policies.test.ts`, `booking-portal.test.tsx`, pgTAP `081_deposit_refunds` (the rules, in time, late, in full, not paid yet, no-shows, the bill, disconnecting, who sees what) and the integration test `booking-deposits` (cancel → refunded through faked Razorpay).
 
 ## Tax and the GST engine
 

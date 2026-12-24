@@ -267,7 +267,7 @@ select results_eq(
             (pg_temp.amount('none', 0, 400)) $$,
   $$ values (150.00::numeric), (100.00), (99.75), (null), (null) $$,
   'a fixed amount (at most the price) or a share of it; nothing under ₹1');
-select is(public.portal_business(pg_temp.id('t1')) #> '{branches,0,deposit}',
+select is((public.portal_business(pg_temp.id('t1')) #> '{branches,0,deposit}') - 'refunds',
   '{"type": "fixed", "value": 150}'::jsonb, 'the booking portal shows it');
 
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000008001'); end $$;

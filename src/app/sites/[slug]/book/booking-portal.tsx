@@ -22,6 +22,7 @@ import {
   addDays,
   dayLabel,
   depositFor,
+  describeRefunds,
   formatBookingDate,
   formatSlotTime,
   todayIn,
@@ -483,6 +484,13 @@ export function BookingPortal({
           A deposit of {formatMoney(depositDue, business.currency)} is paid online when booking,
           into {business.name}&apos;s account. The rest is paid at the appointment.
         </p>
+      )}
+      {depositDue !== null && branch.deposit?.refunds && (
+        <ul className="text-sm text-muted-foreground" data-testid="refund-rules">
+          {describeRefunds(branch.deposit.refunds).map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       )}
       {book.error && (
         <p role="alert" className="text-sm text-destructive">

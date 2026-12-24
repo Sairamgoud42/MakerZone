@@ -1,13 +1,15 @@
 /**
- * Task 10.6: booking deposits, through the real routes, PostgREST and Vault.
+ * Tasks 10.6 and 10.7: booking deposits and their refunds, through the real
+ * routes, PostgREST and Vault.
  * Only Razorpay is stood in for (its REST API, in fetch); everything else is
- * the local stack. (Every rule in detail: pgTAP 080.)
+ * the local stack. (Every rule in detail: pgTAP 080 and 081.)
  *
  *   Mira owns "Moss" (Main): Asha cuts hair there every day 09:00–18:00.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as checkDeposit } from "@/app/api/public/booking/[id]/deposit/route";
+import { POST as cancel } from "@/app/api/v1/appointments/[id]/cancel/route";
 import { GET as getOffer, POST as book } from "@/app/api/public/booking/route";
 import { GET as getSlots } from "@/app/api/public/booking/slots/route";
 import { PUT as putPolicy } from "@/app/api/v1/booking-policies/[scope]/route";
@@ -39,7 +41,7 @@ const KEY_ID = "rzp_test_moss000001";
 const KEY_SECRET = "moss-key-secret-1";
 const RAZORPAY = "https://api.razorpay.com/v1";
 
-/** Razorpay, as far as deposits go: keys, orders, an order's payments. */
+/** Razorpay, as far as deposits go: keys, orders, an order's payments, refunds. */
 const razorpay = {
   orders: [] as {
     id: string;
@@ -49,11 +51,18 @@ const razorpay = {
     notes: Record<string, string>;
   }[],
   payments: [] as Record<string, unknown>[],
+  refunds: [] as {
+    id: string;
+    payment_id: string;
+    amount: number;
+    notes: Record<string, string>;
+  }[],
 };
 
 describe.skipIf(!INTEGRATION)("booking deposits", () => {
   let mira: TestUser;
   let moss: string, main: string, cut: string, asha: string;
+  let settled: { id: string; deposit: string } | undefined;
   const realFetch = globalThis.fetch;
 
   beforeAll(async () => {
@@ -139,6 +148,29 @@ describe.skipIf(!INTEGRATION)("booking deposits", () => {
         return Response.json({
           items: razorpay.payments.filter((p) => p.order_id === payments[1]),
         });
+      }
+      const refunds = /^\/payments\/([^/]+)\/refunds$/.exec(path);
+      if (refunds) {
+        return Response.json({
+          items: razorpay.refunds
+            .filter((r) => r.payment_id === refunds[1])
+            .map((r) => ({ ...r, entity: "refund", status: "processed" })),
+        });
+      }
+      const refund = /^\/payments\/([^/]+)\/refund$/.exec(path);
+      if (refund && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as {
+          amount: number;
+          notes: Record<string, string>;
+        };
+        const made = {
+          id: `rfnd_moss${razorpay.refunds.length + 1}`,
+          payment_id: refund[1],
+          amount: body.amount,
+          notes: body.notes,
+        };
+        razorpay.refunds.push(made);
+        return Response.json({ ...made, entity: "refund", status: "processed" });
       }
       return Response.json({ error: { description: `not faked: ${path}` } }, { status: 404 });
     });
@@ -284,6 +316,44 @@ describe.skipIf(!INTEGRATION)("booking deposits", () => {
       .eq("id", booking.deposit.id)
       .single();
     expect(stored.data).toEqual({ status: "paid", payment_id: "pay_moss1", payment_method: "upi" });
+    settled = { id: booking.id, deposit: booking.deposit.id };
+  });
+
+  it("refunds the deposit as the booking rules say when the booking is cancelled (Task 10.7)", async () => {
+    expect(settled).toBeDefined();
+    const appt = await adminClient()
+      .from("appointments")
+      .select("version")
+      .eq("id", settled!.id)
+      .single();
+    const cancelled = await call(cancel, `/api/v1/appointments/${settled!.id}/cancel`, {
+      ...owner("POST", { version: appt.data!.version, reason: "Customer can't come" }),
+      params: { id: settled!.id },
+    });
+    expect(cancelled.status).toBe(200);
+    // Two weeks ahead, before the cut-off: the built-in rules refund it in full, at once.
+    expect(cancelled.json).toMatchObject({
+      status: "cancelled",
+      deposit: { status: "refunded", refundAmount: 100, refundReason: "cancelled" },
+    });
+    expect(razorpay.refunds).toEqual([
+      {
+        id: "rfnd_moss1",
+        payment_id: "pay_moss1",
+        amount: 10000,
+        notes: { deposit_id: settled!.deposit, reason: "cancelled" },
+      },
+    ]);
+    const stored = await adminClient()
+      .from("appointment_deposits")
+      .select("status, refund_id, refund_amount")
+      .eq("id", settled!.deposit)
+      .single();
+    expect(stored.data).toEqual({
+      status: "refunded",
+      refund_id: "rfnd_moss1",
+      refund_amount: 100,
+    });
   });
 
   it("keeps the account while booking rules ask for deposits", async () => {

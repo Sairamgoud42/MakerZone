@@ -75,7 +75,8 @@ const COLUMNS =
   "id, branch_id, customer_id, primary_staff_id, start_at, end_at, status, source, notes, " +
   "booking_policy_id, reschedule_count, cancelled_reason, version, created_at, " +
   "customers(full_name, phone_e164), " +
-  "appointment_deposits(id, amount, currency, status, expires_at, paid_at), " +
+  "appointment_deposits(id, amount, currency, status, expires_at, paid_at, refund_amount, refund_reason, " +
+  "refunded_at), " +
   "appointment_services(id, position, service_id, staff_id, resource_id, start_at, end_at, " +
   "buffer_before_min, buffer_after_min, blocked_start, blocked_end, price, is_active)";
 
@@ -83,7 +84,15 @@ type AppointmentRow = Database["public"]["Tables"]["appointments"]["Row"];
 type LineRow = Database["public"]["Tables"]["appointment_services"]["Row"];
 type DepositRow = Pick<
   Database["public"]["Tables"]["appointment_deposits"]["Row"],
-  "id" | "amount" | "currency" | "status" | "expires_at" | "paid_at"
+  | "id"
+  | "amount"
+  | "currency"
+  | "status"
+  | "expires_at"
+  | "paid_at"
+  | "refund_amount"
+  | "refund_reason"
+  | "refunded_at"
 >;
 type Row = Omit<
   AppointmentRow,
@@ -103,6 +112,9 @@ const toDeposit = (d: DepositRow | null | undefined): BookingDeposit | null =>
         status: d.status as BookingDeposit["status"],
         expiresAt: d.expires_at,
         paidAt: d.paid_at,
+        refundAmount: d.refund_amount === null ? null : Number(d.refund_amount),
+        refundReason: d.refund_reason as BookingDeposit["refundReason"],
+        refundedAt: d.refunded_at,
       }
     : null;
 
@@ -240,6 +252,7 @@ export async function setAppointmentStatus(
       status,
       version: input.version,
       ...(input.reason ? { reason: input.reason } : {}),
+      ...(input.refundInFull ? { refund_in_full: true } : {}),
     },
   });
   if (error) throw bookingError(error);
