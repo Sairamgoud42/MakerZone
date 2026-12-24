@@ -972,7 +972,7 @@ Customers book one service on the business's own site, without an account (FR-AP
 - **The online rules:** the slot engine with `online`: online-bookable services, from `minAdvanceMin` after now to `maxAdvanceDays` ahead, on the grid. A booking must be one of those times and still free when it is placed (the same lock as the desk). Otherwise it is `409 SLOT_UNAVAILABLE` ("That time has just been taken"), without saying who is busy.
 - **The booking:** `booked`, `source: online`, waiting for the business to confirm it. Everyone who can change appointments at that branch is told in the app (`booking.online`, linking to that day in the calendar). The customer is emailed that the request is in (`booking.received`) when they gave an address, and gets the usual reminder.
 - **The customer:** the business's customer with that phone number, left as they are. A different name or email address typed goes into the appointment's notes, so the desk sees who booked. Otherwise a new customer (`source: booking`), with the email address unless another customer has it. Over the plan's customers or appointments per month: 402, "This business can't take online bookings right now".
-- **Abuse:** a Turnstile CAPTCHA (when `TURNSTILE_SECRET_KEY` is set; the page shows the widget when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set, and the CSP allows Cloudflare's script and frame only then) and rate limits counted in the database: 300 reads per IP per 10 minutes; 10 bookings per IP per hour, 5 per phone number per day and 60 per business per hour (`429 RATE_LIMITED` with `Retry-After`). Phone OTP comes with SMS (Phase 10). `idempotencyKey` makes a retry return the first booking.
+- **Abuse:** a Turnstile CAPTCHA (when `TURNSTILE_SECRET_KEY` is set; the page shows the widget when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set, and the CSP allows Cloudflare's script and frame only then) and rate limits counted in the database: 300 reads per IP per 10 minutes; 10 bookings per IP per hour, 5 per phone number per day and 60 per business per hour (`429 RATE_LIMITED` with `Retry-After`). Customers sign in to see and cancel their bookings in the [customer portal](#customer-portal-task-108). `idempotencyKey` makes a retry return the first booking.
 - **Storage:** `portal_business`, `portal_slots` and `portal_book` (security definer, executable by the service role only, so the checks above can't be skipped through the Data API), `take_rate_limits` and `app_private.rate_limit_hits` (hashed keys). Booking is audited as the system (`appointment.created`, `customer.created`, with the customer's IP).
 
 ### Booking deposits (Task 10.6)
@@ -1018,9 +1018,32 @@ The booking rules say how much of a paid deposit goes back when the visit doesn'
 - **Not paid yet:** cancelling a booking whose deposit is still to pay ends that deposit, so a payment that comes after is refunded in full (as a late one).
 - **Came after all:** a no-show checked in later and billed has what was kept (the deposit less its refund) taken off the bill.
 - **Disconnecting** the account waits until no refund is due (409).
-- **Accepted for now:** a refund, once due, is made even if a no-show is checked in a minute later. Customers can't cancel online yet (Task 10.8 adds their bookings page); the rules then apply in the same way.
+- **Accepted for now:** a refund, once due, is made even if a no-show is checked in a minute later. Customers cancelling online ([customer portal](#customer-portal-task-108)) get the same refund rules.
 
 Tests: `deposits.test.ts` (both), `booking-policies.test.ts`, `booking-portal.test.tsx`, pgTAP `081_deposit_refunds` (the rules, in time, late, in full, not paid yet, no-shows, the bill, disconnecting, who sees what) and the integration test `booking-deposits` (cancel → refunded through faked Razorpay).
+
+### Customer portal (Task 10.8)
+
+Customers sign in on the business's own site with the phone number they booked with, see their bookings and cancel one online (FR-APT-14). Code: `src/modules/appointments` (`customer-portal.ts`, `services/customer-portal.ts`, `services/customer-session.ts`), migration `20270101090000_customer_portal`. Page: `/my-bookings` on the business's site (`src/app/sites/[slug]/my-bookings`), linked from its home page and from `/book`.
+
+| Endpoint                                   | Does                                                                                                                                                                                                                                         |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/public/customer/otp/send`       | `{ phone, captchaToken? }` → 202 `{ data: { sent: true } }`, the same for any number                                                                                                                                                         |
+| `POST /api/public/customer/otp/verify`     | `{ phone, code }` → `{ data: { name } }` and the session cookie; 422 for a wrong, expired or used code                                                                                                                                       |
+| `POST /api/public/customer/logout`         | 204; the session ends and the cookie is removed                                                                                                                                                                                              |
+| `GET /api/public/me/bookings`              | `{ data: { customer: { name, phone, email }, bookings: [{ id, status, startAt, endAt, localStart, branchName, branchPhone, staffName, services, total, currency, deposit, cancel: { allowed, until, refund, reason } }] } }`; 401 signed out |
+| `POST /api/public/me/bookings/{id}/cancel` | `{ reason? }` → `{ data: booking }`; 404 not theirs, 409 too late online or no longer booked                                                                                                                                                 |
+
+- **Who:** customers, never team members: no account, no membership, no way into the workspace. Each business is its own sign-in, as its site is its own host: the session cookie (`mz_customer`, httpOnly, SameSite=Lax, Secure over HTTPS, no Domain) works on that host only, for 30 days. The database keeps only the token's hash (`customer_sessions`) and checks it belongs to that business.
+- **The code:** 6 digits, for 10 minutes, 5 tries, once; a new one ends the one before (`customer_login_codes`, hashes only). It goes to a customer of the business with that number (`customers.phone_e164`): by **SMS** if the business uses SMS and its `customer.login_code` template is registered with MSG91, else **WhatsApp** (the same, and the customer agreed to WhatsApp), else the customer's **email**. SMS and WhatsApp are paid for from the business's [messaging allowance](#messaging-credits-and-quotas-task-105). Any other number, or a customer with no way to reach them, gets the same answer and nothing is sent, so the page never tells who is a customer ("If you've booked with us using this number, we've sent you a code…").
+- **Abuse:** the Turnstile CAPTCHA on asking for a code, and rate limits: 10 codes per IP per hour, 100 per business per hour, 5 per number per hour (counted for any number, in the database; then `429`); 30 code tries per IP per 10 minutes; 120 bookings reads or cancellations per IP per 10 minutes.
+- **My bookings:** a year back, the latest 50: upcoming first (soonest first), then past and cancelled. Each shows the services, day and time at the branch, who, the total and the deposit (paid, being refunded, refunded).
+- **Cancelling online:** until the cut-off of the [booking rules](#booking-rules) the booking was made under (`cancelCutoffHours`), while it is booked or confirmed; later the page says to call the branch (customers can't cancel late online). Before cancelling, it says what of a paid deposit comes back ([refund rules](#deposit-refunds-task-107)); the refund is made straight after, as when the desk cancels. The history says "The customer (online)", the audit log `by: customer`, and everyone who can change appointments at the branch is told in the app (`booking.cancelled_online`, linking to that day in the calendar).
+- **Closed when** the portal is (the business inactive, its subscription or the Appointments module off): no codes, and no one is signed in. A customer the business deletes is signed out.
+- **Audit:** signing in is `customer.signed_in` (as the system, with the IP and browser).
+- **Not yet (open decisions):** one sign-in across businesses (plan A4) needs a shared customer domain for the cookie; rescheduling online; customers choosing their messages (WhatsApp agreement) for themselves. The SMS and WhatsApp `customer.login_code` templates need registering (DLT through MSG91, Meta) before codes go that way; until then they go by email.
+
+Tests: `customer-portal.test.ts` (both), `customer-session.test.ts`, the route tests, `my-bookings/customer-portal.test.tsx`, pgTAP `082_customer_portal` (privileges, codes, tries, limits, sessions, the list, cancelling, deposits, closing) and the integration test `customer-portal` (code → cookie → bookings → cancel → sign out).
 
 ## Tax and the GST engine
 
@@ -1443,7 +1466,7 @@ Who gets what, on which channel (§8.F, A11). The rules live in the database, wh
 | `PATCH /api/v1/customers/{id}/notification-channels` | `core.customer.update`          | `{ channel, accepted }`                                                          |
 
 - **What each message costs the business:** see [Messaging credits and quotas](#messaging-credits-and-quotas-task-105).
-- **Not yet:** WhatsApp agreement when booking online, and customers choosing for themselves: the customer portal (Task 10.8).
+- **Not yet:** WhatsApp agreement when booking online, and customers choosing for themselves (the [customer portal](#customer-portal-task-108) signs them in; choosing comes later).
 
 ### Template management (Task 10.3)
 

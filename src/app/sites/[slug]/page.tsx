@@ -1,8 +1,9 @@
 // A business's public site (Task 3.7 placeholder). Reached only through the
 // business's own host: the proxy rewrites <slug>.<platform>/… and verified
 // custom domains to /sites/<slug>/…, and answers 404 for /sites on other hosts.
-// It links to the booking portal (/book) when the business takes bookings
-// online; the store comes in a later phase.
+// It links to the booking portal (/book) and the customer portal
+// (/my-bookings, Task 10.8) when the business takes bookings online; the
+// store comes in a later phase.
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -38,9 +39,14 @@ async function Site({ params }: { params: Promise<{ slug: string }> }) {
       </h1>
       <div className="h-1 w-16 rounded-full bg-primary" aria-hidden />
       {takesBookings ? (
-        <Button size="lg" asChild>
-          <Link href="/book">Book an appointment</Link>
-        </Button>
+        <>
+          <Button size="lg" asChild>
+            <Link href="/book">Book an appointment</Link>
+          </Button>
+          <Link href="/my-bookings" className="text-sm text-muted-foreground hover:underline">
+            My bookings
+          </Link>
+        </>
       ) : (
         <p className="text-muted-foreground">Online booking and our store are coming soon.</p>
       )}

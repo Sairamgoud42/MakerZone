@@ -18,7 +18,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- The payment provider's plans (9.1): through provider_plan() / save_provider_plan().
   ('platform.provider_plans'),
   -- Reconciliation checks (9.6): through provider_subscriptions_to_check() / record_provider_subscription_check().
-  ('platform.provider_subscription_checks');
+  ('platform.provider_subscription_checks'),
+  -- Customer portal sign-in (10.8): through customer_login_start() / customer_session().
+  ('public.customer_login_codes'), ('public.customer_sessions');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity
