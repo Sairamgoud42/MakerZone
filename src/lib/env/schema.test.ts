@@ -74,6 +74,28 @@ describe("validateEnv", () => {
       validateEnv({ ...valid, ...keys, WHATSAPP_PHONE_NUMBER_ID: "+91 98765 43210" }),
     ).toThrow(/the number's id \(digits\), not the phone number/);
   });
+
+  it("checks the delivery-report webhooks' secrets", () => {
+    const meta = {
+      WHATSAPP_APP_SECRET: "0123456789abcdef0123456789abcdef",
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: "verify-token-for-meta",
+    };
+    expect(() =>
+      validateEnv({
+        ...valid,
+        ...meta,
+        RESEND_WEBHOOK_SECRET: "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+        MSG91_WEBHOOK_TOKEN: "a".repeat(32),
+      }),
+    ).not.toThrow();
+    expect(() => validateEnv({ ...valid, RESEND_WEBHOOK_SECRET: "re_123" })).toThrow(/whsec_/);
+    expect(() => validateEnv({ ...valid, MSG91_WEBHOOK_TOKEN: "short" })).toThrow(
+      /MSG91_WEBHOOK_TOKEN/,
+    );
+    expect(() => validateEnv({ ...valid, WHATSAPP_APP_SECRET: meta.WHATSAPP_APP_SECRET })).toThrow(
+      /WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN together/,
+    );
+  });
 });
 
 describe("serverEnvSchema", () => {

@@ -146,6 +146,28 @@ export const serverEnvSchema = z.object({
       error: "WHATSAPP_PHONE_NUMBER_ID must be the number's id (digits), not the phone number",
     }),
   ),
+  // Delivery reports (Task 10.4). Each unset: that webhook answers 404.
+  // Resend → Webhooks → the endpoint's signing secret, for /api/webhooks/resend.
+  RESEND_WEBHOOK_SECRET: optionalString(
+    z.string().regex(/^whsec_[A-Za-z0-9+/]+={0,2}$/, {
+      error: "RESEND_WEBHOOK_SECRET must be the endpoint's signing secret (whsec_…)",
+    }),
+  ),
+  // A long random token you put in the delivery-report URL given to MSG91
+  // (/api/webhooks/sms?token=…).
+  MSG91_WEBHOOK_TOKEN: optionalString(
+    z.string().regex(/^[A-Za-z0-9_-]{24,128}$/, {
+      error: "MSG91_WEBHOOK_TOKEN must be 24–128 letters, digits, _ or -",
+    }),
+  ),
+  // Meta app → App settings → Basic → App secret (signs /api/webhooks/whatsapp),
+  // and the verify token you type in when subscribing that URL. Set together.
+  WHATSAPP_APP_SECRET: optionalString(
+    z.string().min(16, { error: "WHATSAPP_APP_SECRET looks too short" }),
+  ),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: optionalString(
+    z.string().min(16, { error: "WHATSAPP_WEBHOOK_VERIFY_TOKEN must be at least 16 characters" }),
+  ),
   // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
   VERCEL_URL: optionalString(z.string()),
   VERCEL_BRANCH_URL: optionalString(z.string()),
@@ -209,6 +231,11 @@ export function validateEnv(source: Record<string, string | undefined>): void {
   if (Boolean(env.WHATSAPP_ACCESS_TOKEN) !== Boolean(env.WHATSAPP_PHONE_NUMBER_ID)) {
     throw new EnvError(
       "Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID together (the token and the number it sends from).",
+    );
+  }
+  if (Boolean(env.WHATSAPP_APP_SECRET) !== Boolean(env.WHATSAPP_WEBHOOK_VERIFY_TOKEN)) {
+    throw new EnvError(
+      "Set WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN together (Meta's webhook needs both).",
     );
   }
 }
