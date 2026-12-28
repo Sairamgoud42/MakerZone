@@ -142,6 +142,22 @@ export {
   type TargetStatus,
 } from "./appointments";
 export {
+  CUSTOMER_CODE_MINUTES,
+  CUSTOMER_SESSION_COOKIE,
+  CUSTOMER_SESSION_DAYS,
+  cancelBlockedText,
+  customerCancelSchema,
+  customerCodeRequestSchema,
+  customerCodeVerifySchema,
+  splitBookings,
+  type CancelBlock,
+  type CustomerBooking,
+  type CustomerCancelInput,
+  type CustomerCodeRequest,
+  type CustomerCodeVerify,
+  type CustomerSession,
+} from "./customer-portal";
+export {
   formatBookingDate,
   formatSlotTime,
   portalBookingSchema,
