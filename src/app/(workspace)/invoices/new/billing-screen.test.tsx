@@ -45,6 +45,7 @@ const props: BillingScreenProps = {
       branches: [],
     },
   ],
+  packages: [],
   categories: [],
   staff: [{ id: "s-1", name: "Meera", branchIds: [MAIN] }],
   taxRates: [{ id: "r-18", label: "GST 18% · 18%" }],
@@ -162,6 +163,54 @@ describe("BillingScreen", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "New bill" }));
     expect(screen.getByText("Tap a service to add it to the bill.")).toBeTruthy();
+  });
+
+  it("bills a package, with who did each of its services", async () => {
+    const line = engine().lines[0];
+    vi.mocked(apiFetch).mockResolvedValue(
+      engine({
+        lines: [
+          { ...line, total: 900 },
+          { ...line, index: 1, total: 900 },
+        ],
+        grandTotal: 1800,
+      }),
+    );
+    renderScreen({
+      packages: [
+        {
+          id: "p-1",
+          name: "Duo",
+          price: 1800,
+          priceIncludesTax: true,
+          items: [{ serviceId: HAIRCUT, qty: 2 }],
+        },
+      ],
+    });
+    const tiles = within(screen.getByRole("list", { name: "Packages" }));
+    expect(tiles.getByText("2 × Haircut")).toBeTruthy();
+    fireEvent.click(tiles.getByRole("button", { name: /Duo/ }));
+
+    const bill = within(screen.getByRole("list", { name: "Bill" }));
+    expect(bill.queryByRole("textbox", { name: "Duo discount" })).toBeNull();
+    fireEvent.change(bill.getByRole("combobox", { name: "Duo, 2: Haircut done by" }), {
+      target: { value: "s-1" },
+    });
+    expect(await bill.findByText("₹1,800")).toBeTruthy();
+    expect(vi.mocked(apiFetch).mock.lastCall?.[1]).toMatchObject({
+      json: {
+        lines: [
+          { unitPrice: 900, qty: 1, discount: 0, taxRateId: "r-18", priceIncludesTax: true },
+          { unitPrice: 900, qty: 1, discount: 0, taxRateId: "r-18", priceIncludesTax: true },
+        ],
+      },
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Charge ₹1,800" }));
+    await screen.findByText("INV/26-27/0007");
+    expect(vi.mocked(createBillAction).mock.lastCall?.[0]).toMatchObject({
+      invoice: { lines: [{ packageId: "p-1", qty: 1, staffIds: [null, "s-1"] }] },
+    });
   });
 
   it("saves a pay-later bill without payments", async () => {

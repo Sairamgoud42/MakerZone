@@ -791,6 +791,24 @@ One catalogue per business (FR-CORE-03), shared by appointments, billing and the
   - `branches` alone (`PATCH` with only `branches`) needs `core.service.update` in each branch listed. That is how branch managers set availability and price at their own branch.
 - **Removing:** soft (`deleted_at`). Appointments and invoices keep pointing at removed services. Changes are audited (`service.*`, `service_category.*`).
 
+### Packages (Task 11.1)
+
+Services sold together at one price (FR-SAL-02), such as "Bridal glow": a facial, a haircut and two manicures for ₹2,500. Everything in a package is billed at once; sessions paid for now and used later are memberships (FR-SAL-03, next). Needs the Salon Management module. Code: `src/modules/salon`. Page: `/services/packages` (**Packages** on the Services page).
+
+| Endpoint                                         | Does                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/packages?includeInactive=`          | by name; on sale only unless `includeInactive=true`                                              |
+| `POST /api/v1/packages`                          | `{ name, description?, price, priceIncludesTax?, isActive?, items: [{ serviceId, qty? }] }`; 201 |
+| `GET` / `PATCH` / `DELETE /api/v1/packages/{id}` | read; change any field (`items` replaces the list); remove (soft, 204)                           |
+
+- **A package:** a name (up to 60 characters, unique in any case; 409), a price, whether the price includes tax (`null`: the business default; it applies to every service in the package), and 2 to 20 services in all, counting one that is in it twice as two. At most 200 per business. Untick "On sale" to hide it from billing.
+- **Who:** a package is part of the services catalogue: `core.service.view` to read, `core.service.create` / `update` / `delete` with all branches to change.
+- **Where:** the price is the same at every branch. A branch sells the package when it offers every service in it. A package with a removed service can't be sold until it is edited.
+- **On the bill:** a line `{ packageId, qty?, staffIds? }` becomes one invoice line per service ("Bridal glow: Facial"), so each keeps its own GST rate, SAC code and staff member, and reports count the services done. The price is shared in proportion to the services' prices at the branch, to the paisa, so the lines add up to it exactly. `invoice_items.package_id` says which package a line came from.
+- **Discounts:** selling a package is not a discount, so it needs no approval. A package line takes no discount of its own; a bill discount applies as usual.
+- **Not yet:** booking a package in the calendar or on the booking portal. Book its services, and bill the package at the counter.
+- **Storage:** `packages` and `package_items`, written only by `create_package` / `update_package` / `delete_package` (audited as `package.*`). `expand_package_lines` does the sharing for `create_invoice`; `packageUnits` in `src/modules/core/billing.ts` does the same for the billing screen's preview. Keep the two in step (pgTAP 083 and `billing.test.ts` check the same cases).
+
 ## Staff and services
 
 Which staff perform which services (FR-APT-01, FR-APT-02), each optionally with their own duration and price. Needs the Appointments module. Code: `src/modules/appointments` (`staff-services.ts`, `services/staff-services.ts`). Pages: a **Services** card on `/staff/{id}` and a **Performed by** card on `/services/{id}` (one shared table: tick, and fill in a duration or price only where it differs).
@@ -1178,7 +1196,8 @@ Discounts (FR-CORE-09) are taken off **before tax**, so GST is charged on the di
 `/invoices/new` ("New bill" in the sidebar and on `/invoices`) is the counter: needs `core.invoice.create` and an active business.
 
 1. **Add items:** tap a service tile (search by name, Enter adds the first match; filter by category). A second tap adds one more. Prices are the branch's. "Custom item" takes a description, price and tax rate.
-2. **Each line:** quantity (− / +), who did it ("Done by", staff at the branch), and a discount in ₹ or %.
+   With the Salon module, [packages](#packages-task-111) come first.
+2. **Each line:** quantity (− / +), who did it ("Done by", staff at the branch), and a discount in ₹ or %. A package shows its services, each with who did it.
 3. **Customer:** find one by name or phone, or add them on the spot (name and phone; a duplicate offers to bill the existing customer). Otherwise it's a walk-in, with an optional name and phone. A business buyer's GSTIN (and another state) sets the place of supply.
 4. **Totals:** the GST engine's answer, live (`POST /api/v1/tax/calculate` through TanStack Query, 250 ms after the last change). The screen never computes tax itself; the saved invoice is computed again by `create_invoice`.
 5. **Bill discount** in ₹ or %. Above the business's approval limit, a cashier who can't approve is asked for a manager's one-time code before charging (see [Discounts](#discounts)).

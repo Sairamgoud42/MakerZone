@@ -7,10 +7,15 @@ import { Input } from "@/components/ui/input";
 import {
   formatMoney,
   lineProblem,
+  lineTotals,
+  packageLineProblem,
+  packageUnits,
   parseAmount,
   priceAtBranch,
   type BillAction,
   type BillLine,
+  type BillLinePatch,
+  type CataloguePackage,
   type CatalogueService,
   type DiscountKind,
 } from "@/modules/core";
@@ -57,11 +62,13 @@ export function DiscountInput({
 
 /**
  * The bill's lines. Totals come from the engine preview (`results`, in line
- * order), so what is shown is what the invoice will say.
+ * order), so what is shown is what the invoice will say. A package is one
+ * line here, with who did each of its services.
  */
 export function BillLines({
   lines,
   services,
+  packages,
   branchId,
   staff,
   taxRates,
@@ -71,6 +78,7 @@ export function BillLines({
 }: {
   lines: readonly BillLine[];
   services: ReadonlyMap<string, CatalogueService>;
+  packages: ReadonlyMap<string, CataloguePackage>;
   branchId: string;
   staff: readonly { id: string; name: string }[];
   taxRates: readonly { id: string; label: string }[];
@@ -86,13 +94,22 @@ export function BillLines({
     );
   }
   const money = (n: number) => formatMoney(n, currency);
+  // undefined: not a package, or one no longer on sale; null: not sold at this branch.
+  const units = lines.map((l) => {
+    const pkg = l.packageId ? packages.get(l.packageId) : undefined;
+    return pkg && packageUnits(pkg, services, branchId);
+  });
+  const totals = lineTotals(lines, units, results);
 
   return (
     <ol aria-label="Bill" className="flex flex-col divide-y rounded-lg border">
       {lines.map((line, i) => {
         const service = line.serviceId ? services.get(line.serviceId) : undefined;
-        const problem = lineProblem(line, service, branchId);
-        const update = (patch: Partial<Omit<BillLine, "key" | "serviceId">>) =>
+        const parts = units[i] ?? [];
+        const problem = line.packageId
+          ? packageLineProblem(line, units[i])
+          : lineProblem(line, service, branchId);
+        const update = (patch: BillLinePatch) =>
           dispatch({ type: "updateLine", key: line.key, patch });
         const qty = parseAmount(line.qty);
         const step = (delta: number) => {
@@ -100,12 +117,18 @@ export function BillLines({
           if (next > 0) update({ qty: String(next) });
         };
         const label = line.description || `Item ${i + 1}`;
-        const price = service ? priceAtBranch(service, branchId) : null;
+        const price = line.packageId
+          ? (packages.get(line.packageId)?.price ?? null)
+          : service
+            ? priceAtBranch(service, branchId)
+            : null;
+        const fromCatalogue = line.serviceId !== null || line.packageId !== null;
+        const total = totals[i];
 
         return (
           <li key={line.key} className="flex flex-col gap-2 p-3">
             <div className="flex items-start gap-2">
-              {line.serviceId ? (
+              {fromCatalogue ? (
                 <div className="flex flex-1 flex-col text-sm">
                   <span className="font-medium">{line.description}</span>
                   {price !== null && (
@@ -133,7 +156,7 @@ export function BillLines({
                 </div>
               )}
               <span className="min-w-20 pt-1 text-right text-sm font-medium tabular-nums">
-                {results?.[i] ? money(results[i].total) : ""}
+                {total === undefined ? "" : money(total)}
               </span>
               <Button
                 type="button"
@@ -174,7 +197,7 @@ export function BillLines({
                   <Plus aria-hidden />
                 </Button>
               </div>
-              {!line.serviceId && taxRates.length > 0 && (
+              {!fromCatalogue && taxRates.length > 0 && (
                 <select
                   aria-label={`${label} tax rate`}
                   value={line.taxRateId ?? ""}
@@ -189,7 +212,7 @@ export function BillLines({
                   ))}
                 </select>
               )}
-              {staff.length > 0 && (
+              {!line.packageId && staff.length > 0 && (
                 <select
                   aria-label={`${label} done by`}
                   value={line.staffId ?? ""}
@@ -204,15 +227,47 @@ export function BillLines({
                   ))}
                 </select>
               )}
-              <DiscountInput
-                label={`${label} discount`}
-                kind={line.discountKind}
-                value={line.discount}
-                currency={currency}
-                onChange={update}
-              />
+              {!line.packageId && (
+                <DiscountInput
+                  label={`${label} discount`}
+                  kind={line.discountKind}
+                  value={line.discount}
+                  currency={currency}
+                  onChange={update}
+                />
+              )}
             </div>
-            {problem && (line.serviceId || line.description || line.unitPrice) && (
+            {parts.length > 0 && (
+              <ul aria-label={`In ${label}`} className="flex flex-col gap-1 pl-3 text-sm">
+                {parts.map((part, n) => (
+                  <li key={n} className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{part.name}</span>
+                    {staff.length > 0 && (
+                      <select
+                        aria-label={`${label}, ${n + 1}: ${part.name} done by`}
+                        value={line.packageStaff[n] ?? ""}
+                        onChange={(e) =>
+                          update({
+                            packageStaff: parts.map((_, m) =>
+                              m === n ? e.target.value || null : (line.packageStaff[m] ?? null),
+                            ),
+                          })
+                        }
+                        className={SELECT}
+                      >
+                        <option value="">Done by…</option>
+                        {staff.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {problem && (fromCatalogue || line.description || line.unitPrice) && (
               <p className="text-xs text-destructive">{problem}</p>
             )}
           </li>

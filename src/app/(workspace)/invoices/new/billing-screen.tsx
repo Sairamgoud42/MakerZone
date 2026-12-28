@@ -13,8 +13,11 @@ import {
   invoiceBody,
   lineProblem,
   needsApprovalCode,
+  packageLineProblem,
+  packageUnits,
   previewBody,
   type BillState,
+  type CataloguePackage,
   type CatalogueService,
 } from "@/modules/core";
 import type { BillCreated, TaxResult } from "@/modules/core/server";
@@ -32,6 +35,8 @@ export interface BillingScreenProps {
   defaultBranchId: string;
   branches: { id: string; name: string; registered: boolean }[];
   services: CatalogueService[];
+  /** On sale, with the Salon module (Task 11.1). */
+  packages: CataloguePackage[];
   categories: { id: string; name: string }[];
   staff: { id: string; name: string; branchIds: string[] }[];
   taxRates: { id: string; label: string }[];
@@ -50,8 +55,10 @@ const approvalDetail = (error: ActionError | null) =>
  * the GST engine; the saved invoice is computed by the database again.
  */
 export function BillingScreen(props: BillingScreenProps) {
-  const { tenantId, currency, branches, services, categories, staff, taxRates, can } = props;
+  const { tenantId, currency, branches, services, packages, categories, staff, taxRates, can } =
+    props;
   const servicesById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
+  const packagesById = useMemo(() => new Map(packages.map((p) => [p.id, p])), [packages]);
   const [bill, dispatch] = useReducer(billReducer, props.defaultBranchId, (branchId) =>
     emptyBill(branchId, ""),
   );
@@ -65,7 +72,10 @@ export function BillingScreen(props: BillingScreenProps) {
   const [done, setDone] = useState<BillCreated | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const body = useMemo(() => previewBody(bill, servicesById), [bill, servicesById]);
+  const body = useMemo(
+    () => previewBody(bill, servicesById, packagesById),
+    [bill, servicesById, packagesById],
+  );
   const sent = useDebouncedValue(body, 250);
   const preview = useQuery({
     queryKey: ["bill-preview", tenantId, sent],
@@ -87,9 +97,17 @@ export function BillingScreen(props: BillingScreenProps) {
   const problem =
     billProblem(bill) ??
     bill.lines
-      .map((l) =>
-        lineProblem(l, l.serviceId ? servicesById.get(l.serviceId) : undefined, bill.branchId),
-      )
+      .map((l) => {
+        if (!l.packageId) {
+          return lineProblem(
+            l,
+            l.serviceId ? servicesById.get(l.serviceId) : undefined,
+            bill.branchId,
+          );
+        }
+        const pkg = packagesById.get(l.packageId);
+        return packageLineProblem(l, pkg && packageUnits(pkg, servicesById, bill.branchId));
+      })
       .find((p) => p !== null) ??
     null;
 
@@ -144,13 +162,18 @@ export function BillingScreen(props: BillingScreenProps) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_28rem]">
       <Catalogue
-        services={services}
+        services={servicesById}
+        packages={packages}
         categories={categories}
         branchId={bill.branchId}
         currency={currency}
         onAdd={(service) => {
           setError(null);
           dispatch({ type: "addService", service });
+        }}
+        onAddPackage={(pkg) => {
+          setError(null);
+          dispatch({ type: "addPackage", package: pkg });
         }}
         onCustom={() => {
           setError(null);
@@ -185,6 +208,7 @@ export function BillingScreen(props: BillingScreenProps) {
         <BillLines
           lines={bill.lines}
           services={servicesById}
+          packages={packagesById}
           branchId={bill.branchId}
           staff={branchStaff}
           taxRates={taxRates}

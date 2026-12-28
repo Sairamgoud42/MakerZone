@@ -8,12 +8,16 @@ import {
   emptyBill,
   invoiceBody,
   lineProblem,
+  lineTotals,
   needsApprovalCode,
+  packageLineProblem,
+  packageUnits,
   parseAmount,
   placeOfSupplyOf,
   previewBody,
   resolvePayments,
   type BillState,
+  type CataloguePackage,
   type CatalogueService,
 } from "./billing";
 
@@ -135,6 +139,103 @@ describe("problems", () => {
     expect(billProblem({ ...bill, buyerGstin: "29ABC" })).toBe("Enter a valid 15-character GSTIN.");
     expect(billProblem({ ...bill, discount: "abc" })).toBe("Check the bill discount.");
     expect(billProblem(bill)).toBeNull();
+  });
+});
+
+describe("packages", () => {
+  const facial: CatalogueService = {
+    ...haircut,
+    id: "facial",
+    name: "Facial",
+    price: 1200,
+    taxRateId: null,
+    branches: [{ branchId: NORTH, isOffered: false, price: null }],
+  };
+  const nails: CatalogueService = {
+    ...facial,
+    id: "nails",
+    name: "Nails",
+    price: 400,
+    branches: [],
+  };
+  const free: CatalogueService = { ...nails, id: "free", name: "Free", price: 0 };
+  const all = new Map([haircut, facial, nails, free].map((s) => [s.id, s]));
+  const pkg = (price: number, ...items: [string, number][]): CataloguePackage => ({
+    id: "p-1",
+    name: "Glow",
+    price,
+    priceIncludesTax: true,
+    items: items.map(([serviceId, qty]) => ({ serviceId, qty })),
+  });
+  const prices = (p: CataloguePackage, branch = MAIN) =>
+    packageUnits(p, all, branch)?.map((u) => u.unitPrice);
+  const glow = pkg(2000, ["facial", 1], [haircut.id, 1], ["nails", 2]);
+
+  // The same cases as pgTAP 083: the database shares the price the same way.
+  it("shares the price in proportion, to the paisa", () => {
+    expect(prices(glow)).toEqual([960, 400, 320, 320]);
+    expect(prices(pkg(100, ["nails", 3]))).toEqual([33.34, 33.33, 33.33]);
+    expect(prices(pkg(50, ["free", 2]))).toEqual([25, 25]);
+    expect(prices(pkg(800, [haircut.id, 1], ["nails", 1]), NORTH)).toEqual([480, 320]);
+  });
+
+  it("adds up exactly, even for the largest prices", () => {
+    const big = new Map([
+      ["a", { ...nails, id: "a", price: 9_999_999.99 }],
+      ["b", { ...nails, id: "b", price: 3_333_333.37 }],
+    ]);
+    const units = packageUnits(pkg(9_999_999.97, ["a", 3], ["b", 4]), big, MAIN)!;
+    expect(units.reduce((sum, u) => sum + Math.round(u.unitPrice * 100), 0)).toBe(999_999_997);
+  });
+
+  it("can't be sold with a service removed or not offered at the branch", () => {
+    expect(packageUnits(pkg(100, ["gone", 2]), all, MAIN)).toBeNull();
+    expect(packageUnits(glow, all, NORTH)).toBeNull();
+    const line = run(start(), { type: "addPackage", package: glow }).lines[0];
+    expect(packageLineProblem(line, undefined)).toBe("This package is no longer on sale.");
+    expect(packageLineProblem(line, null)).toBe("This package can't be sold at this branch.");
+    expect(packageLineProblem({ ...line, qty: "1.5" }, [])).toBe(
+      "Enter a whole number from 1 to 100.",
+    );
+    expect(packageLineProblem(line, [])).toBeNull();
+  });
+
+  it("is one line on the bill, and one per service for the engine", () => {
+    const bill = run(
+      start(),
+      { type: "addPackage", package: glow },
+      { type: "addPackage", package: glow },
+      { type: "addService", service: haircut },
+    );
+    expect(bill.lines.map((l) => [l.packageId, l.serviceId, l.qty])).toEqual([
+      ["p-1", null, "2"],
+      [null, haircut.id, "1"],
+    ]);
+    const body = previewBody(bill, all, new Map([["p-1", glow]]));
+    expect(body?.lines.map((l) => [l.unitPrice, l.qty, l.priceIncludesTax])).toEqual([
+      [960, 2, true],
+      [400, 2, true],
+      [320, 2, true],
+      [320, 2, true],
+      [500, 1, null],
+    ]);
+    expect(previewBody(bill, all)).toBeNull();
+    expect(invoiceBody(bill).lines[0]).toEqual({ packageId: "p-1", qty: 2 });
+    expect(createBillSchema.safeParse({ invoice: invoiceBody(bill) }).success).toBe(false); // "p-1" is no uuid
+
+    const units = [packageUnits(glow, all, MAIN), undefined];
+    const results = [1920, 800, 640, 640, 500].map((total) => ({ total }));
+    expect(lineTotals(bill.lines, units, results)).toEqual([4000, 500]);
+    expect(lineTotals(bill.lines, units, results.slice(0, 2))).toEqual([undefined, undefined]);
+  });
+
+  it("takes only a quantity and staff as an invoice line", () => {
+    const parse = (line: object) =>
+      createBillSchema.safeParse({ invoice: { branchId: MAIN, lines: [line] } }).success;
+    expect(parse({ packageId: RATE, qty: 1, staffIds: [null, MAIN] })).toBe(true);
+    expect(parse({ packageId: RATE, discount: 10 })).toBe(false);
+    expect(parse({ packageId: RATE, serviceId: haircut.id })).toBe(false);
+    expect(parse({ serviceId: haircut.id, staffIds: [null] })).toBe(false);
   });
 });
 
