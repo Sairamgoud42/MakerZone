@@ -2,6 +2,14 @@
 import "server-only";
 
 export {
+  createMembership,
+  deleteMembership,
+  getMembership,
+  listCustomerMemberships,
+  listMemberships,
+  updateMembership,
+} from "./services/memberships";
+export {
   createPackage,
   deletePackage,
   getPackage,

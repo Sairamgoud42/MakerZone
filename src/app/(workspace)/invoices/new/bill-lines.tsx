@@ -8,6 +8,7 @@ import {
   formatMoney,
   lineProblem,
   lineTotals,
+  membershipLineProblem,
   packageLineProblem,
   packageUnits,
   parseAmount,
@@ -15,6 +16,7 @@ import {
   type BillAction,
   type BillLine,
   type BillLinePatch,
+  type CatalogueMembership,
   type CataloguePackage,
   type CatalogueService,
   type DiscountKind,
@@ -69,6 +71,8 @@ export function BillLines({
   lines,
   services,
   packages,
+  memberships,
+  hasCustomer,
   branchId,
   staff,
   taxRates,
@@ -79,6 +83,9 @@ export function BillLines({
   lines: readonly BillLine[];
   services: ReadonlyMap<string, CatalogueService>;
   packages: ReadonlyMap<string, CataloguePackage>;
+  memberships: ReadonlyMap<string, CatalogueMembership>;
+  /** The bill is for a customer (a membership is sold only to one). */
+  hasCustomer: boolean;
   branchId: string;
   staff: readonly { id: string; name: string }[];
   taxRates: readonly { id: string; label: string }[];
@@ -106,9 +113,12 @@ export function BillLines({
       {lines.map((line, i) => {
         const service = line.serviceId ? services.get(line.serviceId) : undefined;
         const parts = units[i] ?? [];
+        const membership = line.membershipId ? memberships.get(line.membershipId) : undefined;
         const problem = line.packageId
           ? packageLineProblem(line, units[i])
-          : lineProblem(line, service, branchId);
+          : line.membershipId
+            ? membershipLineProblem(line, membership, hasCustomer)
+            : lineProblem(line, service, branchId);
         const update = (patch: BillLinePatch) =>
           dispatch({ type: "updateLine", key: line.key, patch });
         const qty = parseAmount(line.qty);
@@ -119,10 +129,13 @@ export function BillLines({
         const label = line.description || `Item ${i + 1}`;
         const price = line.packageId
           ? (packages.get(line.packageId)?.price ?? null)
-          : service
-            ? priceAtBranch(service, branchId)
-            : null;
-        const fromCatalogue = line.serviceId !== null || line.packageId !== null;
+          : line.membershipId
+            ? (membership?.price ?? null)
+            : service
+              ? priceAtBranch(service, branchId)
+              : null;
+        const fromCatalogue =
+          line.serviceId !== null || line.packageId !== null || line.membershipId !== null;
         const total = totals[i];
 
         return (
@@ -131,8 +144,14 @@ export function BillLines({
               {fromCatalogue ? (
                 <div className="flex flex-1 flex-col text-sm">
                   <span className="font-medium">{line.description}</span>
-                  {price !== null && (
-                    <span className="text-muted-foreground">{money(price)} each</span>
+                  {line.customerMembershipId ? (
+                    <span className="text-muted-foreground">Paid for already</span>
+                  ) : membership ? (
+                    <span className="text-muted-foreground">{membership.summary}</span>
+                  ) : (
+                    price !== null && (
+                      <span className="text-muted-foreground">{money(price)} each</span>
+                    )
                   )}
                 </div>
               ) : (
@@ -170,33 +189,35 @@ export function BillLines({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center">
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label={`One less ${label}`}
-                  onClick={() => step(-1)}
-                >
-                  <Minus aria-hidden />
-                </Button>
-                <Input
-                  aria-label={`${label} quantity`}
-                  inputMode="decimal"
-                  value={line.qty}
-                  onChange={(e) => update({ qty: e.target.value })}
-                  className={`${SMALL} mx-1 w-14 text-center`}
-                />
-                <Button
-                  type="button"
-                  size="icon-sm"
-                  variant="outline"
-                  aria-label={`One more ${label}`}
-                  onClick={() => step(1)}
-                >
-                  <Plus aria-hidden />
-                </Button>
-              </div>
+              {!line.membershipId && (
+                <div className="flex items-center">
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label={`One less ${label}`}
+                    onClick={() => step(-1)}
+                  >
+                    <Minus aria-hidden />
+                  </Button>
+                  <Input
+                    aria-label={`${label} quantity`}
+                    inputMode="decimal"
+                    value={line.qty}
+                    onChange={(e) => update({ qty: e.target.value })}
+                    className={`${SMALL} mx-1 w-14 text-center`}
+                  />
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label={`One more ${label}`}
+                    onClick={() => step(1)}
+                  >
+                    <Plus aria-hidden />
+                  </Button>
+                </div>
+              )}
               {!fromCatalogue && taxRates.length > 0 && (
                 <select
                   aria-label={`${label} tax rate`}
@@ -214,12 +235,12 @@ export function BillLines({
               )}
               {!line.packageId && staff.length > 0 && (
                 <select
-                  aria-label={`${label} done by`}
+                  aria-label={`${label} ${line.membershipId ? "sold by" : "done by"}`}
                   value={line.staffId ?? ""}
                   onChange={(e) => update({ staffId: e.target.value || null })}
                   className={SELECT}
                 >
-                  <option value="">Done by…</option>
+                  <option value="">{line.membershipId ? "Sold by…" : "Done by…"}</option>
                   {staff.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -227,7 +248,7 @@ export function BillLines({
                   ))}
                 </select>
               )}
-              {!line.packageId && (
+              {!line.packageId && !line.customerMembershipId && (
                 <DiscountInput
                   label={`${label} discount`}
                   kind={line.discountKind}

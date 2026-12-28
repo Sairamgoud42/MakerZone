@@ -284,6 +284,7 @@ export async function invoiceAppointment(
       ...(input.discount ? { discount: input.discount } : {}),
       ...(input.discountApprovalCode ? { discount_approval_code: input.discountApprovalCode } : {}),
       ...(input.notes ? { notes: input.notes } : {}),
+      ...(input.useMemberships ? { use_memberships: true } : {}),
     },
   });
   if (error) throw billingError(error);

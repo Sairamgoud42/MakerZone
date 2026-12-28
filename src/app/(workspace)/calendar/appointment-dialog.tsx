@@ -38,6 +38,7 @@ import {
 } from "@/modules/appointments";
 import { INVOICE_STATUS_LABELS, formatMoney } from "@/modules/core";
 import { CHANNEL_LABELS } from "@/modules/notifications";
+import type { CustomerMembership } from "@/modules/salon";
 
 import { SELECT } from "./booking-dialog";
 import { problem } from "./problem";
@@ -68,8 +69,10 @@ interface Props {
   canRefund?: boolean;
   onMove: (move: MoveRequest) => Promise<unknown>;
   onStatus: (status: TargetStatus, reason?: string, refundInFull?: boolean) => Promise<unknown>;
-  /** Bills it (and so completes it). */
-  onBill: () => Promise<{ invoice: AppointmentInvoice }>;
+  /** May bill with the customer's membership sessions. */
+  canUseMemberships?: boolean;
+  /** Bills it (and so completes it); useMemberships: with the sessions the customer has. */
+  onBill: (useMemberships: boolean) => Promise<{ invoice: AppointmentInvoice }>;
   onClose: () => void;
 }
 
@@ -108,6 +111,7 @@ export function AppointmentDialog({
   canUpdate,
   canBill,
   canViewInvoices,
+  canUseMemberships,
   canRefund = false,
   onMove,
   onStatus,
@@ -200,6 +204,8 @@ export function AppointmentDialog({
           currency={currency}
           canBill={canBill}
           canViewInvoices={canViewInvoices}
+          canUseMemberships={canUseMemberships}
+          serviceName={serviceName}
           onBill={onBill}
         />
         <Reminders tenantId={tenantId} appointment={a} timeZone={tz} />
@@ -463,6 +469,22 @@ const BILLABLE: readonly AppointmentStatus[] = [
   "completed",
 ];
 
+/** The services that sessions the customer has left cover, one session each. */
+function coveredBySessions(
+  serviceIds: readonly string[],
+  held: readonly CustomerMembership[],
+): string[] {
+  const left = new Map<string, number>();
+  for (const s of held.flatMap((m) => m.services)) {
+    left.set(s.serviceId, (left.get(s.serviceId) ?? 0) + s.sessions - s.used);
+  }
+  return serviceIds.filter((id) => {
+    const n = left.get(id) ?? 0;
+    left.set(id, n - 1);
+    return n > 0;
+  });
+}
+
 /** Its invoice; or billing it in one step, which completes it too. */
 function Billing({
   tenantId,
@@ -470,8 +492,19 @@ function Billing({
   currency,
   canBill,
   canViewInvoices,
+  canUseMemberships = false,
+  serviceName,
   onBill,
-}: Pick<Props, "tenantId" | "currency" | "canBill" | "canViewInvoices" | "onBill"> & {
+}: Pick<
+  Props,
+  | "tenantId"
+  | "currency"
+  | "canBill"
+  | "canViewInvoices"
+  | "canUseMemberships"
+  | "serviceName"
+  | "onBill"
+> & {
   appointment: Appointment;
 }) {
   const [confirming, setConfirming] = useState(false);
@@ -484,8 +517,22 @@ function Billing({
       }).then((r) => r.data),
     enabled: canViewInvoices,
   });
+  const [useSessions, setUseSessions] = useState(true);
+  const held = useQuery({
+    queryKey: ["customer-memberships", tenantId, a.customerId],
+    queryFn: ({ signal }) =>
+      apiFetch<{ data: CustomerMembership[] }>(
+        `/api/v1/customers/${a.customerId}/memberships?usable=true`,
+        { signal, headers: { "x-tenant-id": tenantId } },
+      ).then((r) => r.data),
+    enabled: confirming && canUseMemberships,
+  });
+  const covered = coveredBySessions(
+    a.lines.map((l) => l.serviceId),
+    held.data ?? [],
+  );
   const bill = useMutation({
-    mutationFn: onBill,
+    mutationFn: () => onBill(covered.length > 0 && useSessions),
     onSuccess: (r) => {
       setConfirming(false);
       toast.success(`Billed: ${r.invoice.invoiceNumber}.`);
@@ -523,11 +570,35 @@ function Billing({
             prices above
             {a.status === "completed" ? "?" : ", and mark the appointment completed?"}
           </p>
+          {covered.length > 0 && (
+            <label className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-primary"
+                checked={useSessions}
+                onChange={(e) => setUseSessions(e.target.checked)}
+              />
+              <span>
+                Use the customer&apos;s membership for {covered.map(serviceName).join(", ")}: no
+                charge
+              </span>
+            </label>
+          )}
+          {held.isError && (
+            <p role="alert" className="text-destructive">
+              Couldn&apos;t check the customer&apos;s memberships: {held.error.message}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={() => setConfirming(false)}>
               Not yet
             </Button>
-            <Button type="button" size="sm" disabled={bill.isPending} onClick={() => bill.mutate()}>
+            <Button
+              type="button"
+              size="sm"
+              disabled={bill.isPending || held.isLoading}
+              onClick={() => bill.mutate()}
+            >
               {bill.isPending ? "Billing…" : "Create invoice"}
             </Button>
           </div>

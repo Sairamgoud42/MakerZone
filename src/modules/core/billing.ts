@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { priceAtBranch, type BranchException } from "./catalog";
 import { GSTIN_PATTERN, createInvoiceSchema } from "./invoices";
-import { PAYMENT_METHODS, type PaymentMethod } from "./payments";
+import { RECORDED_PAYMENT_METHODS, namesItsMembership, type PaymentMethod } from "./payments";
 import type { calculateTaxSchema } from "./tax";
 
 /** A service as the billing screen needs it (its price depends on the branch). */
@@ -33,6 +33,17 @@ export interface CataloguePackage {
   items: readonly { serviceId: string; qty: number }[];
 }
 
+/** A membership as the billing screen sells it: sessions or a balance, used later. */
+export interface CatalogueMembership {
+  id: string;
+  name: string;
+  price: number;
+  /** "10 × Facial, valid 365 days" */
+  summary: string;
+  taxRateId: string | null;
+  priceIncludesTax: boolean | null;
+}
+
 export type DiscountKind = "amount" | "percent";
 
 /** Values are kept as typed (strings) and parsed when the bill is sent. */
@@ -44,6 +55,12 @@ export interface BillLine {
   packageId: string | null;
   /** Packages only: who does each of its services, in order (packageUnits). */
   packageStaff: readonly (string | null)[];
+  /** A membership being sold to the bill's customer. */
+  membershipId: string | null;
+  /** With serviceId: paid with sessions of this membership the customer has. */
+  customerMembershipId: string | null;
+  /** With customerMembershipId: the sessions of the service it has left. */
+  sessionsLeft: number;
   /** The service's or package's name, or the custom item's description. */
   description: string;
   qty: string;
@@ -83,11 +100,22 @@ export interface BillState {
   seq: number;
 }
 
-export type BillLinePatch = Partial<Omit<BillLine, "key" | "serviceId" | "packageId">>;
+export type BillLinePatch = Partial<
+  Omit<
+    BillLine,
+    "key" | "serviceId" | "packageId" | "membershipId" | "customerMembershipId" | "sessionsLeft"
+  >
+>;
 
 export type BillAction =
   | { type: "addService"; service: CatalogueService }
   | { type: "addPackage"; package: CataloguePackage }
+  | { type: "addMembership"; membership: CatalogueMembership }
+  | {
+      type: "useSession";
+      service: { id: string; name: string };
+      membership: { id: string; name: string; left: number };
+    }
   | { type: "addCustom"; taxRateId: string | null }
   | { type: "updateLine"; key: string; patch: BillLinePatch }
   | { type: "removeLine"; key: string }
@@ -117,6 +145,9 @@ function newLine(seq: number, fields: Partial<BillLine>): BillLine {
     serviceId: null,
     packageId: null,
     packageStaff: [],
+    membershipId: null,
+    customerMembershipId: null,
+    sessionsLeft: 0,
     description: "",
     qty: "1",
     unitPrice: "",
@@ -150,7 +181,11 @@ export function billReducer(state: BillState, action: BillAction): BillState {
     case "addService": {
       // Tapping a service again adds one more of it (unless the line was changed).
       const same = state.lines.find(
-        (l) => l.serviceId === action.service.id && l.staffId === null && l.discount.trim() === "",
+        (l) =>
+          l.serviceId === action.service.id &&
+          l.customerMembershipId === null &&
+          l.staffId === null &&
+          l.discount.trim() === "",
       );
       const more = oneMore(state, same);
       if (more) return more;
@@ -169,6 +204,27 @@ export function billReducer(state: BillState, action: BillAction): BillState {
       const line = newLine(seq, { packageId: id, description: name });
       return { ...state, seq, lines: [...state.lines, line] };
     }
+    case "addMembership": {
+      const { id, name } = action.membership;
+      const seq = state.seq + 1;
+      const line = newLine(seq, { membershipId: id, description: name });
+      return { ...state, seq, lines: [...state.lines, line] };
+    }
+    case "useSession": {
+      const { service, membership } = action;
+      const same = state.lines.find(
+        (l) => l.customerMembershipId === membership.id && l.serviceId === service.id,
+      );
+      if (same) return oneMore(state, same) ?? state;
+      const seq = state.seq + 1;
+      const line = newLine(seq, {
+        serviceId: service.id,
+        customerMembershipId: membership.id,
+        sessionsLeft: membership.left,
+        description: `${service.name} (${membership.name})`,
+      });
+      return { ...state, seq, lines: [...state.lines, line] };
+    }
     case "addCustom": {
       const seq = state.seq + 1;
       return {
@@ -184,8 +240,13 @@ export function billReducer(state: BillState, action: BillAction): BillState {
       };
     case "removeLine":
       return { ...state, lines: state.lines.filter((l) => l.key !== action.key) };
-    case "set":
-      return { ...state, ...action.patch };
+    case "set": {
+      const next = { ...state, ...action.patch };
+      // Sessions belong to the customer who paid for them.
+      return next.customer?.id === state.customer?.id
+        ? next
+        : { ...next, lines: next.lines.filter((l) => l.customerMembershipId === null) };
+    }
     case "reset":
       return emptyBill(action.branchId, action.key);
   }
@@ -261,6 +322,18 @@ export function packageLineProblem(
   return null;
 }
 
+/** Why a membership being sold can't be billed yet, or null. */
+export function membershipLineProblem(
+  line: BillLine,
+  membership: CatalogueMembership | undefined,
+  hasCustomer: boolean,
+): string | null {
+  if (!membership) return "This membership is no longer on sale.";
+  if (!hasCustomer) return "Choose the customer who is buying it.";
+  if (!validDiscount(line.discountKind, line.discount)) return "Check the discount.";
+  return null;
+}
+
 /** Why a line can't be billed yet, or null. */
 export function lineProblem(
   line: BillLine,
@@ -277,6 +350,12 @@ export function lineProblem(
   }
   const qty = parseAmount(line.qty);
   if (qty === null || !Number.isFinite(qty) || qty <= 0) return "Enter a quantity.";
+  if (line.customerMembershipId) {
+    if (!Number.isInteger(qty)) return "Use whole sessions.";
+    if (qty > line.sessionsLeft) {
+      return `Only ${line.sessionsLeft} ${line.sessionsLeft === 1 ? "session" : "sessions"} left.`;
+    }
+  }
   if (!validDiscount(line.discountKind, line.discount)) return "Check the discount.";
   return null;
 }
@@ -323,6 +402,7 @@ export function previewBody(
   state: BillState,
   services: ReadonlyMap<string, CatalogueService>,
   packages: ReadonlyMap<string, CataloguePackage> = new Map(),
+  memberships: ReadonlyMap<string, CatalogueMembership> = new Map(),
 ): TaxPreviewBody | null {
   if (billProblem(state)) return null;
   const lines: TaxPreviewBody["lines"] = [];
@@ -342,11 +422,29 @@ export function previewBody(
       }
       continue;
     }
+    const { discount = 0, discountPercent } = lineDiscount(line.discountKind, line.discount);
+    if (line.membershipId) {
+      const membership = memberships.get(line.membershipId);
+      // Priced before the customer is chosen; the screen asks for one to save it.
+      if (!membership || membershipLineProblem(line, membership, true)) return null;
+      lines.push({
+        unitPrice: membership.price,
+        qty: 1,
+        discount,
+        ...(discountPercent === undefined ? {} : { discountPercent }),
+        taxRateId: membership.taxRateId,
+        priceIncludesTax: membership.priceIncludesTax,
+      });
+      continue;
+    }
     const service = line.serviceId ? services.get(line.serviceId) : undefined;
     if (lineProblem(line, service, state.branchId)) return null;
-    const { discount = 0, discountPercent } = lineDiscount(line.discountKind, line.discount);
     lines.push({
-      unitPrice: service ? priceAtBranch(service, state.branchId)! : parseAmount(line.unitPrice)!,
+      unitPrice: line.customerMembershipId
+        ? 0
+        : service
+          ? priceAtBranch(service, state.branchId)!
+          : parseAmount(line.unitPrice)!,
       qty: parseAmount(line.qty)!,
       discount,
       ...(discountPercent === undefined ? {} : { discountPercent }),
@@ -403,26 +501,43 @@ export function invoiceBody(state: BillState): InvoiceBody {
     idempotencyKey: `pos-${state.key}`,
     ...billDiscount(state),
     discountApprovalCode: text(state.approvalCode),
-    lines: state.lines.map((l) =>
-      l.packageId
-        ? {
-            packageId: l.packageId,
-            qty: parseAmount(l.qty) ?? undefined,
-            ...(l.packageStaff.some((s) => s !== null) ? { staffIds: [...l.packageStaff] } : {}),
-          }
-        : {
-            ...(l.serviceId
-              ? { serviceId: l.serviceId }
-              : {
-                  description: l.description.trim(),
-                  unitPrice: parseAmount(l.unitPrice) ?? undefined,
-                  taxRateId: l.taxRateId,
-                }),
-            qty: parseAmount(l.qty) ?? undefined,
-            ...lineDiscount(l.discountKind, l.discount),
-            staffId: l.staffId,
-          },
-    ),
+    lines: state.lines.map((l) => {
+      const qty = parseAmount(l.qty) ?? undefined;
+      if (l.packageId) {
+        return {
+          packageId: l.packageId,
+          qty,
+          ...(l.packageStaff.some((s) => s !== null) ? { staffIds: [...l.packageStaff] } : {}),
+        };
+      }
+      if (l.membershipId) {
+        return {
+          membershipId: l.membershipId,
+          ...lineDiscount(l.discountKind, l.discount),
+          staffId: l.staffId,
+        };
+      }
+      if (l.customerMembershipId) {
+        return {
+          serviceId: l.serviceId,
+          customerMembershipId: l.customerMembershipId,
+          qty,
+          staffId: l.staffId,
+        };
+      }
+      return {
+        ...(l.serviceId
+          ? { serviceId: l.serviceId }
+          : {
+              description: l.description.trim(),
+              unitPrice: parseAmount(l.unitPrice) ?? undefined,
+              taxRateId: l.taxRateId,
+            }),
+        qty,
+        ...lineDiscount(l.discountKind, l.discount),
+        staffId: l.staffId,
+      };
+    }),
   };
 }
 
@@ -444,7 +559,8 @@ const blankNumber = (v: unknown) =>
 /** A payment taken with the bill. No amount: whatever is left of the total. */
 export const checkoutPaymentSchema = z
   .object({
-    method: z.enum(PAYMENT_METHODS, { error: "Choose how it was paid." }),
+    method: z.enum(RECORDED_PAYMENT_METHODS, { error: "Choose how it was paid." }),
+    customerMembershipId: z.uuid({ error: "Choose the membership." }).optional(),
     amount: z.preprocess(
       blankNumber,
       z.coerce
@@ -455,7 +571,11 @@ export const checkoutPaymentSchema = z
     ),
     reference: z.preprocess(blankText, z.string().trim().max(100).optional()),
   })
-  .strict();
+  .strict()
+  .refine(namesItsMembership, {
+    error: "Choose the membership it is paid from.",
+    path: ["customerMembershipId"],
+  });
 export type CheckoutPaymentInput = z.infer<typeof checkoutPaymentSchema>;
 
 /** The billing screen's Server Action: the bill, and what was paid with it. */
@@ -485,7 +605,12 @@ const paise = (n: number) => Math.round(n * 100);
 export function resolvePayments(
   total: number,
   payments: readonly CheckoutPaymentInput[],
-): { method: PaymentMethod; amount: number; reference?: string }[] {
+): {
+  method: PaymentMethod;
+  amount: number;
+  reference?: string;
+  customerMembershipId?: string;
+}[] {
   const given = payments.reduce(
     (sum, p) => sum + (p.amount === undefined ? 0 : paise(p.amount)),
     0,
@@ -494,7 +619,14 @@ export function resolvePayments(
   return payments.flatMap((p) => {
     const amount = p.amount === undefined ? rest / 100 : p.amount;
     if (amount <= 0) return [];
-    return [{ method: p.method, amount, ...(p.reference ? { reference: p.reference } : {}) }];
+    return [
+      {
+        method: p.method,
+        amount,
+        ...(p.reference ? { reference: p.reference } : {}),
+        ...(p.customerMembershipId ? { customerMembershipId: p.customerMembershipId } : {}),
+      },
+    ];
   });
 }
 

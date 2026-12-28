@@ -46,11 +46,18 @@ const props: BillingScreenProps = {
     },
   ],
   packages: [],
+  memberships: [],
   categories: [],
   staff: [{ id: "s-1", name: "Meera", branchIds: [MAIN] }],
   taxRates: [{ id: "r-18", label: "GST 18% · 18%" }],
   approvalLimit: 10,
-  can: { approve: false, takePayment: true, searchCustomers: true, addCustomers: true },
+  can: {
+    approve: false,
+    takePayment: true,
+    searchCustomers: true,
+    addCustomers: true,
+    useMemberships: false,
+  },
 };
 
 function engine(overrides: Partial<TaxResult> = {}): TaxResult {
@@ -210,6 +217,134 @@ describe("BillingScreen", () => {
     await screen.findByText("INV/26-27/0007");
     expect(vi.mocked(createBillAction).mock.lastCall?.[0]).toMatchObject({
       invoice: { lines: [{ packageId: "p-1", qty: 1, staffIds: [null, "s-1"] }] },
+    });
+  });
+
+  describe("memberships", () => {
+    const HELD = [
+      {
+        id: "h-1",
+        name: "Glow club",
+        kind: "sessions",
+        status: "active",
+        startsOn: "2026-12-01",
+        expiresOn: "2027-12-01",
+        credit: null,
+        balance: null,
+        invoice: null,
+        services: [{ serviceId: HAIRCUT, name: "Haircut", sessions: 10, used: 3 }],
+        uses: [],
+      },
+      {
+        id: "h-2",
+        name: "Gold",
+        kind: "value",
+        status: "active",
+        startsOn: "2026-12-01",
+        expiresOn: "2027-12-01",
+        credit: 1000,
+        balance: 1000,
+        invoice: null,
+        services: [],
+        uses: [],
+      },
+    ];
+    const gold = {
+      id: "m-1",
+      name: "Gold card",
+      price: 5000,
+      summary: "₹6,000 to spend, valid 365 days",
+      taxRateId: null,
+      priceIncludesTax: null,
+    };
+    const open = async () => {
+      vi.mocked(apiFetch).mockImplementation(async (url) => {
+        const path = String(url);
+        if (path.endsWith("/memberships?usable=true")) return { data: HELD } as never;
+        if (path.startsWith("/api/v1/customers?")) {
+          return { items: [{ id: "c-1", fullName: "Priya", phone: null, email: null }] } as never;
+        }
+        return engine() as never;
+      });
+      renderScreen({ memberships: [gold], can: { ...props.can, useMemberships: true } });
+    };
+    const choosePriya = async () => {
+      fireEvent.change(screen.getByRole("searchbox", { name: "Find a customer" }), {
+        target: { value: "Priya" },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: "Priya" }));
+      return within(await screen.findByRole("region", { name: "Customer's memberships" }));
+    };
+
+    it("sells one only to a customer", async () => {
+      await open();
+      fireEvent.click(services().getByRole("button", { name: /Gold card/ }));
+      expect(await screen.findByText("Choose the customer who is buying it.")).toBeTruthy();
+      expect(
+        (await screen.findByRole<HTMLButtonElement>("button", { name: /^Charge/ })).disabled,
+      ).toBe(true);
+      await choosePriya();
+      fireEvent.click(await screen.findByRole("button", { name: "Charge ₹1,180" }));
+      await screen.findByText("INV/26-27/0007");
+      expect(vi.mocked(createBillAction).mock.lastCall?.[0]).toMatchObject({
+        invoice: { customerId: "c-1", lines: [{ membershipId: "m-1" }] },
+      });
+    });
+
+    it("uses a session, and takes it off the bill with the customer", async () => {
+      await open();
+      const held = await choosePriya();
+      expect(held.getByText("Haircut: 7 of 10 left")).toBeTruthy();
+      fireEvent.click(
+        held.getByRole("button", { name: "Use a session of Haircut from Glow club" }),
+      );
+      expect(screen.getByText("Haircut (Glow club)")).toBeTruthy();
+      expect(screen.getByText("Paid for already")).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: "Charge ₹1,180" }));
+      await screen.findByText("INV/26-27/0007");
+      expect(vi.mocked(createBillAction).mock.lastCall?.[0]).toMatchObject({
+        invoice: { lines: [{ serviceId: HAIRCUT, customerMembershipId: "h-1", qty: 1 }] },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /next bill|new bill/i }));
+      const again = await choosePriya();
+      fireEvent.click(
+        again.getByRole("button", { name: "Use a session of Haircut from Glow club" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Remove customer" }));
+      expect(screen.queryByText("Haircut (Glow club)")).toBeNull();
+    });
+
+    it("pays what a balance covers, and the rest another way", async () => {
+      await open();
+      fireEvent.click(services().getByRole("button", { name: /Haircut/ }));
+      await choosePriya();
+      await screen.findByRole("button", { name: "Charge ₹1,180" });
+      fireEvent.change(screen.getByLabelText("Payment 1 method"), {
+        target: { value: "membership:h-2" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Charge ₹1,180" }));
+      await screen.findByText("INV/26-27/0007");
+      expect(vi.mocked(createBillAction).mock.lastCall?.[0]).toMatchObject({
+        payments: [
+          { method: "membership", customerMembershipId: "h-2", amount: "1000.00" },
+          { method: "cash", amount: "" },
+        ],
+      });
+    });
+
+    it("doesn't charge more than a balance has", async () => {
+      await open();
+      fireEvent.click(services().getByRole("button", { name: /Haircut/ }));
+      await choosePriya();
+      await screen.findByRole("button", { name: "Charge ₹1,180" });
+      fireEvent.change(screen.getByLabelText("Payment 1 method"), {
+        target: { value: "membership:h-2" },
+      });
+      fireEvent.change(screen.getByLabelText("Payment 1 amount"), { target: { value: "1100" } });
+      expect(screen.getByText("Gold has only ₹1,000 left.")).toBeTruthy();
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Charge ₹1,180" }).disabled,
+      ).toBe(true);
     });
   });
 

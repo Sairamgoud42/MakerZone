@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { describeTaxRate, listStaffQuerySchema } from "@/modules/core";
+import { describeTaxRate, formatMoney, listStaffQuerySchema } from "@/modules/core";
 import {
   getBusinessCurrency,
   getDiscountSettings,
@@ -11,7 +11,8 @@ import {
   listStaff,
   listTaxRates,
 } from "@/modules/core/server";
-import { listPackages } from "@/modules/salon/server";
+import { describeMembership } from "@/modules/salon";
+import { listMemberships, listPackages } from "@/modules/salon/server";
 import { listBranches } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
@@ -38,13 +39,13 @@ async function NewBill() {
   }
 
   const seesCatalogue = can("core.service.view");
-  const [branches, services, packages, categories, staff, rates, discounts, currency] =
+  const salon = ctx.enabledModules.has("salon");
+  const [branches, services, packages, memberships, categories, staff, rates, discounts, currency] =
     await Promise.all([
       listBranches(ctx.client, ctx.tenant.id),
       seesCatalogue ? listServices(ctx.client, ctx.tenant.id) : [],
-      seesCatalogue && ctx.enabledModules.has("salon")
-        ? listPackages(ctx.client, ctx.tenant.id)
-        : [],
+      seesCatalogue && salon ? listPackages(ctx.client, ctx.tenant.id) : [],
+      seesCatalogue && salon ? listMemberships(ctx.client, ctx.tenant.id) : [],
       seesCatalogue ? listServiceCategories(ctx.client, ctx.tenant.id) : [],
       can("core.staff.view")
         ? listStaff(ctx.client, ctx.tenant.id, listStaffQuerySchema.parse({}))
@@ -61,6 +62,8 @@ async function NewBill() {
   }
   const branchId =
     ctx.branchId && billable.some((b) => b.id === ctx.branchId) ? ctx.branchId : billable[0].id;
+
+  const serviceNames = new Map(services.map((s) => [s.id, s.name]));
 
   return (
     <BillingScreen
@@ -84,6 +87,21 @@ async function NewBill() {
         priceIncludesTax: p.priceIncludesTax,
         items: p.items,
       }))}
+      // One with a removed service can't be sold.
+      memberships={memberships
+        .filter((m) => m.services.every((s) => serviceNames.has(s.serviceId)))
+        .map((m) => ({
+          id: m.id,
+          name: m.name,
+          price: m.price,
+          summary: describeMembership(
+            m,
+            (id) => serviceNames.get(id) ?? "",
+            (n) => formatMoney(n, currency),
+          ),
+          taxRateId: m.taxRateId,
+          priceIncludesTax: m.priceIncludesTax,
+        }))}
       categories={categories.map((c) => ({ id: c.id, name: c.name }))}
       staff={staff.map((s) => ({ id: s.id, name: s.displayName, branchIds: s.branchIds }))}
       taxRates={rates.map((r) => ({ id: r.id, label: `${r.name} · ${describeTaxRate(r)}` }))}
@@ -93,6 +111,7 @@ async function NewBill() {
         takePayment: can("core.payment.create"),
         searchCustomers: can("core.customer.view"),
         addCustomers: can("core.customer.create"),
+        useMemberships: salon && can("core.customer.view"),
       }}
     />
   );

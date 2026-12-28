@@ -1,8 +1,9 @@
 // /api/v1/appointments/{id}/invoice (FR-APT-17, Task 7.9)
 //   GET   { data: its invoice (the one not cancelled) or null }
 //         (core.invoice.view in its branch)
-//   POST  { version, discount?, discountApprovalCode?, notes? } bills it in one
-//         step: an invoice of its services at the prices booked, to its
+//   POST  { version, discount?, discountApprovalCode?, notes?, useMemberships? }
+//         (useMemberships: services the customer has membership sessions of are
+//         billed as those, at 0) bills it in one step: an invoice of its services at the prices booked, to its
 //         customer, and the appointment completed → 201 { invoice, appointment }.
 //         Billed already → 200, with that invoice. 409 CONFLICT when it's
 //         cancelled or a no-show, before its day, or the version is stale.

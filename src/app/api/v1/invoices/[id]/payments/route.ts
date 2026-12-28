@@ -1,6 +1,7 @@
 // /api/v1/invoices/{id}/payments (FR-CORE-07)
 //   GET   the invoice's payments, oldest first (core.payment.view)
-//   POST  { payments: [{ method, amount, reference?, notes? }], idempotencyKey? }
+//   POST  { payments: [{ method, customerMembershipId?, amount, reference?, notes? }],
+//         idempotencyKey? }; method "membership" pays from that one's balance:
 //         one payment or a split, never more than the balance; the invoice's
 //         amount paid and status move with it (core.payment.create in the
 //         invoice's branch). The same idempotencyKey returns the first batch.

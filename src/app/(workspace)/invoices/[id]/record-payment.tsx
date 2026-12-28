@@ -21,13 +21,16 @@ import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   formatMoney,
-  type PaymentMethod,
+  parsePaymentOption,
+  paymentOption,
+  type MembershipBalance,
 } from "@/modules/core";
 
 import { recordPaymentsAction } from "../actions";
 
 interface Row {
-  method: PaymentMethod;
+  /** A method, or one of the customer's memberships (paymentOption). */
+  method: string;
   amount: string;
   reference: string;
 }
@@ -49,10 +52,13 @@ export function RecordPayment({
   invoiceId,
   balance,
   currency,
+  memberships,
 }: {
   invoiceId: string;
   balance: number;
   currency: string;
+  /** The customer's memberships with a balance to pay from. */
+  memberships: MembershipBalance[];
 }) {
   const [open, setOpen] = useState(false);
   const [key, setKey] = useState(() => crypto.randomUUID());
@@ -69,7 +75,7 @@ export function RecordPayment({
       const result = await recordPaymentsAction(invoiceId, {
         idempotencyKey: key,
         payments: values.rows.map((r) => ({
-          method: r.method,
+          ...parsePaymentOption(r.method),
           amount: r.amount,
           reference: r.reference,
         })),
@@ -125,11 +131,28 @@ export function RecordPayment({
                 <select
                   aria-label={`Payment ${i + 1} method`}
                   className={CELL}
-                  {...form.register(`rows.${i}.method`)}
+                  {...form.register(`rows.${i}.method`, {
+                    // From a balance: no more than it has.
+                    onChange: (e: { target: { value: string } }) => {
+                      const { customerMembershipId } = parsePaymentOption(e.target.value);
+                      const held = memberships.find((m) => m.id === customerMembershipId);
+                      if (held && paise(rows[i]?.amount ?? "") > paise(held.balance)) {
+                        form.setValue(`rows.${i}.amount`, held.balance.toFixed(2));
+                      }
+                    },
+                  })}
                 >
                   {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {PAYMENT_METHOD_LABELS[m]}
+                    </option>
+                  ))}
+                  {memberships.map((m) => (
+                    <option
+                      key={m.id}
+                      value={paymentOption({ method: "membership", customerMembershipId: m.id })}
+                    >
+                      {m.name} ({formatMoney(m.balance, currency)} left)
                     </option>
                   ))}
                 </select>

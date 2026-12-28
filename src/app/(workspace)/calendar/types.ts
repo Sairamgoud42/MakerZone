@@ -36,6 +36,8 @@ export interface CalendarCan {
   /** Bill an appointment (appointments.appointment.update and core.invoice.create). */
   bill: boolean;
   viewInvoices: boolean;
+  /** Use the customer's membership sessions when billing (Salon module, core.customer.view). */
+  useMemberships?: boolean;
   /** Refund a deposit in full when cancelling (core.refund.create). */
   refund?: boolean;
 }

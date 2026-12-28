@@ -287,7 +287,7 @@ export function ServicesView({ report, currency }: { report: ServicesReport; cur
         { label: "Billed", numeric: true },
       ]}
       rows={report.rows.map((s) => ({
-        key: s.serviceId ?? "other",
+        key: s.serviceId ?? s.name ?? "other",
         cells: [
           s.name ?? <span className="text-muted-foreground">Other items</span>,
           countLabel(s.booked),

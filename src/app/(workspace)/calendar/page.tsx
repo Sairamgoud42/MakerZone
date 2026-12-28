@@ -99,6 +99,7 @@ async function CalendarLoader({
         addCustomers: can("core.customer.create"),
         bill: can("appointments.appointment.update") && can("core.invoice.create"),
         viewInvoices: can("core.invoice.view"),
+        useMemberships: ctx.enabledModules.has("salon") && can("core.customer.view"),
         refund: can("core.refund.create"),
       }}
     />

@@ -7,7 +7,13 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { isAppError } from "@/lib/errors";
-import { PAYMENT_METHOD_LABELS, addressLines, formatMoney, gstStateName } from "@/modules/core";
+import {
+  PAYMENT_METHOD_LABELS,
+  addressLines,
+  formatMoney,
+  gstStateName,
+  type MembershipBalance,
+} from "@/modules/core";
 import {
   getInvoice,
   listInvoicePayments,
@@ -15,6 +21,8 @@ import {
   type InvoiceParty,
   type Payment,
 } from "@/modules/core/server";
+import { listCustomerMemberships } from "@/modules/salon/server";
+import { type RequestContext } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { InvoiceStatusBadge } from "../status-badge";
@@ -28,14 +36,43 @@ const TIME = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
+/** The customer's memberships with a balance that can pay this invoice (Task 11.2). */
+async function membershipBalances(
+  ctx: RequestContext,
+  invoice: Invoice,
+): Promise<MembershipBalance[]> {
+  if (
+    !invoice.customerId ||
+    !ctx.enabledModules.has("salon") ||
+    !ctx.permissions.has("core.customer.view") ||
+    invoice.lines.some((l) => l.itemType === "membership")
+  ) {
+    return [];
+  }
+  try {
+    const held = await listCustomerMemberships(ctx.client, invoice.customerId, { usable: true });
+    return held.flatMap((m) =>
+      m.kind === "value" && m.balance !== null
+        ? [{ id: m.id, name: m.name, balance: m.balance }]
+        : [],
+    );
+  } catch (error) {
+    // The customer was removed since.
+    if (isAppError(error) && error.code === "NOT_FOUND") return [];
+    throw error;
+  }
+}
+
 function Payments({
   invoice,
   payments,
+  memberships,
   canRecord,
   canReverse,
 }: {
   invoice: Invoice;
   payments: Payment[];
+  memberships: MembershipBalance[];
   canRecord: boolean;
   canReverse: boolean;
 }) {
@@ -53,7 +90,12 @@ function Payments({
           )}
         </h2>
         {canRecord && balance > 0 && (
-          <RecordPayment invoiceId={invoice.id} balance={balance} currency={invoice.currency} />
+          <RecordPayment
+            invoiceId={invoice.id}
+            balance={balance}
+            currency={invoice.currency}
+            memberships={memberships}
+          />
         )}
       </div>
       {payments.length === 0 ? (
@@ -201,6 +243,15 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
   const payments = canSeePayments
     ? await listInvoicePayments(ctx.client, ctx.tenant.id, invoice.id)
     : [];
+  const canRecord =
+    invoice.status !== "cancelled" &&
+    active &&
+    inBranch &&
+    ctx.permissions.has("core.payment.create");
+  const memberships =
+    canSeePayments && canRecord && invoice.grandTotal > invoice.amountPaid
+      ? await membershipBalances(ctx, invoice)
+      : [];
   const money = (n: number) => formatMoney(n, invoice.currency);
   const taxed = invoice.docType === "tax_invoice";
 
@@ -321,12 +372,8 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
         <Payments
           invoice={invoice}
           payments={payments}
-          canRecord={
-            invoice.status !== "cancelled" &&
-            active &&
-            inBranch &&
-            ctx.permissions.has("core.payment.create")
-          }
+          memberships={memberships}
+          canRecord={canRecord}
           canReverse={active && inBranch && ctx.permissions.has("core.payment.update")}
         />
       )}

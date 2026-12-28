@@ -793,7 +793,7 @@ One catalogue per business (FR-CORE-03), shared by appointments, billing and the
 
 ### Packages (Task 11.1)
 
-Services sold together at one price (FR-SAL-02), such as "Bridal glow": a facial, a haircut and two manicures for ₹2,500. Everything in a package is billed at once; sessions paid for now and used later are memberships (FR-SAL-03, next). Needs the Salon Management module. Code: `src/modules/salon`. Page: `/services/packages` (**Packages** on the Services page).
+Services sold together at one price (FR-SAL-02), such as "Bridal glow": a facial, a haircut and two manicures for ₹2,500. Everything in a package is billed at once; sessions paid for now and used later are [memberships](#memberships-task-112). Needs the Salon Management module. Code: `src/modules/salon`. Page: `/services/packages` (**Packages** on the Services page).
 
 | Endpoint                                         | Does                                                                                             |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
@@ -808,6 +808,28 @@ Services sold together at one price (FR-SAL-02), such as "Bridal glow": a facial
 - **Discounts:** selling a package is not a discount, so it needs no approval. A package line takes no discount of its own; a bill discount applies as usual.
 - **Not yet:** booking a package in the calendar or on the booking portal. Book its services, and bill the package at the counter.
 - **Storage:** `packages` and `package_items`, written only by `create_package` / `update_package` / `delete_package` (audited as `package.*`). `expand_package_lines` does the sharing for `create_invoice`; `packageUnits` in `src/modules/core/billing.ts` does the same for the billing screen's preview. Keep the two in step (pgTAP 083 and `billing.test.ts` check the same cases).
+
+### Memberships (Task 11.2)
+
+Paid for now and used later, until an end date (FR-SAL-03). Two kinds: **sessions** of chosen services ("10 facials"), and a **balance** to spend ("pay ₹5,000, get ₹6,000"). Needs the Salon Management module. Code: `src/modules/salon`. Pages: `/services/memberships` (what is sold), New bill (selling and using), and the **Memberships** card on `/customers/{id}` (what is left, and every use).
+
+| Endpoint                                            | Does                                                                                                                                              |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/memberships?includeInactive=`          | by name; on sale only unless `includeInactive=true`                                                                                               |
+| `POST /api/v1/memberships`                          | `{ kind: "sessions", name, price, validityDays, services: [{ serviceId, sessions }], taxRateId?, … }` or `{ kind: "value", …, credit }`; 201      |
+| `GET` / `PATCH` / `DELETE /api/v1/memberships/{id}` | read; change any field but `kind` (`services` replaces the list); stop selling (soft, 204)                                                        |
+| `GET /api/v1/customers/{id}/memberships?usable=`    | what the customer holds, usable first, each with what is left and its last 50 uses; `usable=true`: only those usable today (`core.customer.view`) |
+
+- **Selling:** an invoice line `{ membershipId, discount?, staffId? }`, one per line, on a bill with a customer. The customer gets a copy of what was sold (`customer_memberships`), so later changes to the membership don't affect it.
+- **When it works:** while the invoice it was sold on is paid in full, through its last day (`validityDays` after the day of sale, whenever it is paid). The state (active, unpaid, used, expired, cancelled) is worked out from the invoice and the date, never stored. There is no extending one yet.
+- **Using sessions:** an invoice line `{ serviceId, customerMembershipId, qty? }`, billed at 0. It is not a discount, so it needs no approval. At any branch that offers the service, for the same customer only. When billing an appointment, `useMemberships: true` uses a session for each service the customer has one of (the membership that ends first), and bills the rest.
+- **Using a balance:** a payment `{ method: "membership", customerMembershipId, amount }`, alone or split with other methods. It can't buy another membership.
+- **Undoing:** cancelling the bill gives its sessions back, and reversing the payment gives the money back; both are added to the ledger. Once a membership has been used, the invoice it was sold on can't be cancelled or its payment reversed (409, `MZ027`) until those uses are undone. There is no part refund of a used membership.
+- **GST:** sessions are taxed when sold, at the membership's own rate, and are 0 when used. A balance is sold without tax, and the bills it pays are taxed as usual. **Confirm this treatment with an accountant before going live.**
+- **Reports:** money spent from a balance came in when the membership was sold, so membership payments are left out of what was collected (Payments page, dashboard, sales report). They do count as paying the invoice. "Invoiced" counts both the sale of a balance and the bills it later pays. The services report has a "Memberships" row for sales, and counts sessions used as sold, at 0.
+- **Limits:** a removed customer's or service's sessions can't be used. An appointment covered entirely by sessions leaves nothing for an online deposit to pay, so that deposit isn't applied.
+- **Who:** the catalogue's permissions (`core.service.*`, all branches to change) for what is sold; `core.invoice.create` to sell or use sessions; `core.payment.create` to pay from a balance.
+- **Storage:** `memberships`, `membership_services`, `customer_memberships`, `customer_membership_services` and the append-only ledger `membership_redemptions`. `create_invoice` and `record_payments` lock the sale's invoice and then the membership, so two bills at once can't spend the same session or rupee; triggers on `invoices` and `payments` give uses back (pgTAP 084).
 
 ## Staff and services
 
@@ -1196,7 +1218,7 @@ Discounts (FR-CORE-09) are taken off **before tax**, so GST is charged on the di
 `/invoices/new` ("New bill" in the sidebar and on `/invoices`) is the counter: needs `core.invoice.create` and an active business.
 
 1. **Add items:** tap a service tile (search by name, Enter adds the first match; filter by category). A second tap adds one more. Prices are the branch's. "Custom item" takes a description, price and tax rate.
-   With the Salon module, [packages](#packages-task-111) come first.
+   With the Salon module, [packages](#packages-task-111) come first, and [memberships](#memberships-task-112) to sell last. What the customer already holds is shown under their name: **Use** adds a session, and a balance is one of the payment methods.
 2. **Each line:** quantity (− / +), who did it ("Done by", staff at the branch), and a discount in ₹ or %. A package shows its services, each with who did it.
 3. **Customer:** find one by name or phone, or add them on the spot (name and phone; a duplicate offers to bill the existing customer). Otherwise it's a walk-in, with an optional name and phone. A business buyer's GSTIN (and another state) sets the place of supply.
 4. **Totals:** the GST engine's answer, live (`POST /api/v1/tax/calculate` through TanStack Query, 250 ms after the last change). The screen never computes tax itself; the saved invoice is computed again by `create_invoice`.

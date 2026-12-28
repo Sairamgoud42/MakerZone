@@ -9,6 +9,7 @@ import {
   invoiceBody,
   lineProblem,
   lineTotals,
+  membershipLineProblem,
   needsApprovalCode,
   packageLineProblem,
   packageUnits,
@@ -17,6 +18,7 @@ import {
   previewBody,
   resolvePayments,
   type BillState,
+  type CatalogueMembership,
   type CataloguePackage,
   type CatalogueService,
 } from "./billing";
@@ -236,6 +238,101 @@ describe("packages", () => {
     expect(parse({ packageId: RATE, discount: 10 })).toBe(false);
     expect(parse({ packageId: RATE, serviceId: haircut.id })).toBe(false);
     expect(parse({ serviceId: haircut.id, staffIds: [null] })).toBe(false);
+  });
+});
+
+describe("memberships", () => {
+  const glow: CatalogueMembership = {
+    id: "2f1c1f0e-7d0a-4f9c-8a57-3f3c7f1f2a11",
+    name: "Glow club",
+    price: 8000,
+    summary: "10 × Haircut, valid 365 days",
+    taxRateId: RATE,
+    priceIncludesTax: true,
+  };
+  const memberships = new Map([[glow.id, glow]]);
+  const HELD = "5d2f3c1a-0b7e-4a54-9a39-6f6a0c1d2e3f";
+  const priya = { id: "9a1d7b52-8a4e-4c2a-b6f0-7e9d2c4a1b22", name: "Priya", phone: null };
+  const withPriya = () => run(start(), { type: "set", patch: { customer: priya } });
+  const session = {
+    type: "useSession",
+    service: haircut,
+    membership: { id: HELD, name: "Glow club", left: 2 },
+  } as const;
+
+  it("sells one per line, to a customer", () => {
+    const bill = run(
+      start(),
+      { type: "addMembership", membership: glow },
+      { type: "addMembership", membership: glow },
+    );
+    expect(bill.lines).toHaveLength(2);
+    expect(membershipLineProblem(bill.lines[0], glow, false)).toBe(
+      "Choose the customer who is buying it.",
+    );
+    expect(membershipLineProblem(bill.lines[0], glow, true)).toBeNull();
+    expect(membershipLineProblem(bill.lines[0], undefined, true)).toBe(
+      "This membership is no longer on sale.",
+    );
+    // Priced before the customer is chosen.
+    expect(previewBody(bill, services, new Map(), memberships)?.lines[0]).toEqual({
+      unitPrice: 8000,
+      qty: 1,
+      discount: 0,
+      taxRateId: RATE,
+      priceIncludesTax: true,
+    });
+    expect(invoiceBody(bill).lines[0]).toEqual({ membershipId: glow.id, staffId: null });
+  });
+
+  it("uses sessions at no charge, up to what is left", () => {
+    const bill = run(withPriya(), session, session, { type: "addService", service: haircut });
+    // A session and the same service at its price are separate lines.
+    expect(bill.lines.map((l) => [l.description, l.qty])).toEqual([
+      ["Haircut (Glow club)", "2"],
+      ["Haircut", "1"],
+    ]);
+    expect(previewBody(bill, services)?.lines.map((l) => l.unitPrice)).toEqual([0, 500]);
+    expect(invoiceBody(bill).lines[0]).toEqual({
+      serviceId: haircut.id,
+      customerMembershipId: HELD,
+      qty: 2,
+      staffId: null,
+    });
+    const third = run(bill, session).lines[0];
+    expect(lineProblem(third, haircut, MAIN)).toBe("Only 2 sessions left.");
+    expect(lineProblem({ ...third, qty: "1.5" }, haircut, MAIN)).toBe("Use whole sessions.");
+  });
+
+  it("drops the sessions when the bill is for someone else", () => {
+    const bill = run(withPriya(), session, { type: "addService", service: haircut });
+    expect(run(bill, { type: "set", patch: { notes: "Hi" } }).lines).toHaveLength(2);
+    expect(run(bill, { type: "set", patch: { customer: null } }).lines).toHaveLength(1);
+  });
+
+  it("takes only what each kind of line has", () => {
+    const parse = (line: object) =>
+      createBillSchema.safeParse({ invoice: { branchId: MAIN, lines: [line] } }).success;
+    expect(parse({ membershipId: glow.id, discountPercent: 10 })).toBe(true);
+    expect(parse({ membershipId: glow.id, qty: 2 })).toBe(false);
+    expect(parse({ membershipId: glow.id, unitPrice: 1 })).toBe(false);
+    expect(parse({ customerMembershipId: HELD, serviceId: haircut.id, qty: 2 })).toBe(true);
+    expect(parse({ customerMembershipId: HELD })).toBe(false);
+    expect(parse({ customerMembershipId: HELD, serviceId: haircut.id, discount: 5 })).toBe(false);
+  });
+
+  it("says which membership pays", () => {
+    const parse = (payment: object) =>
+      createBillSchema.safeParse({
+        invoice: { branchId: MAIN, lines: [{ serviceId: haircut.id }] },
+        payments: [payment],
+      }).success;
+    expect(parse({ method: "membership", customerMembershipId: HELD })).toBe(true);
+    expect(parse({ method: "membership" })).toBe(false);
+    expect(parse({ method: "cash", customerMembershipId: HELD })).toBe(false);
+    expect(resolvePayments(500, [{ method: "membership", customerMembershipId: HELD }])).toEqual([
+      { method: "membership", amount: 500, customerMembershipId: HELD },
+    ]);
   });
 });
 

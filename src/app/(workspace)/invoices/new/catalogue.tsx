@@ -9,6 +9,7 @@ import {
   formatMoney,
   packageUnits,
   priceAtBranch,
+  type CatalogueMembership,
   type CataloguePackage,
   type CatalogueService,
 } from "@/modules/core";
@@ -26,25 +27,29 @@ function contents(pkg: CataloguePackage, services: ReadonlyMap<string, Catalogue
 /**
  * The services offered at the branch, as tiles: tap to add, tap again for
  * one more. Search by name (Enter adds the first match) or pick a category.
- * Packages the branch can sell come first.
+ * Packages the branch can sell come first, memberships last.
  */
 export function Catalogue({
   services,
   packages,
+  memberships,
   categories,
   branchId,
   currency,
   onAdd,
   onAddPackage,
+  onAddMembership,
   onCustom,
 }: {
   services: ReadonlyMap<string, CatalogueService>;
   packages: readonly CataloguePackage[];
+  memberships: readonly CatalogueMembership[];
   categories: readonly { id: string; name: string }[];
   branchId: string;
   currency: string;
   onAdd: (service: CatalogueService) => void;
   onAddPackage: (pkg: CataloguePackage) => void;
+  onAddMembership: (membership: CatalogueMembership) => void;
   onCustom: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -74,6 +79,10 @@ export function Catalogue({
   const shownPackages = sellable.filter((p) =>
     term ? p.name.toLowerCase().includes(term) : !categoryId,
   );
+  const shownMemberships = memberships.filter((m) =>
+    term ? m.name.toLowerCase().includes(term) : !categoryId,
+  );
+  const matches = shown.length + shownPackages.length + shownMemberships.length;
 
   return (
     <section aria-label="Services" className="flex min-w-0 flex-col gap-3">
@@ -91,10 +100,11 @@ export function Catalogue({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" || shown.length + shownPackages.length === 0) return;
+              if (e.key !== "Enter" || matches === 0) return;
               e.preventDefault();
               if (shown.length > 0) onAdd(shown[0].service);
-              else onAddPackage(shownPackages[0]);
+              else if (shownPackages.length > 0) onAddPackage(shownPackages[0]);
+              else onAddMembership(shownMemberships[0]);
               setQuery("");
             }}
             className="h-9 pl-8"
@@ -144,7 +154,7 @@ export function Catalogue({
           catalogue under Services.
         </p>
       ) : shown.length === 0 ? (
-        shownPackages.length === 0 && (
+        matches === 0 && (
           <p className="p-4 text-center text-sm text-muted-foreground">No services match.</p>
         )
       ) : (
@@ -160,6 +170,28 @@ export function Catalogue({
             </li>
           ))}
         </ul>
+      )}
+
+      {shownMemberships.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted-foreground">Sell a membership</h2>
+          <ul
+            aria-label="Memberships"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4"
+          >
+            {shownMemberships.map((m) => (
+              <li key={m.id}>
+                <button type="button" onClick={() => onAddMembership(m)} className={TILE}>
+                  <span className="font-medium">{m.name}</span>
+                  <span className="text-xs text-muted-foreground">{m.summary}</span>
+                  <span className="text-muted-foreground tabular-nums">
+                    {formatMoney(m.price, currency)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );
