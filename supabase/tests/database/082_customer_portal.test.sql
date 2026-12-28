@@ -313,8 +313,8 @@ begin
 end $$;
 select is((pg_temp.terms('k3') ->> 'refund')::numeric, 100.00, 'the list says ₹100 of the ₹200 would come back');
 select is(
-  public.customer_cancel_booking(pg_temp.id('t1'), pg_temp.id('kiran'), pg_temp.id('k3'))
-    #> '{deposit}' - 'currency',
+  (public.customer_cancel_booking(pg_temp.id('t1'), pg_temp.id('kiran'), pg_temp.id('k3'))
+    #> '{deposit}') - 'currency',
   '{"amount": 200.00, "status": "refunding", "refund_amount": 100.00, "refund_reason": "cancelled"}'::jsonb,
   'cancelled online: half the deposit is to be refunded');
 select is(
