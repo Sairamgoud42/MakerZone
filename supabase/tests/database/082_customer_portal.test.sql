@@ -61,7 +61,7 @@ create function pg_temp.code(p_phone text) returns text language sql stable as $
   select n.payload ->> 'code'
   from public.customer_login_codes c
   join public.notifications n on n.dedupe_key = 'customer.login_code:' || c.id
-  where c.phone_e164 = p_phone and c.consumed_at is null
+  where c.tenant_id = pg_temp.id('t1') and c.phone_e164 = p_phone and c.consumed_at is null
 $$;
 create function pg_temp.terms(p_name text) returns jsonb language sql stable as $$
   select x -> 'cancel'
@@ -165,7 +165,7 @@ select results_eq(
   'a 6-digit code, to the email Kiran gave');
 select results_eq(
   $$ select customer_id, channel, code_hash ~ '^[0-9a-f]{64}$', expires_at = now() + interval '10 minutes'
-     from public.customer_login_codes where phone_e164 = '+919800000001' $$,
+     from public.customer_login_codes where tenant_id = pg_temp.id('t1') and phone_e164 = '+919800000001' $$,
   $$ values (pg_temp.id('kiran'), 'email', true, true) $$,
   'only its hash is kept, for 10 minutes');
 select is(public.customer_login_start(pg_temp.id('t2'), '+919800000001'),
@@ -176,7 +176,10 @@ select is(
   public.customer_login_verify(pg_temp.id('t1'), '+919800000001',
     case when pg_temp.code('+919800000001') = '000000' then '111111' else '000000' end),
   '{"ok": false}'::jsonb, 'a wrong code');
-select is((select attempts::int from public.customer_login_codes where phone_e164 = '+919800000001'), 1,
+select is(
+  (select attempts::int from public.customer_login_codes
+   where tenant_id = pg_temp.id('t1') and phone_e164 = '+919800000001'),
+  1,
   'counts as a try');
 select is(public.customer_login_verify(pg_temp.id('t2'), '+919800000001', pg_temp.code('+919800000001')),
   '{"ok": false}'::jsonb, 'the code is for T1''s site only');
