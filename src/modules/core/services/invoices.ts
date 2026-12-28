@@ -351,6 +351,8 @@ function defined(map: Record<string, unknown>): Record<string, unknown> {
 const toLine = (l: InvoiceLineInput) =>
   defined({
     service_id: l.serviceId ?? undefined,
+    package_id: l.packageId ?? undefined,
+    staff_ids: l.staffIds,
     description: l.description,
     qty: l.qty,
     unit_price: l.unitPrice,

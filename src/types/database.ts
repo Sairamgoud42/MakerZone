@@ -1504,6 +1504,7 @@ export type Database = {
           item_id: string | null;
           item_type: string;
           line_total: number;
+          package_id: string | null;
           position: number;
           price_includes_tax: boolean;
           qty: number;
@@ -1531,6 +1532,7 @@ export type Database = {
           item_id?: string | null;
           item_type: string;
           line_total: number;
+          package_id?: string | null;
           position: number;
           price_includes_tax: boolean;
           qty: number;
@@ -1557,6 +1559,7 @@ export type Database = {
           item_id?: string | null;
           item_type?: string;
           line_total?: number;
+          package_id?: string | null;
           position?: number;
           price_includes_tax?: boolean;
           qty?: number;
@@ -1574,6 +1577,13 @@ export type Database = {
             columns: ["tenant_id", "invoice_id"];
             isOneToOne: false;
             referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoice_items_package_fkey";
+            columns: ["tenant_id", "package_id"];
+            isOneToOne: false;
+            referencedRelation: "packages";
             referencedColumns: ["tenant_id", "id"];
           },
           {
@@ -2151,6 +2161,107 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "outbox_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      package_items: {
+        Row: {
+          package_id: string;
+          position: number;
+          qty: number;
+          service_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          package_id: string;
+          position: number;
+          qty?: number;
+          service_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          package_id?: string;
+          position?: number;
+          qty?: number;
+          service_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "package_items_package_fkey";
+            columns: ["tenant_id", "package_id"];
+            isOneToOne: false;
+            referencedRelation: "packages";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "package_items_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "package_items_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      packages: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          description: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          price: number;
+          price_includes_tax: boolean | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          price: number;
+          price_includes_tax?: boolean | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          price?: number;
+          price_includes_tax?: boolean | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "packages_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -4687,6 +4798,7 @@ export type Database = {
         Returns: Json;
       };
       create_invoice: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_package: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_resource: { Args: { p_resource: Json; p_tenant_id: string }; Returns: string };
       create_service:{ Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_service_category: {
@@ -4760,6 +4872,7 @@ export type Database = {
         Returns: undefined;
       };
       delete_holiday: { Args: { p_holiday_id: string }; Returns: undefined };
+      delete_package: { Args: { p_package_id: string }; Returns: undefined };
       delete_resource: { Args: { p_resource_id: string }; Returns: undefined };
       delete_service:{ Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
@@ -5143,6 +5256,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      update_package: { Args: { p_changes: Json; p_package_id: string }; Returns: undefined };
       update_resource: {
         Args: { p_changes: Json; p_resource_id: string };
         Returns: undefined;

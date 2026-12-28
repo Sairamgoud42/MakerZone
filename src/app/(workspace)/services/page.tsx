@@ -104,6 +104,14 @@ async function Services({
           >
             Categories
           </Link>
+          {ctx.enabledModules.has("salon") && (
+            <Link
+              href="/services/packages"
+              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Packages
+            </Link>
+          )}
           {(ctx.permissions.has("core.import_export.view") ||
             ctx.permissions.has("core.import_export.export")) && (
             <Link

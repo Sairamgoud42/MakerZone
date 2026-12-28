@@ -23,6 +23,16 @@ export interface CatalogueService {
   branches: readonly BranchException[];
 }
 
+/** A package as the billing screen needs it: services sold together at one price. */
+export interface CataloguePackage {
+  id: string;
+  name: string;
+  price: number;
+  /** null: the business default. Applies to all its services. */
+  priceIncludesTax: boolean | null;
+  items: readonly { serviceId: string; qty: number }[];
+}
+
 export type DiscountKind = "amount" | "percent";
 
 /** Values are kept as typed (strings) and parsed when the bill is sent. */
@@ -30,7 +40,11 @@ export interface BillLine {
   key: string;
   /** A catalogue service: its price at the branch, tax rate and SAC apply. */
   serviceId: string | null;
-  /** The service's name, or the custom item's description. */
+  /** A package: billed as one invoice line per service in it. */
+  packageId: string | null;
+  /** Packages only: who does each of its services, in order (packageUnits). */
+  packageStaff: readonly (string | null)[];
+  /** The service's or package's name, or the custom item's description. */
   description: string;
   qty: string;
   /** Custom items only: services are priced by the catalogue. */
@@ -69,10 +83,13 @@ export interface BillState {
   seq: number;
 }
 
+export type BillLinePatch = Partial<Omit<BillLine, "key" | "serviceId" | "packageId">>;
+
 export type BillAction =
   | { type: "addService"; service: CatalogueService }
+  | { type: "addPackage"; package: CataloguePackage }
   | { type: "addCustom"; taxRateId: string | null }
-  | { type: "updateLine"; key: string; patch: Partial<Omit<BillLine, "key" | "serviceId">> }
+  | { type: "updateLine"; key: string; patch: BillLinePatch }
   | { type: "removeLine"; key: string }
   | { type: "set"; patch: Partial<Omit<BillState, "lines" | "key" | "seq">> }
   | { type: "reset"; branchId: string; key: string };
@@ -98,6 +115,8 @@ function newLine(seq: number, fields: Partial<BillLine>): BillLine {
   return {
     key: `line-${seq}`,
     serviceId: null,
+    packageId: null,
+    packageStaff: [],
     description: "",
     qty: "1",
     unitPrice: "",
@@ -116,6 +135,16 @@ export function parseAmount(value: string): number | null {
   return /^\d+(\.\d+)?$/.test(text) ? Number(text) : Number.NaN;
 }
 
+/** One more of the line, when its quantity is a number. */
+function oneMore(state: BillState, line: BillLine | undefined): BillState | null {
+  const qty = line ? parseAmount(line.qty) : null;
+  if (!line || qty === null || !Number.isFinite(qty)) return null;
+  return {
+    ...state,
+    lines: state.lines.map((l) => (l === line ? { ...l, qty: String(qty + 1) } : l)),
+  };
+}
+
 export function billReducer(state: BillState, action: BillAction): BillState {
   switch (action.type) {
     case "addService": {
@@ -123,15 +152,21 @@ export function billReducer(state: BillState, action: BillAction): BillState {
       const same = state.lines.find(
         (l) => l.serviceId === action.service.id && l.staffId === null && l.discount.trim() === "",
       );
-      const qty = same ? parseAmount(same.qty) : null;
-      if (same && qty !== null && Number.isFinite(qty)) {
-        return {
-          ...state,
-          lines: state.lines.map((l) => (l === same ? { ...l, qty: String(qty + 1) } : l)),
-        };
-      }
+      const more = oneMore(state, same);
+      if (more) return more;
       const seq = state.seq + 1;
       const line = newLine(seq, { serviceId: action.service.id, description: action.service.name });
+      return { ...state, seq, lines: [...state.lines, line] };
+    }
+    case "addPackage": {
+      const { id, name } = action.package;
+      const same = state.lines.find(
+        (l) => l.packageId === id && l.packageStaff.every((s) => s === null),
+      );
+      const more = oneMore(state, same);
+      if (more) return more;
+      const seq = state.seq + 1;
+      const line = newLine(seq, { packageId: id, description: name });
       return { ...state, seq, lines: [...state.lines, line] };
     }
     case "addCustom": {
@@ -160,6 +195,71 @@ const validDiscount = (kind: DiscountKind, value: string) => {
   const n = parseAmount(value);
   return n === null || (Number.isFinite(n) && (kind === "amount" || n <= 100));
 };
+
+/** One service of a package, at its share of the package's price. */
+export interface PackageUnit {
+  serviceId: string;
+  name: string;
+  taxRateId: string | null;
+  unitPrice: number;
+}
+
+/**
+ * A package's services as they are billed: each on its own (one that is in it
+ * twice comes twice), at its share of the package's price, in proportion to
+ * their prices at the branch. Shared to the paisa by largest remainder, so
+ * they add up to the package's price exactly. Null when the branch can't sell
+ * it: a service was removed or isn't offered there. Keep in step with
+ * app_private.expand_package_lines.
+ */
+export function packageUnits(
+  pkg: CataloguePackage,
+  services: ReadonlyMap<string, CatalogueService>,
+  branchId: string,
+): PackageUnit[] | null {
+  const units: { service: CatalogueService; price: number }[] = [];
+  for (const item of pkg.items) {
+    const service = services.get(item.serviceId);
+    const price = service ? priceAtBranch(service, branchId) : null;
+    if (!service || price === null) return null;
+    for (let i = 0; i < item.qty; i++) units.push({ service, price });
+  }
+  if (units.length === 0) return null;
+
+  // BigInt: price × price in paise can pass 2^53.
+  const weights = units.map((u) => BigInt(paise(u.price)));
+  const sum = (list: bigint[]) => list.reduce((a, b) => a + b, BigInt(0));
+  const free = sum(weights) === BigInt(0);
+  const shares = free ? weights.map(() => BigInt(1)) : weights;
+  const total = sum(shares);
+  const price = BigInt(paise(pkg.price));
+  const floors = shares.map((w) => (price * w) / total);
+  const extra = Number(price - sum(floors));
+  const ranked = shares
+    .map((w, i) => ({ i, rem: (price * w) % total }))
+    .sort((a, b) => (a.rem === b.rem ? a.i - b.i : a.rem > b.rem ? -1 : 1));
+  const topped = new Set(ranked.slice(0, extra).map((r) => r.i));
+  return units.map(({ service }, i) => ({
+    serviceId: service.id,
+    name: service.name,
+    taxRateId: service.taxRateId,
+    unitPrice: (Number(floors[i]) + (topped.has(i) ? 1 : 0)) / 100,
+  }));
+}
+
+/** Why a package line can't be billed yet, or null. */
+export function packageLineProblem(
+  line: BillLine,
+  units: readonly PackageUnit[] | null | undefined,
+): string | null {
+  if (units === undefined) return "This package is no longer on sale.";
+  if (units === null) return "This package can't be sold at this branch.";
+  const qty = parseAmount(line.qty);
+  if (qty === null || !Number.isInteger(qty) || qty < 1 || qty > 100) {
+    return "Enter a whole number from 1 to 100.";
+  }
+  return null;
+}
 
 /** Why a line can't be billed yet, or null. */
 export function lineProblem(
@@ -222,10 +322,26 @@ export type TaxPreviewBody = z.input<typeof calculateTaxSchema>;
 export function previewBody(
   state: BillState,
   services: ReadonlyMap<string, CatalogueService>,
+  packages: ReadonlyMap<string, CataloguePackage> = new Map(),
 ): TaxPreviewBody | null {
   if (billProblem(state)) return null;
   const lines: TaxPreviewBody["lines"] = [];
   for (const line of state.lines) {
+    if (line.packageId) {
+      const pkg = packages.get(line.packageId);
+      const units = pkg && packageUnits(pkg, services, state.branchId);
+      if (!pkg || !units || packageLineProblem(line, units)) return null;
+      for (const unit of units) {
+        lines.push({
+          unitPrice: unit.unitPrice,
+          qty: parseAmount(line.qty)!,
+          discount: 0,
+          taxRateId: unit.taxRateId,
+          priceIncludesTax: pkg.priceIncludesTax,
+        });
+      }
+      continue;
+    }
     const service = line.serviceId ? services.get(line.serviceId) : undefined;
     if (lineProblem(line, service, state.branchId)) return null;
     const { discount = 0, discountPercent } = lineDiscount(line.discountKind, line.discount);
@@ -244,6 +360,25 @@ export function previewBody(
     lines,
     ...billDiscount(state),
   };
+}
+
+/**
+ * Each bill line's total from the engine's answer: a package's is the sum of
+ * its services'. Undefined while the answer is for another bill.
+ */
+export function lineTotals(
+  lines: readonly BillLine[],
+  units: readonly (readonly PackageUnit[] | null | undefined)[],
+  results: readonly { total: number }[] | undefined,
+): (number | undefined)[] {
+  let next = 0;
+  return lines.map((line, i) => {
+    const count = line.packageId ? (units[i]?.length ?? 0) : 1;
+    const part = results?.slice(next, next + count) ?? [];
+    next += count;
+    if (count === 0 || part.length < count) return undefined;
+    return part.reduce((sum, r) => sum + paise(r.total), 0) / 100;
+  });
 }
 
 export type InvoiceBody = z.input<typeof createInvoiceSchema>;
@@ -268,18 +403,26 @@ export function invoiceBody(state: BillState): InvoiceBody {
     idempotencyKey: `pos-${state.key}`,
     ...billDiscount(state),
     discountApprovalCode: text(state.approvalCode),
-    lines: state.lines.map((l) => ({
-      ...(l.serviceId
-        ? { serviceId: l.serviceId }
+    lines: state.lines.map((l) =>
+      l.packageId
+        ? {
+            packageId: l.packageId,
+            qty: parseAmount(l.qty) ?? undefined,
+            ...(l.packageStaff.some((s) => s !== null) ? { staffIds: [...l.packageStaff] } : {}),
+          }
         : {
-            description: l.description.trim(),
-            unitPrice: parseAmount(l.unitPrice) ?? undefined,
-            taxRateId: l.taxRateId,
-          }),
-      qty: parseAmount(l.qty) ?? undefined,
-      ...lineDiscount(l.discountKind, l.discount),
-      staffId: l.staffId,
-    })),
+            ...(l.serviceId
+              ? { serviceId: l.serviceId }
+              : {
+                  description: l.description.trim(),
+                  unitPrice: parseAmount(l.unitPrice) ?? undefined,
+                  taxRateId: l.taxRateId,
+                }),
+            qty: parseAmount(l.qty) ?? undefined,
+            ...lineDiscount(l.discountKind, l.discount),
+            staffId: l.staffId,
+          },
+    ),
   };
 }
 

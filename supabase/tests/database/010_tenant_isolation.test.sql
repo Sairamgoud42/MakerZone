@@ -170,6 +170,10 @@ begin
                                            expires_at, paid_at, contact_name)
   values (p_tenant, p_tenant, 100, 'paid', 'order_' || p_slug, 'pay_dep_' || p_slug, '2027-01-03 05:00+00',
           '2027-01-03 04:50+00', 'Seed');
+  -- Packages (11.1).
+  insert into public.packages (id, tenant_id, name, price) values (p_tenant, p_tenant, 'Glow', 500);
+  insert into public.package_items (tenant_id, package_id, service_id, position, qty)
+  values (p_tenant, p_tenant, p_tenant, 1, 2);
 end;
 $$;
 

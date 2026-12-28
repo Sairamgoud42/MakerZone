@@ -35,11 +35,19 @@ const optionalAmount = optionalNumber(z.coerce.number().min(0).max(10_000_000));
 
 /**
  * A line: a service from the catalogue (description, price, tax rate and SAC
- * default from it) or a custom item with a description and price.
+ * default from it), a package (qty and who did each of its services, nothing
+ * else: it becomes one line per service), or a custom item with a description
+ * and price.
  */
 export const invoiceLineSchema = z
   .object({
     serviceId: optionalUuid("Choose a service."),
+    packageId: optionalUuid("Choose a package."),
+    /** Packages: who did each of its services, in order (null: not said). */
+    staffIds: z
+      .array(z.uuid({ error: "Choose a staff member." }).nullable())
+      .max(20, { error: "A package has at most 20 services." })
+      .optional(),
     description: optionalText(z.string().trim().max(200)),
     qty: optionalNumber(z.coerce.number().gt(0).max(100_000)),
     unitPrice: optionalAmount,
@@ -58,8 +66,20 @@ export const invoiceLineSchema = z
     staffId: optionalUuid("Choose a staff member."),
   })
   .strict()
-  .refine((l) => l.serviceId || (l.description && l.unitPrice !== undefined), {
+  .refine((l) => l.packageId || l.serviceId || (l.description && l.unitPrice !== undefined), {
     error: "Choose a service, or describe the item and give its price.",
+  })
+  .refine(
+    (l) =>
+      !l.packageId ||
+      Object.entries(l).every(
+        ([key, value]) =>
+          ["packageId", "qty", "staffIds"].includes(key) || value === undefined || value === null,
+      ),
+    { error: "A package takes only a quantity and who did each service." },
+  )
+  .refine((l) => l.packageId || l.staffIds === undefined, {
+    error: "Only a package takes a list of staff.",
   })
   .refine((l) => l.discount === undefined || l.discountPercent === undefined, {
     error: "Give a discount amount or a percentage, not both.",

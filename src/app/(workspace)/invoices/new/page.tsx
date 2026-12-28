@@ -11,6 +11,7 @@ import {
   listStaff,
   listTaxRates,
 } from "@/modules/core/server";
+import { listPackages } from "@/modules/salon/server";
 import { listBranches } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
@@ -37,17 +38,21 @@ async function NewBill() {
   }
 
   const seesCatalogue = can("core.service.view");
-  const [branches, services, categories, staff, rates, discounts, currency] = await Promise.all([
-    listBranches(ctx.client, ctx.tenant.id),
-    seesCatalogue ? listServices(ctx.client, ctx.tenant.id) : [],
-    seesCatalogue ? listServiceCategories(ctx.client, ctx.tenant.id) : [],
-    can("core.staff.view")
-      ? listStaff(ctx.client, ctx.tenant.id, listStaffQuerySchema.parse({}))
-      : [],
-    listTaxRates(ctx.client, ctx.tenant.id),
-    getDiscountSettings(ctx.client, ctx.tenant.id),
-    getBusinessCurrency(ctx.client, ctx.tenant.id),
-  ]);
+  const [branches, services, packages, categories, staff, rates, discounts, currency] =
+    await Promise.all([
+      listBranches(ctx.client, ctx.tenant.id),
+      seesCatalogue ? listServices(ctx.client, ctx.tenant.id) : [],
+      seesCatalogue && ctx.enabledModules.has("salon")
+        ? listPackages(ctx.client, ctx.tenant.id)
+        : [],
+      seesCatalogue ? listServiceCategories(ctx.client, ctx.tenant.id) : [],
+      can("core.staff.view")
+        ? listStaff(ctx.client, ctx.tenant.id, listStaffQuerySchema.parse({}))
+        : [],
+      listTaxRates(ctx.client, ctx.tenant.id),
+      getDiscountSettings(ctx.client, ctx.tenant.id),
+      getBusinessCurrency(ctx.client, ctx.tenant.id),
+    ]);
   const billable = branches.filter(
     (b) => ctx.membership.allBranches || ctx.membership.branchIds.includes(b.id),
   );
@@ -71,6 +76,13 @@ async function NewBill() {
         taxRateId: s.taxRateId,
         priceIncludesTax: s.priceIncludesTax,
         branches: s.branches,
+      }))}
+      packages={packages.map((p) => ({
+        id: p.id,
+        name: p.name,
+        price: p.price,
+        priceIncludesTax: p.priceIncludesTax,
+        items: p.items,
       }))}
       categories={categories.map((c) => ({ id: c.id, name: c.name }))}
       staff={staff.map((s) => ({ id: s.id, name: s.displayName, branchIds: s.branchIds }))}
