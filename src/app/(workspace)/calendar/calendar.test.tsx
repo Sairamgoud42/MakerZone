@@ -506,6 +506,40 @@ describe("Calendar", () => {
     expect(within(dialog).queryByRole("button", { name: "Bill" })).toBeNull();
   });
 
+  it("bills with the customer's membership sessions, unless told not to", async () => {
+    const usual = vi.mocked(apiFetch).getMockImplementation()!;
+    vi.mocked(apiFetch).mockImplementation(async (url, init) =>
+      String(url).endsWith("/memberships?usable=true")
+        ? ({
+            data: [
+              {
+                kind: "sessions",
+                services: [
+                  { serviceId: current.lines[0].serviceId, name: "x", sessions: 5, used: 1 },
+                ],
+              },
+            ],
+          } as never)
+        : usual(url, init),
+    );
+    renderCalendar({ can: { ...props.can, useMemberships: true } });
+    fireEvent.click(await screen.findByRole("button", { name: PRIYA }));
+    const dialog = await screen.findByRole("dialog", { name: "Priya" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Bill" }));
+    const box = await within(dialog).findByRole<HTMLInputElement>("checkbox", {
+      name: /Use the customer's membership for/,
+    });
+    expect(box.checked).toBe(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create invoice" }));
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith("/api/v1/appointments/a-1/invoice", {
+        method: "POST",
+        headers: HEADERS,
+        json: { version: 2, useMemberships: true },
+      }),
+    );
+  });
+
   it("shows the invoice an appointment already has instead of billing it", async () => {
     current = { ...appointment, status: "completed" };
     billed = { id: "i-9", invoiceNumber: "INV/2026-27/0009", status: "paid", grandTotal: 590 };

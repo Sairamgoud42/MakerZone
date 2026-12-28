@@ -8,8 +8,11 @@ import {
   changeDue,
   formatMoney,
   parseAmount,
+  parsePaymentOption,
+  paymentOption,
   resolvePayments,
   type BillState,
+  type MembershipBalance,
   type PaymentMethod,
 } from "@/modules/core";
 import type { TaxResult } from "@/modules/core/server";
@@ -18,6 +21,8 @@ import { DiscountInput } from "./bill-lines";
 
 export interface PaymentRow {
   method: PaymentMethod;
+  /** With the method membership: which of the customer's. */
+  customerMembershipId?: string;
   /** Blank on the last row: whatever is left of the total. */
   amount: string;
   reference: string;
@@ -36,6 +41,7 @@ function resolved(rows: readonly PaymentRow[], total: number) {
       const amount = parseAmount(r.amount);
       return {
         method: r.method,
+        customerMembershipId: r.customerMembershipId,
         amount: amount !== null && Number.isFinite(amount) ? amount : undefined,
       };
     }),
@@ -86,6 +92,7 @@ export function Checkout({
   canTakePayment,
   payLater,
   payments,
+  balances,
   cashGiven,
   problem,
   error,
@@ -106,6 +113,8 @@ export function Checkout({
   canTakePayment: boolean;
   payLater: boolean;
   payments: readonly PaymentRow[];
+  /** The customer's memberships with a balance to pay from. */
+  balances: readonly MembershipBalance[];
   cashGiven: string;
   problem: string | null;
   error: string | null;
@@ -127,6 +136,38 @@ export function Checkout({
 
   const setRow = (i: number, patch: Partial<PaymentRow>) =>
     onPayments(payments.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  /** Paying from a balance that is less than what's due leaves the rest for another payment. */
+  const choose = (i: number, value: string) => {
+    const option = parsePaymentOption(value);
+    const row = { ...payments[i], customerMembershipId: undefined, ...option };
+    const held = balances.find((b) => b.id === option.customerMembershipId);
+    const isRest = i === payments.length - 1 && !row.amount.trim();
+    const due = isRest ? rest : parseAmount(row.amount);
+    const short = held !== undefined && due !== null && held.balance < due;
+    const rows = payments.map((r, j) =>
+      j === i ? (short ? { ...row, amount: held.balance.toFixed(2) } : row) : r,
+    );
+    onPayments(
+      short && isRest && rows.length < 10
+        ? [...rows, { method: "cash", amount: "", reference: "" }]
+        : rows,
+    );
+  };
+  const paidFrom = parts.filter((p) => p.customerMembershipId);
+  const overdrawn = balances.find(
+    (b) =>
+      Math.round(
+        paidFrom
+          .filter((p) => p.customerMembershipId === b.id)
+          .reduce((sum, p) => sum + p.amount * 100, 0),
+      ) > Math.round(b.balance * 100),
+  );
+  const membershipProblem =
+    paidFrom.length > 0 && bill.lines.some((l) => l.membershipId)
+      ? "A membership can't be paid for from a membership."
+      : overdrawn
+        ? `${overdrawn.name} has only ${money(overdrawn.balance)} left.`
+        : null;
   const split = () => {
     // The open "rest" row gets what's left, and the new last row takes over as the rest.
     const last = payments.length - 1;
@@ -236,13 +277,24 @@ export function Checkout({
                   <div key={i} className="grid grid-cols-[7rem_1fr_1fr_auto] items-center gap-2">
                     <select
                       aria-label={`Payment ${i + 1} method`}
-                      value={row.method}
-                      onChange={(e) => setRow(i, { method: e.target.value as PaymentMethod })}
+                      value={paymentOption(row)}
+                      onChange={(e) => choose(i, e.target.value)}
                       className={SELECT}
                     >
                       {PAYMENT_METHODS.map((m) => (
                         <option key={m} value={m}>
                           {PAYMENT_METHOD_LABELS[m]}
+                        </option>
+                      ))}
+                      {balances.map((b) => (
+                        <option
+                          key={b.id}
+                          value={paymentOption({
+                            method: "membership",
+                            customerMembershipId: b.id,
+                          })}
+                        >
+                          {b.name} ({money(b.balance)} left)
                         </option>
                       ))}
                     </select>
@@ -308,6 +360,7 @@ export function Checkout({
                   {change < 0 ? `${money(-change)} short` : `Change to return: ${money(change)}`}
                 </p>
               )}
+              {membershipProblem && <p className="text-destructive">{membershipProblem}</p>}
               {rest !== null && rest < 0 && (
                 <p className="text-destructive">
                   The payments are {money(-rest)} more than the total.
@@ -331,7 +384,12 @@ export function Checkout({
         type="button"
         size="lg"
         className="h-11 text-base"
-        disabled={pending || problem !== null || (rest !== null && rest < 0 && paying)}
+        disabled={
+          pending ||
+          problem !== null ||
+          membershipProblem !== null ||
+          (rest !== null && rest < 0 && paying)
+        }
         onClick={onCharge}
       >
         {label}

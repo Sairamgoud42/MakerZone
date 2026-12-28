@@ -174,6 +174,23 @@ begin
   insert into public.packages (id, tenant_id, name, price) values (p_tenant, p_tenant, 'Glow', 500);
   insert into public.package_items (tenant_id, package_id, service_id, position, qty)
   values (p_tenant, p_tenant, p_tenant, 1, 2);
+  -- Memberships (11.2): one on sale; one sold, with a session used.
+  insert into public.memberships (id, tenant_id, name, kind, price, validity_days)
+  values (p_tenant, p_tenant, 'Ten', 'sessions', 500, 30);
+  insert into public.membership_services (tenant_id, membership_id, service_id, position, sessions)
+  values (p_tenant, p_tenant, p_tenant, 1, 10);
+  insert into public.customer_memberships (id, tenant_id, membership_id, customer_id, invoice_id, invoice_item_id,
+                                           name, kind, starts_on, expires_on)
+  select p_tenant, p_tenant, p_tenant, c.id, it.invoice_id, it.id, 'Ten', 'sessions', '2027-01-01', '2027-01-31'
+  from (select id from public.customers where tenant_id = p_tenant limit 1) c
+  cross join (select id, invoice_id from public.invoice_items where tenant_id = p_tenant limit 1) it;
+  insert into public.customer_membership_services (tenant_id, customer_membership_id, service_id, position, sessions,
+                                                   used)
+  values (p_tenant, p_tenant, p_tenant, 1, 10, 1);
+  insert into public.membership_redemptions (tenant_id, customer_membership_id, branch_id, entry, service_id, sessions,
+                                             invoice_id, invoice_item_id)
+  select p_tenant, p_tenant, i.branch_id, 'redeemed', p_tenant, 1, i.id, cm.invoice_item_id
+  from public.customer_memberships cm join public.invoices i on i.id = cm.invoice_id where cm.id = p_tenant;
 end;
 $$;
 

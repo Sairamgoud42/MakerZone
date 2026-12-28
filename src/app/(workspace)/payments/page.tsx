@@ -247,7 +247,8 @@ async function Payments({
         </nav>
       )}
       <p className="text-xs text-muted-foreground">
-        Totals count completed payments only; reversed ones are listed but not counted. Methods:{" "}
+        Totals count completed payments only; reversed ones are listed but not counted. Neither are
+        payments from a membership: that money came in when it was sold. Methods:{" "}
         {PAYMENT_METHODS.map((m) => PAYMENT_METHOD_LABELS[m]).join(", ")}.
       </p>
     </div>

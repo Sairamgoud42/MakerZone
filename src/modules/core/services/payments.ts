@@ -51,6 +51,11 @@ const ERRORS: DatabaseErrorOptions = {
         cause: e,
       }),
     MZ005: () => new AppError("FORBIDDEN", { message: "This business is not active." }),
+    MZ027: (e) =>
+      new AppError("CONFLICT", {
+        message: `${sentence(e.message)} Cancel the bills or reverse the payments it was used for first.`,
+        cause: e,
+      }),
   },
 };
 
@@ -259,6 +264,7 @@ export async function recordPayments(
       Object.fromEntries(
         Object.entries({
           method: p.method,
+          customer_membership_id: p.customerMembershipId,
           amount: p.amount,
           reference: p.reference,
           notes: p.notes,

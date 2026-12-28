@@ -20,11 +20,13 @@ import {
 import { formatPhone } from "@/modules/customers";
 import { getCustomer } from "@/modules/customers/server";
 import { getCustomerChannels } from "@/modules/notifications/server";
+import { listCustomerMemberships } from "@/modules/salon/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { CustomerForm } from "../customer-form";
 import { CustomerDocuments } from "./customer-documents";
 import { CustomerHistory } from "./customer-history";
+import { CustomerMemberships } from "./customer-memberships";
 import { CustomerMessages } from "./customer-messages";
 import { CustomerNotes } from "./customer-notes";
 import { CustomerTags } from "./customer-tags";
@@ -94,18 +96,18 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
   const crm = ctx.enabledModules.has("crm");
   const can = (permission: string) => ctx.permissions.has(permission);
   const seesNotes = crm && can("crm.note.view");
-  const [timeZone, currency, channels, summary, timeline, notes, tags, allTags] = await Promise.all(
-    [
+  const [timeZone, currency, channels, memberships, summary, timeline, notes, tags, allTags] =
+    await Promise.all([
       getBusinessTimeZone(ctx.client, ctx.tenant.id),
       getBusinessCurrency(ctx.client, ctx.tenant.id),
       getCustomerChannels(ctx.client, ctx.tenant.id, customer.id),
+      ctx.enabledModules.has("salon") ? listCustomerMemberships(ctx.client, customer.id) : null,
       crm ? getCustomerSummary(ctx.client, ctx.tenant.id, customer.id) : null,
       crm ? getCustomerTimeline(ctx.client, ctx.tenant.id, customer.id) : null,
       seesNotes ? listCustomerNotes(ctx.client, ctx.tenant.id, customer.id) : null,
       seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
       seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
-    ],
-  );
+    ]);
   const history = summary ? summaryParts(summary, currency, timeZone) : [];
 
   return (
@@ -148,6 +150,22 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
           />
         </CardContent>
       </Card>
+      {memberships && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Memberships</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CustomerMemberships
+              memberships={memberships}
+              currency={currency}
+              timeZone={timeZone}
+            />
+          </CardContent>
+        </Card>
+      )}
       {tags && (
         <Card>
           <CardHeader>

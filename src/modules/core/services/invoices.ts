@@ -65,6 +65,11 @@ const ERRORS: DatabaseErrorOptions = {
         cause: e,
       }),
     MZ021: (e) => discountApprovalError(e),
+    MZ027: (e) =>
+      new AppError("CONFLICT", {
+        message: `${sentence(e.message)} Cancel the bills or reverse the payments it was used for first.`,
+        cause: e,
+      }),
   },
 };
 
@@ -127,7 +132,7 @@ export interface InvoiceSummary {
 
 export interface InvoiceLine {
   position: number;
-  itemType: "service" | "custom";
+  itemType: "service" | "custom" | "membership";
   itemId: string | null;
   description: string;
   hsnSac: string | null;
@@ -353,6 +358,8 @@ const toLine = (l: InvoiceLineInput) =>
     service_id: l.serviceId ?? undefined,
     package_id: l.packageId ?? undefined,
     staff_ids: l.staffIds,
+    membership_id: l.membershipId ?? undefined,
+    customer_membership_id: l.customerMembershipId ?? undefined,
     description: l.description,
     qty: l.qty,
     unit_price: l.unitPrice,

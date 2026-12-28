@@ -183,10 +183,20 @@ export function Calendar({
 
   // Billing (from the details): its invoice, and the appointment completed.
   const bill = useMutation({
-    mutationFn: (appointment: Appointment) =>
+    mutationFn: ({
+      appointment,
+      useMemberships,
+    }: {
+      appointment: Appointment;
+      useMemberships: boolean;
+    }) =>
       apiFetch<{ invoice: AppointmentInvoice; appointment: Appointment }>(
         `/api/v1/appointments/${appointment.id}/invoice`,
-        { method: "POST", headers, json: { version: appointment.version } },
+        {
+          method: "POST",
+          headers,
+          json: { version: appointment.version, ...(useMemberships ? { useMemberships } : {}) },
+        },
       ),
     onSuccess: ({ invoice, appointment }) => {
       queryClient.setQueryData<Appointment[]>(queryKey, (list) =>
@@ -495,7 +505,8 @@ export function Calendar({
           canBill={can.bill}
           canViewInvoices={can.viewInvoices}
           canRefund={can.refund}
-          onBill={() => bill.mutateAsync(opened)}
+          canUseMemberships={can.useMemberships}
+          onBill={(useMemberships) => bill.mutateAsync({ appointment: opened, useMemberships })}
           onStatus={(status, reason, refundInFull) =>
             changeStatus.mutateAsync({ appointment: opened, status, reason, refundInFull })
           }

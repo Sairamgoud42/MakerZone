@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   listPaymentsQuerySchema,
+  parsePaymentOption,
+  paymentOption,
   paymentSummaryQuerySchema,
   recordPaymentsSchema,
   reversePaymentSchema,
@@ -57,5 +59,14 @@ describe("queries", () => {
     expect(
       paymentSummaryQuerySchema.safeParse({ from: "2026-12-03", to: "2026-12-01" }).success,
     ).toBe(false);
+  });
+});
+
+describe("payment options", () => {
+  it("round-trips a method and a membership through a list's value", () => {
+    const held = { method: "membership", customerMembershipId: "m-1" } as const;
+    expect(paymentOption(held)).toBe("membership:m-1");
+    expect(parsePaymentOption(paymentOption(held))).toEqual(held);
+    expect(parsePaymentOption(paymentOption({ method: "upi" }))).toEqual({ method: "upi" });
   });
 });

@@ -14,7 +14,9 @@ export const PAYMENT_METHODS = [
   "online",
   "other",
 ] as const;
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** Every method a payment can have: also from the balance of a customer's membership (Task 11.2). */
+export const RECORDED_PAYMENT_METHODS = [...PAYMENT_METHODS, "membership"] as const;
+export type PaymentMethod = (typeof RECORDED_PAYMENT_METHODS)[number];
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
   upi: "UPI",
@@ -23,15 +25,45 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cheque: "Cheque",
   online: "Online",
   other: "Other",
+  membership: "Membership",
 };
 
 const blankText = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const blankNumber = (v: unknown) =>
   typeof v === "string" ? v.trim().replace(/,/g, "") || undefined : v;
 
+const MEMBERSHIP_OPTION = "membership:";
+
+/** A customer's membership with a balance to pay from. */
+export interface MembershipBalance {
+  id: string;
+  name: string;
+  balance: number;
+}
+
+/** A payment's value in a method list: "cash", or "membership:<id>" for one of the customer's. */
+export const paymentOption = (p: { method: PaymentMethod; customerMembershipId?: string }) =>
+  p.customerMembershipId ? `${MEMBERSHIP_OPTION}${p.customerMembershipId}` : p.method;
+
+export function parsePaymentOption(value: string): {
+  method: PaymentMethod;
+  customerMembershipId?: string;
+} {
+  return value.startsWith(MEMBERSHIP_OPTION)
+    ? { method: "membership", customerMembershipId: value.slice(MEMBERSHIP_OPTION.length) }
+    : { method: value as PaymentMethod };
+}
+
+/** A membership payment says which of the customer's memberships pays; no other does. */
+export const namesItsMembership = (p: {
+  method: PaymentMethod;
+  customerMembershipId?: string | undefined;
+}) => (p.method === "membership") === (p.customerMembershipId !== undefined);
+
 export const paymentEntrySchema = z
   .object({
-    method: z.enum(PAYMENT_METHODS, { error: "Choose how it was paid." }),
+    method: z.enum(RECORDED_PAYMENT_METHODS, { error: "Choose how it was paid." }),
+    customerMembershipId: z.uuid({ error: "Choose the membership." }).optional(),
     amount: z.preprocess(
       blankNumber,
       z.coerce
@@ -45,7 +77,11 @@ export const paymentEntrySchema = z
     reference: z.preprocess(blankText, z.string().trim().max(100).optional()),
     notes: z.preprocess(blankText, z.string().trim().max(500).optional()),
   })
-  .strict();
+  .strict()
+  .refine(namesItsMembership, {
+    error: "Choose the membership it is paid from.",
+    path: ["customerMembershipId"],
+  });
 export type PaymentEntryInput = z.infer<typeof paymentEntrySchema>;
 
 /** POST /api/v1/invoices/{id}/payments: one payment, or a split (up to 10). */
@@ -79,7 +115,7 @@ export const PAYMENT_PAGE_SIZE = 50;
 export const listPaymentsQuerySchema = z.object({
   invoiceId: z.uuid().optional(),
   branchId: z.uuid().optional(),
-  method: z.enum(PAYMENT_METHODS).optional(),
+  method: z.enum(RECORDED_PAYMENT_METHODS).optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),

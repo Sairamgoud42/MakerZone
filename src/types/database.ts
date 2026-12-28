@@ -567,6 +567,144 @@ export type Database = {
           },
         ];
       };
+      customer_membership_services: {
+        Row: {
+          customer_membership_id: string;
+          position: number;
+          service_id: string;
+          sessions: number;
+          tenant_id: string;
+          used: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          customer_membership_id: string;
+          position: number;
+          service_id: string;
+          sessions: number;
+          tenant_id: string;
+          used?: number;
+        };
+        Update: {
+          customer_membership_id?: string;
+          position?: number;
+          service_id?: string;
+          sessions?: number;
+          tenant_id?: string;
+          used?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_membership_services_membership_fkey";
+            columns: ["tenant_id", "customer_membership_id"];
+            isOneToOne: false;
+            referencedRelation: "customer_memberships";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_membership_services_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_membership_services_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      customer_memberships: {
+        Row: {
+          balance: number | null;
+          created_at: string;
+          credit: number | null;
+          customer_id: string;
+          expires_on: string;
+          id: string;
+          invoice_id: string;
+          invoice_item_id: string;
+          kind: string;
+          membership_id: string;
+          name: string;
+          starts_on: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          balance?: number | null;
+          created_at?: string;
+          credit?: number | null;
+          customer_id: string;
+          expires_on: string;
+          id?: string;
+          invoice_id: string;
+          invoice_item_id: string;
+          kind: string;
+          membership_id: string;
+          name: string;
+          starts_on: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          balance?: number | null;
+          created_at?: string;
+          credit?: number | null;
+          customer_id?: string;
+          expires_on?: string;
+          id?: string;
+          invoice_id?: string;
+          invoice_item_id?: string;
+          kind?: string;
+          membership_id?: string;
+          name?: string;
+          starts_on?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_memberships_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_memberships_invoice_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_memberships_invoice_item_fkey";
+            columns: ["tenant_id", "invoice_item_id"];
+            isOneToOne: true;
+            referencedRelation: "invoice_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_memberships_membership_fkey";
+            columns: ["tenant_id", "membership_id"];
+            isOneToOne: false;
+            referencedRelation: "memberships";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_memberships_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_notes: {
         Row: {
           author_name: string | null;
@@ -1504,6 +1642,7 @@ export type Database = {
           item_id: string | null;
           item_type: string;
           line_total: number;
+          membership_id: string | null;
           package_id: string | null;
           position: number;
           price_includes_tax: boolean;
@@ -1532,6 +1671,7 @@ export type Database = {
           item_id?: string | null;
           item_type: string;
           line_total: number;
+          membership_id?: string | null;
           package_id?: string | null;
           position: number;
           price_includes_tax: boolean;
@@ -1559,6 +1699,7 @@ export type Database = {
           item_id?: string | null;
           item_type?: string;
           line_total?: number;
+          membership_id?: string | null;
           package_id?: string | null;
           position?: number;
           price_includes_tax?: boolean;
@@ -1577,6 +1718,13 @@ export type Database = {
             columns: ["tenant_id", "invoice_id"];
             isOneToOne: false;
             referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "invoice_items_membership_fkey";
+            columns: ["tenant_id", "membership_id"];
+            isOneToOne: false;
+            referencedRelation: "memberships";
             referencedColumns: ["tenant_id", "id"];
           },
           {
@@ -1760,6 +1908,238 @@ export type Database = {
           },
           {
             foreignKeyName: "invoices_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      membership_redemptions: {
+        Row: {
+          amount: number | null;
+          branch_id: string;
+          created_at: string;
+          created_by: string | null;
+          customer_membership_id: string;
+          entry: string;
+          id: string;
+          invoice_id: string;
+          invoice_item_id: string | null;
+          payment_id: string | null;
+          restores_id: string | null;
+          service_id: string | null;
+          sessions: number | null;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount?: number | null;
+          branch_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          customer_membership_id: string;
+          entry: string;
+          id?: string;
+          invoice_id: string;
+          invoice_item_id?: string | null;
+          payment_id?: string | null;
+          restores_id?: string | null;
+          service_id?: string | null;
+          sessions?: number | null;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number | null;
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          customer_membership_id?: string;
+          entry?: string;
+          id?: string;
+          invoice_id?: string;
+          invoice_item_id?: string | null;
+          payment_id?: string | null;
+          restores_id?: string | null;
+          service_id?: string | null;
+          sessions?: number | null;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "membership_redemptions_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_redemptions_invoice_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_redemptions_invoice_item_fkey";
+            columns: ["tenant_id", "invoice_item_id"];
+            isOneToOne: false;
+            referencedRelation: "invoice_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_redemptions_membership_fkey";
+            columns: ["tenant_id", "customer_membership_id"];
+            isOneToOne: false;
+            referencedRelation: "customer_memberships";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_redemptions_payment_fkey";
+            columns: ["tenant_id", "payment_id"];
+            isOneToOne: false;
+            referencedRelation: "payments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_redemptions_restores_fkey";
+            columns: ["tenant_id", "restores_id"];
+            isOneToOne: true;
+            referencedRelation: "membership_redemptions";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_redemptions_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_redemptions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      membership_services: {
+        Row: {
+          membership_id: string;
+          position: number;
+          service_id: string;
+          sessions: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          membership_id: string;
+          position: number;
+          service_id: string;
+          sessions: number;
+          tenant_id: string;
+        };
+        Update: {
+          membership_id?: string;
+          position?: number;
+          service_id?: string;
+          sessions?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "membership_services_membership_fkey";
+            columns: ["tenant_id", "membership_id"];
+            isOneToOne: false;
+            referencedRelation: "memberships";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_services_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "membership_services_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      memberships: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          credit: number | null;
+          deleted_at: string | null;
+          description: string | null;
+          id: string;
+          is_active: boolean;
+          kind: string;
+          name: string;
+          price: number;
+          price_includes_tax: boolean | null;
+          sac_code: string | null;
+          tax_rate_id: string | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+          validity_days: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          credit?: number | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          kind: string;
+          name: string;
+          price: number;
+          price_includes_tax?: boolean | null;
+          sac_code?: string | null;
+          tax_rate_id?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          validity_days: number;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          credit?: number | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          id?: string;
+          is_active?: boolean;
+          kind?: string;
+          name?: string;
+          price?: number;
+          price_includes_tax?: boolean | null;
+          sac_code?: string | null;
+          tax_rate_id?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          validity_days?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "memberships_tax_rate_fkey";
+            columns: ["tenant_id", "tax_rate_id"];
+            isOneToOne: false;
+            referencedRelation: "tax_rates";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "memberships_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -2276,6 +2656,7 @@ export type Database = {
           branch_id: string;
           created_at: string;
           customer_id: string | null;
+          customer_membership_id: string | null;
           id: string;
           idempotency_key: string | null;
           invoice_id: string;
@@ -2301,6 +2682,7 @@ export type Database = {
           branch_id: string;
           created_at?: string;
           customer_id?: string | null;
+          customer_membership_id?: string | null;
           id?: string;
           idempotency_key?: string | null;
           invoice_id: string;
@@ -2325,6 +2707,7 @@ export type Database = {
           branch_id?: string;
           created_at?: string;
           customer_id?: string | null;
+          customer_membership_id?: string | null;
           id?: string;
           idempotency_key?: string | null;
           invoice_id?: string;
@@ -2363,6 +2746,13 @@ export type Database = {
             columns: ["tenant_id", "invoice_id"];
             isOneToOne: false;
             referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "payments_membership_fkey";
+            columns: ["tenant_id", "customer_membership_id"];
+            isOneToOne: false;
+            referencedRelation: "customer_memberships";
             referencedColumns: ["tenant_id", "id"];
           },
           {
@@ -4798,6 +5188,7 @@ export type Database = {
         Returns: Json;
       };
       create_invoice: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_membership: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_package: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_resource: { Args: { p_resource: Json; p_tenant_id: string }; Returns: string };
       create_service:{ Args: { p_data: Json; p_tenant_id: string }; Returns: string };
@@ -4872,6 +5263,7 @@ export type Database = {
         Returns: undefined;
       };
       delete_holiday: { Args: { p_holiday_id: string }; Returns: undefined };
+      delete_membership: { Args: { p_membership_id: string }; Returns: undefined };
       delete_package: { Args: { p_package_id: string }; Returns: undefined };
       delete_resource: { Args: { p_resource_id: string }; Returns: undefined };
       delete_service:{ Args: { p_service_id: string }; Returns: undefined };
@@ -4929,6 +5321,10 @@ export type Database = {
         Returns: Json;
       };
       issue_subscription_invoices: { Args: { p_limit?: number }; Returns: Json };
+      list_customer_memberships: {
+        Args: { p_customer_id: string; p_usable?: boolean };
+        Returns: Json;
+      };
       list_members: {
         Args: { p_include_removed?: boolean; p_tenant_id: string };
         Returns: Json;
@@ -5254,6 +5650,10 @@ export type Database = {
           p_member_id: string;
           p_role_ids: string[];
         };
+        Returns: undefined;
+      };
+      update_membership: {
+        Args: { p_changes: Json; p_membership_id: string };
         Returns: undefined;
       };
       update_package: { Args: { p_changes: Json; p_package_id: string }; Returns: undefined };

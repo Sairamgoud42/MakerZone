@@ -92,7 +92,7 @@ select table_privs_are('public', 'package_items', 'authenticated', array['SELECT
 -- ── Who, and the module ────────────────────────────────────────────────────
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000008302'); end $$;
 select throws_ok($$ select public.create_package(pg_temp.id('t2'), pg_temp.pkg('Duo', 100, '{theirs*2}')) $$,
-  '22023', 'packages need the Salon Management module', 'packages come with the Salon module');
+  '22023', 'this needs the Salon Management module', 'packages come with the Salon module');
 select throws_ok($$ select public.create_package(pg_temp.id('t1'), pg_temp.pkg('Duo', 100, '{cut*2}')) $$,
   '42501', null, 'not in someone else''s business');
 reset role;

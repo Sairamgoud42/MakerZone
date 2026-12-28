@@ -33,12 +33,20 @@ const optionalUuid = (message: string) =>
   z.preprocess(blankToNull, z.uuid({ error: message }).nullable().optional());
 const optionalAmount = optionalNumber(z.coerce.number().min(0).max(10_000_000));
 
+/** Nothing but these fields is set. */
+const onlyFields = (line: Record<string, unknown>, fields: readonly string[]) =>
+  Object.entries(line).every(
+    ([key, value]) => fields.includes(key) || value === undefined || value === null,
+  );
+
 /**
  * A line: a service from the catalogue (description, price, tax rate and SAC
  * default from it), a package (qty and who did each of its services, nothing
- * else: it becomes one line per service), or a custom item with a description
- * and price.
+ * else: it becomes one line per service), a membership sold to the bill's
+ * customer, or a custom item with a description and price. A service with
+ * customerMembershipId uses sessions the customer paid for before: no charge.
  */
+
 export const invoiceLineSchema = z
   .object({
     serviceId: optionalUuid("Choose a service."),
@@ -48,6 +56,10 @@ export const invoiceLineSchema = z
       .array(z.uuid({ error: "Choose a staff member." }).nullable())
       .max(20, { error: "A package has at most 20 services." })
       .optional(),
+    /** Sells this membership (one per line). */
+    membershipId: optionalUuid("Choose a membership."),
+    /** Uses sessions of this membership of the customer. */
+    customerMembershipId: optionalUuid("Choose the customer's membership."),
     description: optionalText(z.string().trim().max(200)),
     qty: optionalNumber(z.coerce.number().gt(0).max(100_000)),
     unitPrice: optionalAmount,
@@ -66,17 +78,30 @@ export const invoiceLineSchema = z
     staffId: optionalUuid("Choose a staff member."),
   })
   .strict()
-  .refine((l) => l.packageId || l.serviceId || (l.description && l.unitPrice !== undefined), {
-    error: "Choose a service, or describe the item and give its price.",
+  .refine(
+    (l) =>
+      l.packageId ||
+      l.membershipId ||
+      l.serviceId ||
+      l.customerMembershipId ||
+      (l.description && l.unitPrice !== undefined),
+    { error: "Choose a service, or describe the item and give its price." },
+  )
+  .refine((l) => !l.packageId || onlyFields(l, ["packageId", "qty", "staffIds"]), {
+    error: "A package takes only a quantity and who did each service.",
   })
   .refine(
     (l) =>
-      !l.packageId ||
-      Object.entries(l).every(
-        ([key, value]) =>
-          ["packageId", "qty", "staffIds"].includes(key) || value === undefined || value === null,
-      ),
-    { error: "A package takes only a quantity and who did each service." },
+      !l.membershipId ||
+      ((l.qty ?? 1) === 1 &&
+        onlyFields(l, ["membershipId", "qty", "discount", "discountPercent", "staffId"])),
+    { error: "Sell one membership per line; it takes only a discount and who sold it." },
+  )
+  .refine(
+    (l) =>
+      !l.customerMembershipId ||
+      (l.serviceId && onlyFields(l, ["customerMembershipId", "serviceId", "qty", "staffId"])),
+    { error: "A session takes only its service, how many, and who did it." },
   )
   .refine((l) => l.packageId || l.staffIds === undefined, {
     error: "Only a package takes a list of staff.",

@@ -189,6 +189,8 @@ export const invoiceAppointmentSchema = z
       blankToUndefined,
       z.string().trim().max(1000, { error: "Keep notes to 1000 characters." }).optional(),
     ),
+    /** Bill the services the customer has membership sessions of as sessions (Task 11.2). */
+    useMemberships: z.boolean({ error: "Use true or false." }).optional(),
   })
   .strict();
 export type InvoiceAppointmentInput = z.infer<typeof invoiceAppointmentSchema>;
