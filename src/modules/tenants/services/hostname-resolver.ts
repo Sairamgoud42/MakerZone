@@ -6,6 +6,11 @@
  * public_site_by_hostname. Results are cached in memory for a short time
  * (per server instance): found sites for 60 s, misses for 10 s, errors never.
  * Lookups that fail answer "unknown" (404): a host never falls back to a business.
+ *
+ * Expiry runs on performance.now() (a monotonic clock), not Date.now(): the
+ * business-site pages call findSiteBySlug while Next.js prerenders them, and
+ * reading the current time there is a Cache Components error (Next.js doesn't
+ * guard performance.now(), which is for measuring elapsed time).
  */
 import "server-only";
 
@@ -103,7 +108,7 @@ function client(): SupabaseClient<Database> {
 
 async function lookUp(key: string, find: () => Promise<unknown>): Promise<PublicSite | null> {
   const cached = cache.get(key);
-  if (cached && cached.expires > Date.now()) return cached.site;
+  if (cached && cached.expires > performance.now()) return cached.site;
 
   const data = await find();
   const parsed = data == null ? null : siteSchema.safeParse(data);
@@ -111,7 +116,7 @@ async function lookUp(key: string, find: () => Promise<unknown>): Promise<Public
   const site = parsed?.data ?? null;
 
   if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
-  cache.set(key, { site, expires: Date.now() + (site ? FOUND_TTL_MS : MISSING_TTL_MS) });
+  cache.set(key, { site, expires: performance.now() + (site ? FOUND_TTL_MS : MISSING_TTL_MS) });
   return site;
 }
 
