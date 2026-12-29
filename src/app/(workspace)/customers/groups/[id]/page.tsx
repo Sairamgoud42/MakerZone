@@ -4,8 +4,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { Pagination } from "@/components/shared/pagination";
+import { SearchInput } from "@/components/shared/search-input";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { isAppError } from "@/lib/errors";
 import { getCustomerGroup } from "@/modules/crm/server";
 import { formatPhone, listCustomersQuerySchema } from "@/modules/customers";
@@ -28,7 +32,7 @@ function Rows({
   action: "add" | "remove" | null;
 }) {
   return (
-    <ul className="divide-y rounded-lg border" aria-label={label}>
+    <ul className="divide-y rounded-xl border bg-card" aria-label={label}>
       {customers.map((c) => (
         <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
           <span>
@@ -84,12 +88,19 @@ async function Group({ params, searchParams }: PageProps<"/customers/groups/[id]
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{group.name}</h1>
-        <p className="text-sm text-muted-foreground">
-          {members.total.toLocaleString("en-IN")} {members.total === 1 ? "customer" : "customers"}
-        </p>
-      </div>
+      <PageHeader
+        title={group.name}
+        breadcrumbs={[
+          { label: "Customers", href: "/customers" },
+          { label: "Customer groups", href: "/customers/groups" },
+        ]}
+        actions={active && ctx.permissions.has("crm.note.delete") && <DeleteGroup group={group} />}
+        description={
+          <>
+            {members.total.toLocaleString("en-IN")} {members.total === 1 ? "customer" : "customers"}
+          </>
+        }
+      />
       {canChange && (
         <section className="flex flex-col gap-3" aria-label="Add customers">
           <form
@@ -97,9 +108,8 @@ async function Group({ params, searchParams }: PageProps<"/customers/groups/[id]
             role="search"
             className="flex w-full max-w-md gap-2"
           >
-            <Input
+            <SearchInput
               name="find"
-              type="search"
               defaultValue={find ?? ""}
               placeholder="Name, phone or email"
               aria-label="Find a customer to add"
@@ -117,7 +127,7 @@ async function Group({ params, searchParams }: PageProps<"/customers/groups/[id]
         </section>
       )}
       <section className="flex flex-col gap-3" aria-label="In this group">
-        <h2 className="font-medium">In this group</h2>
+        <h2 className="font-heading text-lg font-semibold">In this group</h2>
         {members.items.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nobody yet.</p>
         ) : (
@@ -128,31 +138,14 @@ async function Group({ params, searchParams }: PageProps<"/customers/groups/[id]
             action={canChange ? "remove" : null}
           />
         )}
-        {pages > 1 && (
-          <nav aria-label="Pages" className="flex items-center gap-4 text-sm">
-            {query.page > 1 && (
-              <Link href={`/customers/groups/${id}?page=${query.page - 1}`} className="underline">
-                ← Previous
-              </Link>
-            )}
-            <span className="text-muted-foreground">
-              Page {query.page} of {pages}
-            </span>
-            {query.page < pages && (
-              <Link href={`/customers/groups/${id}?page=${query.page + 1}`} className="underline">
-                Next →
-              </Link>
-            )}
-          </nav>
-        )}
+        <Pagination
+          page={query.page}
+          pages={pages}
+          href={(page) => `/customers/groups/${id}?page=${page}`}
+        />
       </section>
       {active && ctx.permissions.has("crm.note.update") && (
         <GroupNameForm key={group.name} group={group} />
-      )}
-      {active && ctx.permissions.has("crm.note.delete") && (
-        <div>
-          <DeleteGroup group={group} />
-        </div>
       )}
     </>
   );
@@ -160,16 +153,10 @@ async function Group({ params, searchParams }: PageProps<"/customers/groups/[id]
 
 export default function GroupPage(props: PageProps<"/customers/groups/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link
-        href="/customers/groups"
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Customer groups
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <Group {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

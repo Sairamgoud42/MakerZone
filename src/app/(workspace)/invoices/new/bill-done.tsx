@@ -18,7 +18,7 @@ export function BillDone({ bill, onNext }: { bill: BillCreated; onNext: () => vo
   return (
     <section
       aria-labelledby="bill-done"
-      className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-lg border bg-card p-8 text-center"
+      className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-xl border bg-card p-8 text-center shadow-xs"
     >
       <CircleCheck aria-hidden className="size-10 text-success" />
       <div className="flex flex-col gap-1">

@@ -4,6 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -86,7 +89,7 @@ async function Register({ searchParams }: PageProps<"/patients/new">) {
           (found.items.length === 0 ? (
             <p className="text-sm text-muted-foreground">No customer matches.</p>
           ) : (
-            <ul className="divide-y rounded-lg border" aria-label="Customers found">
+            <ul className="divide-y rounded-xl border bg-card" aria-label="Customers found">
               {found.items.map((c) => (
                 <li
                   key={c.id}
@@ -128,14 +131,14 @@ async function Register({ searchParams }: PageProps<"/patients/new">) {
 
 export default function NewPatientPage(props: PageProps<"/patients/new">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/patients" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Patients
-      </Link>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Register a patient</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Register a patient"
+        breadcrumbs={[{ label: "Patients", href: "/patients" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Register {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

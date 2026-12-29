@@ -81,7 +81,10 @@ export function DailyChart({ days, currency }: { days: DashboardDay[]; currency:
         : "-translate-x-1/2";
 
   return (
-    <figure aria-labelledby={titleId} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+    <figure
+      aria-labelledby={titleId}
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
+    >
       <figcaption id={titleId} className="text-sm font-medium">
         Invoiced each day
       </figcaption>

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { effectiveBookingPolicy, todayIn } from "@/modules/appointments";
 import {
   getBusinessTimeZone,
@@ -19,7 +22,7 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : u
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-lg border p-6 text-sm text-muted-foreground">
+    <p role="alert" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
       {children}
     </p>
   );
@@ -108,11 +111,11 @@ async function CalendarLoader({
 
 export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   return (
-    <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Calendar</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer width="wide">
+      <PageHeader title="Calendar" />
+      <Suspense fallback={<CardSkeleton />}>
         <CalendarLoader searchParams={searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

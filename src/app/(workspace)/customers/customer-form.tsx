@@ -11,6 +11,7 @@ import { FormField } from "@/components/forms/form-field";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { GENDERS, GENDER_LABELS, formatPhone } from "@/modules/customers";
 import type { Customer } from "@/modules/customers/server";
 
@@ -37,9 +38,6 @@ const GENDER_OPTIONS = [
   { value: "", label: "Not given" },
   ...GENDERS.map((g) => ({ value: g, label: GENDER_LABELS[g] })),
 ];
-
-const TEXTAREA =
-  "rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30";
 
 interface Duplicate {
   id: string;
@@ -189,10 +187,9 @@ export function CustomerForm({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="customer-notes">Notes (optional)</Label>
-          <textarea
+          <Textarea
             id="customer-notes"
             rows={3}
-            className={TEXTAREA}
             aria-invalid={errors.notes ? true : undefined}
             aria-describedby="customer-notes-message"
             {...form.register("notes")}

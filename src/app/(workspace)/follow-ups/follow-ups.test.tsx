@@ -161,13 +161,15 @@ describe("groups", () => {
   });
 
   it("deletes only once confirmed", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
     render(<DeleteGroup group={brides} />);
     press("Delete group");
+    screen.getByRole("alertdialog", { name: "Delete the group “Brides”?" });
+    press("Cancel");
     expect(deleteGroupAction).not.toHaveBeenCalled();
     press("Delete group");
+    expect(deleteGroupAction).not.toHaveBeenCalled();
+    press("Delete");
     await waitFor(() => expect(deleteGroupAction).toHaveBeenCalledWith("g-1"));
-    confirm.mockRestore();
   });
 
   it("puts a customer in a group and takes them out", async () => {

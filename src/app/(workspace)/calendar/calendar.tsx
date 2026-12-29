@@ -5,9 +5,10 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { apiFetch } from "@/lib/query";
 import {
   addDays,
@@ -30,7 +31,7 @@ import {
 } from "@/modules/appointments";
 
 import { AppointmentDialog, type MoveRequest } from "./appointment-dialog";
-import { BookingDialog, SELECT, type BookingStart } from "./booking-dialog";
+import { BookingDialog, type BookingStart } from "./booking-dialog";
 import { TimeGrid, type GridBlock, type GridColumn } from "./time-grid";
 import type { CalendarBranch, CalendarCan, CalendarService, CalendarStaff } from "./types";
 
@@ -325,21 +326,20 @@ export function Calendar({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {branches.length > 1 && (
-          <select
+          <NativeSelect
             aria-label="Branch"
             value={branch.id}
             onChange={(e) => {
               setBranchId(e.target.value);
               setStaffFilter("");
             }}
-            className={cn(SELECT, "w-auto")}
           >
             {branches.map((b) => (
-              <option key={b.id} value={b.id}>
+              <NativeSelectOption key={b.id} value={b.id}>
                 {b.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         )}
         <div role="group" aria-label="View" className="flex rounded-md border p-0.5">
           {(["day", "week"] as const).map((v) => (
@@ -396,19 +396,19 @@ export function Calendar({
         </h2>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {view === "week" && bookable.length > 0 && (
-            <select
+            <NativeSelect
               aria-label="Whose appointments"
               value={staffFilter}
               onChange={(e) => setStaffFilter(e.target.value)}
-              className={cn(SELECT, "h-8 w-auto")}
+              className="h-8 w-auto"
             >
-              <option value="">Everyone</option>
+              <NativeSelectOption value="">Everyone</NativeSelectOption>
               {bookable.map((s) => (
-                <option key={s.id} value={s.id}>
+                <NativeSelectOption key={s.id} value={s.id}>
                   {s.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           )}
           <label className="flex items-center gap-1.5 text-sm">
             <input
@@ -457,9 +457,9 @@ export function Calendar({
       </p>
 
       {columns.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState>
           Nobody takes bookings at this branch yet, and nothing is booked here that day.
-        </p>
+        </EmptyState>
       ) : (
         <TimeGrid
           columns={columns}

@@ -3,6 +3,7 @@
 import { Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -124,7 +125,7 @@ export function Catalogue({
               type="button"
               aria-pressed={categoryId === c.id}
               onClick={() => setCategoryId(c.id)}
-              className="rounded-full border px-3 py-1 aria-pressed:bg-muted aria-pressed:font-medium"
+              className="rounded-full border bg-card px-3 py-1 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:font-medium"
             >
               {c.name}
             </button>
@@ -149,10 +150,10 @@ export function Catalogue({
       )}
 
       {offered.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState>
           No services are offered at this branch yet. Add custom items, or add services to the
           catalogue under Services.
-        </p>
+        </EmptyState>
       ) : shown.length === 0 ? (
         matches === 0 && (
           <p className="p-4 text-center text-sm text-muted-foreground">No services match.</p>

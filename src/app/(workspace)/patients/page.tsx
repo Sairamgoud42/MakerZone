@@ -1,9 +1,23 @@
+import { Plus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Pagination } from "@/components/shared/pagination";
+import { SearchInput } from "@/components/shared/search-input";
+import { EmptyState } from "@/components/shared/empty-state";
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { describeAge, listPatientsQuerySchema } from "@/modules/clinic";
 import { searchPatients } from "@/modules/clinic/server";
@@ -20,6 +34,26 @@ function pageHref(q: string | undefined, page: number) {
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/patients?${query}` : "/patients";
+}
+
+async function PatientActions() {
+  const ctx = await requireWorkspacePage("/patients");
+  if (
+    ctx.tenant.status !== "active" ||
+    !ctx.enabledModules.has("clinic") ||
+    !ctx.permissions.has("clinic.patient.view") ||
+    !ctx.permissions.has("clinic.patient.create")
+  ) {
+    return null;
+  }
+  return (
+    <Button asChild size="sm">
+      <Link href="/patients/new">
+        <Plus aria-hidden />
+        Register patient
+      </Link>
+    </Button>
+  );
 }
 
 async function Patients({
@@ -52,29 +86,21 @@ async function Patients({
   return (
     <div className="flex flex-col gap-4">
       {params.removed === "1" && (
-        <p role="status" className="rounded-lg border p-3 text-sm">
+        <p role="status" className="rounded-xl border bg-card p-3 text-sm">
           Registration removed. They are still a customer.
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <form action="/patients" role="search" className="flex w-full max-w-md gap-2">
-          <Input
-            name="q"
-            type="search"
-            defaultValue={query.q ?? ""}
-            placeholder="Patient number, name or phone"
-            aria-label="Search patients"
-          />
-          <Button type="submit" variant="outline">
-            Search
-          </Button>
-        </form>
-        {ctx.tenant.status === "active" && ctx.permissions.has("clinic.patient.create") && (
-          <Button asChild size="sm">
-            <Link href="/patients/new">Register patient</Link>
-          </Button>
-        )}
-      </div>
+      <form action="/patients" role="search" className="flex w-full max-w-md gap-2">
+        <SearchInput
+          name="q"
+          defaultValue={query.q ?? ""}
+          placeholder="Patient number, name or phone"
+          aria-label="Search patients"
+        />
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
+      </form>
       <p className="text-sm text-muted-foreground">
         {result.total.toLocaleString("en-IN")}{" "}
         {query.q
@@ -95,94 +121,70 @@ async function Patients({
         )}
       </p>
       {result.items.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState icon={Users}>
           {query.q
             ? "No patient matches. Check the spelling, or search by phone number."
             : "No patients yet. Register the first one, or register someone from their customer page."}
-        </p>
+        </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Number
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Name
-                </th>
-                <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">
-                  Age and gender
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Phone
-                </th>
-                <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
-                  Last visit
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((p) => (
-                <tr key={p.customerId} className="border-t hover:bg-muted/30">
-                  <td className="px-4 py-2 font-mono text-xs whitespace-nowrap">
-                    {p.patientNumber}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Link
-                      href={`/patients/${p.customerId}`}
-                      className="font-medium hover:underline"
-                    >
-                      {p.fullName}
-                    </Link>
-                  </td>
-                  <td className="hidden px-4 py-2 sm:table-cell">
-                    {[describeAge(p.dob, today), p.gender && GENDER_LABELS[p.gender]]
-                      .filter(Boolean)
-                      .join(", ") || "—"}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap">{formatPhone(p.phone) || "—"}</td>
-                  <td className="hidden px-4 py-2 whitespace-nowrap md:table-cell">
-                    {p.lastVisitAt ? date.format(new Date(p.lastVisitAt)) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Number</TableHead>
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col" className="hidden sm:table-cell">
+                Age and gender
+              </TableHead>
+              <TableHead scope="col">Phone</TableHead>
+              <TableHead scope="col" className="hidden md:table-cell">
+                Last visit
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {result.items.map((p) => (
+              <TableRow key={p.customerId}>
+                <TableCell className="font-mono text-xs whitespace-nowrap">
+                  {p.patientNumber}
+                </TableCell>
+                <TableCell>
+                  <Link href={`/patients/${p.customerId}`} className="font-medium hover:underline">
+                    {p.fullName}
+                  </Link>
+                </TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  {[describeAge(p.dob, today), p.gender && GENDER_LABELS[p.gender]]
+                    .filter(Boolean)
+                    .join(", ") || "—"}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">{formatPhone(p.phone) || "—"}</TableCell>
+                <TableCell className="hidden whitespace-nowrap md:table-cell">
+                  {p.lastVisitAt ? date.format(new Date(p.lastVisitAt)) : "—"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-between text-sm">
-          {query.page > 1 ? (
-            <Link href={pageHref(query.q, query.page - 1)} className="underline">
-              ← Previous
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted-foreground">
-            Page {query.page} of {pages}
-          </span>
-          {query.page < pages ? (
-            <Link href={pageHref(query.q, query.page + 1)} className="underline">
-              Next →
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      <Pagination page={query.page} pages={pages} href={(page) => pageHref(query.q, page)} />
     </div>
   );
 }
 
 export default function PatientsPage(props: PageProps<"/patients">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Patients</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Patients"
+        actions={
+          <Suspense>
+            <PatientActions />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<TableSkeleton />}>
         <Patients searchParams={props.searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

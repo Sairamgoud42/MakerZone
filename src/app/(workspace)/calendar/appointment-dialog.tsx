@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/query";
 import {
   APPOINTMENT_STATUS_LABEL,
@@ -40,7 +42,6 @@ import { INVOICE_STATUS_LABELS, formatMoney } from "@/modules/core";
 import { CHANNEL_LABELS } from "@/modules/notifications";
 import type { CustomerMembership } from "@/modules/salon";
 
-import { SELECT } from "./booking-dialog";
 import { problem } from "./problem";
 import type { CalendarBranch, CalendarStaff } from "./types";
 
@@ -135,7 +136,7 @@ export function AppointmentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ul className="flex flex-col divide-y rounded-lg border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card">
           {a.lines.map((l) => (
             <li key={l.id} className="flex items-baseline justify-between gap-3 px-3 py-2">
               <span>
@@ -302,37 +303,36 @@ function MoveForm({
         {a.lines.length > 1 && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="move-line">Service</Label>
-            <select
+            <NativeSelect
               id="move-line"
               value={lineId}
               onChange={(e) => {
                 setLineId(e.target.value);
                 setStaffId(a.lines.find((l) => l.id === e.target.value)?.staffId ?? "");
               }}
-              className={SELECT}
+              className="w-full"
             >
               {a.lines.map((l) => (
-                <option key={l.id} value={l.id}>
+                <NativeSelectOption key={l.id} value={l.id}>
                   {serviceName(l.serviceId)}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="move-staff">With</Label>
-          <select
+          <NativeSelect
             id="move-staff"
             value={staffId}
             onChange={(e) => setStaffId(e.target.value)}
-            className={SELECT}
           >
             {choices.map((c) => (
-              <option key={c.id} value={c.id}>
+              <NativeSelectOption key={c.id} value={c.id}>
                 {c.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       {move.error && (
@@ -385,17 +385,16 @@ function StatusActions({
               change.mutate({ status: "cancelled", reason, refundInFull: inFull || undefined });
             }
           }}
-          className="flex flex-col gap-2 rounded-lg border p-3"
+          className="flex flex-col gap-2 rounded-xl border bg-card p-3"
         >
           <Label htmlFor="cancel-reason">Why is it cancelled? (optional)</Label>
-          <textarea
+          <Textarea
             id="cancel-reason"
             rows={2}
             maxLength={500}
             autoFocus
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            className="rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           />
           {paidDeposit && (
             <p className="text-sm text-muted-foreground" data-testid="cancel-deposit">
@@ -564,7 +563,7 @@ function Billing({
   return (
     <section aria-label="Billing" className="flex flex-col gap-2">
       {confirming ? (
-        <div className="flex flex-col gap-2 rounded-lg border p-3">
+        <div className="flex flex-col gap-2 rounded-xl border bg-card p-3">
           <p>
             Bill {a.lines.length === 1 ? "this service" : `these ${a.lines.length} services`} at the
             prices above

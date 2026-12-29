@@ -1,8 +1,26 @@
+import { Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Pagination } from "@/components/shared/pagination";
+import { StatCard } from "@/components/shared/stat-card";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { EmptyState } from "@/components/shared/empty-state";
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
@@ -89,37 +107,23 @@ async function Payments({
       <form action="/payments" className="flex flex-wrap items-end gap-2 text-sm">
         <label className="flex flex-col gap-1">
           <span className="text-muted-foreground">From</span>
-          <input
-            type="date"
-            name="from"
-            defaultValue={from}
-            className="h-9 rounded-md border border-input bg-transparent px-3"
-          />
+          <Input type="date" name="from" defaultValue={from} className="w-auto" />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-muted-foreground">To</span>
-          <input
-            type="date"
-            name="to"
-            defaultValue={to}
-            className="h-9 rounded-md border border-input bg-transparent px-3"
-          />
+          <Input type="date" name="to" defaultValue={to} className="w-auto" />
         </label>
         {visibleBranches.length > 1 && (
           <label className="flex flex-col gap-1">
             <span className="text-muted-foreground">Branch</span>
-            <select
-              name="branchId"
-              defaultValue={query.branchId ?? ""}
-              className="h-9 rounded-md border border-input bg-transparent px-3"
-            >
-              <option value="">All branches</option>
+            <NativeSelect name="branchId" defaultValue={query.branchId ?? ""}>
+              <NativeSelectOption value="">All branches</NativeSelectOption>
               {visibleBranches.map((b) => (
-                <option key={b.id} value={b.id}>
+                <NativeSelectOption key={b.id} value={b.id}>
                   {b.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </label>
         )}
         <Button type="submit" variant="outline">
@@ -127,15 +131,14 @@ async function Payments({
         </Button>
       </form>
 
-      <section aria-label="Totals" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-lg border p-3">
-          <p className="text-xs text-muted-foreground">
-            Collected{from === to ? (from === today ? " today" : "") : ""}
-          </p>
-          <p className="text-xl font-semibold tabular-nums">{money(summary.total)}</p>
-          <p className="text-xs text-muted-foreground">
-            {summary.count} {summary.count === 1 ? "payment" : "payments"}
-          </p>
+      <section aria-label="Totals" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="col-span-2 grid xl:col-span-1">
+          <StatCard
+            label={from === to && from === today ? "Collected today" : "Collected"}
+            value={money(summary.total)}
+            note={`${summary.count} ${summary.count === 1 ? "payment" : "payments"}`}
+            icon={Wallet}
+          />
         </div>
         {summary.methods.map((m) => (
           <Link
@@ -145,9 +148,9 @@ async function Payments({
               method: query.method === m.method ? undefined : m.method,
             })}
             aria-current={query.method === m.method ? "true" : undefined}
-            className="rounded-lg border p-3 hover:bg-muted/40 aria-[current=true]:bg-muted"
+            className="flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-4 shadow-xs outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=true]:border-primary aria-[current=true]:bg-muted"
           >
-            <p className="text-xs text-muted-foreground">{PAYMENT_METHOD_LABELS[m.method]}</p>
+            <p className="text-sm text-muted-foreground">{PAYMENT_METHOD_LABELS[m.method]}</p>
             <p className="text-lg font-medium tabular-nums">{money(m.total)}</p>
             <p className="text-xs text-muted-foreground">{m.count}</p>
           </Link>
@@ -164,88 +167,60 @@ async function Payments({
       )}
 
       {result.items.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          No payments in this period.
-        </p>
+        <EmptyState icon={Wallet}>No payments in this period.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Received
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Invoice
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Method
-                </th>
-                <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
-                  Reference
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((p) => (
-                <tr key={p.id} className="border-t">
-                  <td className="px-4 py-2 whitespace-nowrap">
-                    {TIME.format(new Date(p.receivedAt))}
-                  </td>
-                  <td className="px-4 py-2 font-mono">
-                    <Link href={`/invoices/${p.invoiceId}`} className="hover:underline">
-                      {p.invoiceNumber ?? "Invoice"}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2">
-                    {PAYMENT_METHOD_LABELS[p.method]}
-                    {p.status === "reversed" && (
-                      <span className="ml-2 text-xs text-muted-foreground">Reversed</span>
-                    )}
-                  </td>
-                  <td className="hidden px-4 py-2 md:table-cell">{p.reference ?? ""}</td>
-                  <td
-                    className={`px-4 py-2 text-right tabular-nums ${p.status === "reversed" ? "text-muted-foreground line-through" : ""}`}
-                  >
-                    {money(p.amount)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Received</TableHead>
+              <TableHead scope="col">Invoice</TableHead>
+              <TableHead scope="col">Method</TableHead>
+              <TableHead scope="col" className="hidden md:table-cell">
+                Reference
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Amount
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {result.items.map((p) => (
+              <TableRow key={p.id}>
+                <TableCell className="whitespace-nowrap">
+                  {TIME.format(new Date(p.receivedAt))}
+                </TableCell>
+                <TableCell className="font-mono whitespace-nowrap">
+                  <Link href={`/invoices/${p.invoiceId}`} className="hover:underline">
+                    {p.invoiceNumber ?? "Invoice"}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  {PAYMENT_METHOD_LABELS[p.method]}
+                  {p.status === "reversed" && (
+                    <StatusBadge tone="neutral" className="ml-2">
+                      Reversed
+                    </StatusBadge>
+                  )}
+                </TableCell>
+                <TableCell className="hidden md:table-cell">{p.reference ?? ""}</TableCell>
+                <TableCell
+                  className={`text-right tabular-nums ${p.status === "reversed" ? "text-muted-foreground line-through" : ""}`}
+                >
+                  {money(p.amount)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-between text-sm">
-          {query.page > 1 ? (
-            <Link
-              href={paymentsHref({ ...filters, method: query.method, page: query.page - 1 })}
-              className="underline"
-            >
-              ← Newer
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted-foreground">
-            Page {query.page} of {pages}
-          </span>
-          {query.page < pages ? (
-            <Link
-              href={paymentsHref({ ...filters, method: query.method, page: query.page + 1 })}
-              className="underline"
-            >
-              Older →
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      <Pagination
+        page={query.page}
+        pages={pages}
+        href={(page) => paymentsHref({ ...filters, method: query.method, page })}
+        previousLabel="Newer"
+        nextLabel="Older"
+      />
       <p className="text-xs text-muted-foreground">
         Totals count completed payments only; reversed ones are listed but not counted. Neither are
         payments from a membership: that money came in when it was sold. Methods:{" "}
@@ -257,11 +232,11 @@ async function Payments({
 
 export default function PaymentsPage(props: PageProps<"/payments">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Payments</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Payments" />
+      <Suspense fallback={<TableSkeleton />}>
         <Payments searchParams={props.searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

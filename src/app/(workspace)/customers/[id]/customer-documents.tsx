@@ -204,7 +204,7 @@ export function CustomerDocuments({
       {files.data.length === 0 ? (
         <p className="text-sm text-muted-foreground">No documents yet.</p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card">
           {files.data.map((file) => {
             const Icon = file.mime === "application/pdf" ? FileText : ImageIcon;
             const href = `/api/v1/files/${file.id}/content`;

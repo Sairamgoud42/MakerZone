@@ -17,6 +17,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
@@ -34,8 +36,6 @@ interface Row {
   amount: string;
   reference: string;
 }
-
-const CELL = "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm";
 
 /** Whole paise, so the remaining-balance hint never shows float noise. */
 const paise = (value: string | number) => {
@@ -128,9 +128,9 @@ export function RecordPayment({
                 key={field.id}
                 className="grid grid-cols-[1fr_1fr_1.3fr_auto] items-center gap-2"
               >
-                <select
+                <NativeSelect
                   aria-label={`Payment ${i + 1} method`}
-                  className={CELL}
+                  className="w-full"
                   {...form.register(`rows.${i}.method`, {
                     // From a balance: no more than it has.
                     onChange: (e: { target: { value: string } }) => {
@@ -143,29 +143,27 @@ export function RecordPayment({
                   })}
                 >
                   {PAYMENT_METHODS.map((m) => (
-                    <option key={m} value={m}>
+                    <NativeSelectOption key={m} value={m}>
                       {PAYMENT_METHOD_LABELS[m]}
-                    </option>
+                    </NativeSelectOption>
                   ))}
                   {memberships.map((m) => (
-                    <option
+                    <NativeSelectOption
                       key={m.id}
                       value={paymentOption({ method: "membership", customerMembershipId: m.id })}
                     >
                       {m.name} ({formatMoney(m.balance, currency)} left)
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <input
+                </NativeSelect>
+                <Input
                   aria-label={`Payment ${i + 1} amount`}
                   inputMode="decimal"
-                  className={CELL}
                   {...form.register(`rows.${i}.amount`)}
                 />
-                <input
+                <Input
                   aria-label={`Payment ${i + 1} reference`}
                   placeholder="UPI ref, last 4 digits…"
-                  className={CELL}
                   {...form.register(`rows.${i}.reference`)}
                 />
                 {fields.length > 1 ? (

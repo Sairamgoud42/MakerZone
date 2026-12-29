@@ -3,6 +3,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useReducer, useRef, useState, useTransition } from "react";
 
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { ActionError } from "@/lib/http";
 import { apiFetch } from "@/lib/query";
@@ -238,21 +239,20 @@ export function BillingScreen(props: BillingScreenProps) {
         }}
       />
 
-      <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:pr-1">
+      <div className="flex flex-col gap-4 lg:sticky lg:top-18 lg:max-h-[calc(100dvh-5.5rem)] lg:overflow-y-auto lg:pr-1">
         {branches.length > 1 && (
-          <select
+          <NativeSelect
             aria-label="Branch"
             value={bill.branchId}
             onChange={(e) => set({ branchId: e.target.value })}
-            className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
           >
             {branches.map((b) => (
-              <option key={b.id} value={b.id}>
+              <NativeSelectOption key={b.id} value={b.id}>
                 {b.name}
                 {b.registered ? "" : " (no GSTIN)"}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         )}
         <CustomerPanel
           tenantId={tenantId}

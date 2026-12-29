@@ -1,10 +1,14 @@
 import { Download, FileText } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { isAppError } from "@/lib/errors";
 import {
@@ -79,25 +83,23 @@ function Payments({
   const balance = invoice.grandTotal - invoice.amountPaid;
   const money = (n: number) => formatMoney(n, invoice.currency);
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-medium">
-          Payments
-          {invoice.status !== "cancelled" && balance > 0 && (
-            <span className="ml-2 text-sm font-normal text-muted-foreground">
-              {money(balance)} due
-            </span>
-          )}
-        </h2>
-        {canRecord && balance > 0 && (
+    <SectionCard
+      title="Payments"
+      description={
+        invoice.status !== "cancelled" && balance > 0 ? `${money(balance)} due` : undefined
+      }
+      action={
+        canRecord &&
+        balance > 0 && (
           <RecordPayment
             invoiceId={invoice.id}
             balance={balance}
             currency={invoice.currency}
             memberships={memberships}
           />
-        )}
-      </div>
+        )
+      }
+    >
       {payments.length === 0 ? (
         <p className="text-sm text-muted-foreground">No payments yet.</p>
       ) : (
@@ -110,7 +112,10 @@ function Payments({
               <span className="text-muted-foreground">{TIME.format(new Date(p.receivedAt))}</span>
               {p.reference && <span className="text-muted-foreground">Ref {p.reference}</span>}
               {p.status === "reversed" && (
-                <span className="text-xs text-muted-foreground">Reversed: {p.reverseReason}</span>
+                <>
+                  <StatusBadge tone="neutral">Reversed</StatusBadge>
+                  <span className="text-xs text-muted-foreground">{p.reverseReason}</span>
+                </>
               )}
               <span
                 className={`ml-auto tabular-nums ${p.status === "reversed" ? "text-muted-foreground line-through" : ""}`}
@@ -127,7 +132,7 @@ function Payments({
           ))}
         </ul>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -260,24 +265,29 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-3 font-heading text-2xl font-semibold tracking-tight">
-          <span className="font-mono">{invoice.invoiceNumber}</span>
-          <InvoiceStatusBadge status={invoice.status} />
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <PdfLinks id={invoice.id} />
-          {canCancel && <CancelInvoice id={invoice.id} number={invoice.invoiceNumber} />}
-        </div>
-      </div>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="font-mono">{invoice.invoiceNumber}</span>
+            <InvoiceStatusBadge status={invoice.status} />
+          </span>
+        }
+        breadcrumbs={[{ label: "Invoices", href: "/invoices" }]}
+        actions={
+          <>
+            <PdfLinks id={invoice.id} />
+            {canCancel && <CancelInvoice id={invoice.id} number={invoice.invoiceNumber} />}
+          </>
+        }
+      />
       {invoice.status === "cancelled" && (
-        <p role="status" className="rounded-lg border p-3 text-sm">
+        <p role="status" className="rounded-xl border bg-card p-3 text-sm">
           Cancelled{invoice.cancelledAt ? ` on ${DATE.format(new Date(invoice.cancelledAt))}` : ""}:{" "}
           {invoice.cancelReason}
         </p>
       )}
 
-      <article className="flex flex-col gap-6 rounded-lg border bg-card p-6">
+      <article className="flex flex-col gap-6 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
         <header className="flex flex-wrap justify-between gap-6">
           <div className="flex flex-col gap-0.5 text-sm">
             <span className="font-heading text-lg font-semibold">
@@ -391,13 +401,10 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
 
 export default function InvoicePage(props: PageProps<"/invoices/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/invoices" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Invoices
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <InvoiceDetails {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

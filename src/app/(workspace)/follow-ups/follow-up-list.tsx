@@ -27,7 +27,7 @@ interface Props {
 /** Follow-ups with what the caller may do about each. */
 export function FollowUpList({ followUps, ...rest }: Props) {
   return (
-    <ul className="divide-y rounded-lg border" aria-label="Follow-ups">
+    <ul className="divide-y rounded-xl border bg-card" aria-label="Follow-ups">
       {followUps.map((f) => (
         <Row key={f.id} followUp={f} {...rest} />
       ))}
@@ -76,7 +76,7 @@ function Row({
   }
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
         <span className={f.status === "open" ? "font-medium" : "text-muted-foreground"}>
           {f.note}
         </span>

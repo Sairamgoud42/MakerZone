@@ -1,10 +1,31 @@
 import type { Metadata } from "next";
-import { AlertTriangle, Circle, CircleCheck, Clock } from "lucide-react";
+import {
+  AlertTriangle,
+  CalendarDays,
+  Circle,
+  CircleCheck,
+  Clock,
+  Hourglass,
+  Receipt,
+  Store,
+  UserPlus,
+  Users,
+  UserX,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { FilterTabs } from "@/components/shared/filter-tabs";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { formatMoney } from "@/modules/core";
 import { getBusinessCurrency } from "@/modules/core/server";
@@ -38,8 +59,6 @@ const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" });
 const dayRange = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
 
-const SELECT =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Whole days left until a date (0 once it has passed). Rendered per request. */
@@ -84,17 +103,30 @@ function SubscriptionCard({ ctx }: { ctx: RequestContext }) {
   );
 }
 
-function UsageTile({ ctx, metric, label }: { ctx: RequestContext; metric: string; label: string }) {
+function UsageTile({
+  ctx,
+  metric,
+  label,
+  icon,
+}: {
+  ctx: RequestContext;
+  metric: string;
+  label: string;
+  icon: LucideIcon;
+}) {
   const used = ctx.usage[metric] ?? 0;
   const { hard } = limitFor(ctx, metric);
   return (
-    <div className="flex flex-col gap-1 rounded-lg border bg-card p-4">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="font-heading text-2xl font-semibold tabular-nums">
-        {used}
-        {hard !== null && <span className="text-base text-muted-foreground"> of {hard}</span>}
-      </span>
-    </div>
+    <StatCard
+      label={label}
+      icon={icon}
+      value={
+        <>
+          {used}
+          {hard !== null && <span className="text-base text-muted-foreground"> of {hard}</span>}
+        </>
+      }
+    />
   );
 }
 
@@ -112,7 +144,7 @@ async function SetupChecklist({ ctx }: { ctx: RequestContext }) {
   return (
     <section
       aria-labelledby="setup"
-      className="flex flex-col gap-3 rounded-lg border border-primary/40 bg-card p-4"
+      className="flex flex-col gap-3 rounded-xl border border-primary/40 bg-card p-4 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="setup" className="font-heading text-lg font-semibold">
@@ -211,35 +243,28 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
 
       {/* One row of filters above everything they apply to. */}
       <div className="flex flex-wrap items-center gap-3">
-        <nav aria-label="Period" className="flex flex-wrap gap-2 text-sm">
-          {DASHBOARD_PERIODS.map((p) => (
-            <Link
-              key={p}
-              href={href(p)}
-              aria-current={p === period ? "page" : undefined}
-              className="rounded-full border px-3 py-1 aria-[current=page]:bg-muted aria-[current=page]:font-medium"
-            >
-              {DASHBOARD_PERIOD_LABELS[p]}
-            </Link>
-          ))}
-        </nav>
+        <FilterTabs
+          label="Period"
+          items={DASHBOARD_PERIODS.map((p) => ({
+            href: href(p),
+            label: DASHBOARD_PERIOD_LABELS[p],
+            current: p === period,
+          }))}
+        />
         {mine.length > 1 && (
           <form action="/dashboard" className="flex items-center gap-2 text-sm">
             <input type="hidden" name="period" value={period} />
-            <select
-              name="branch"
-              defaultValue={branch?.id ?? ""}
-              aria-label="Branch"
-              className={SELECT}
-            >
-              <option value="">{allBranches ? "All branches" : "All my branches"}</option>
+            <NativeSelect name="branch" defaultValue={branch?.id ?? ""} aria-label="Branch">
+              <NativeSelectOption value="">
+                {allBranches ? "All branches" : "All my branches"}
+              </NativeSelectOption>
               {mine.map((b) => (
-                <option key={b.id} value={b.id}>
+                <NativeSelectOption key={b.id} value={b.id}>
                   {b.name}
                   {b.isActive ? "" : " (closed)"}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
             <Button type="submit" size="sm" variant="outline">
               Show
             </Button>
@@ -257,6 +282,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           label="Invoiced"
+          icon={Receipt}
           {...money(sales.invoiced)}
           delta={
             <Delta
@@ -269,6 +295,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
         />
         <StatCard
           label="Collected"
+          icon={Wallet}
           {...money(sales.collected)}
           delta={
             <Delta
@@ -281,6 +308,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
         />
         <StatCard
           label="Due now"
+          icon={Hourglass}
           {...money(sales.due)}
           note={
             sales.dueInvoices === 0
@@ -292,6 +320,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
           <>
             <StatCard
               label="Appointments"
+              icon={CalendarDays}
               value={String(appointments.booked)}
               delta={
                 <Delta
@@ -304,6 +333,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
             />
             <StatCard
               label="No-shows"
+              icon={UserX}
               value={String(appointments.noShows)}
               delta={
                 <Delta
@@ -319,6 +349,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
         )}
         <StatCard
           label="New customers"
+          icon={UserPlus}
           value={String(customers.added)}
           delta={
             <Delta
@@ -349,16 +380,11 @@ async function Dashboard({
     .filter((m) => m.kind === "sellable" || m.kind === "addon");
 
   return (
-    <div className="flex flex-col gap-8 px-4 py-8 sm:px-8">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">
-          {ctx.tenant.displayName}
-        </h1>
-        <p className="text-sm text-muted-foreground">Signed in as {ctx.email}</p>
-      </div>
+    <PageContainer>
+      <PageHeader title={ctx.tenant.displayName} description={`Signed in as ${ctx.email}`} />
 
       {ctx.tenant.status !== "active" && (
-        <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+        <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm">
           This business is {ctx.tenant.status}. Contact MakerZone support to reactivate it.
         </p>
       )}
@@ -367,46 +393,47 @@ async function Dashboard({
 
       <Figures ctx={ctx} params={params} />
 
-      <section aria-labelledby="plan" className="flex flex-col gap-2">
-        <h2 id="plan" className="font-heading text-lg font-semibold">
-          Your plan
-        </h2>
-        <SubscriptionCard ctx={ctx} />
-      </section>
-
       <section aria-labelledby="usage" className="flex flex-col gap-3">
         <h2 id="usage" className="font-heading text-lg font-semibold">
           At a glance
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <UsageTile ctx={ctx} metric="users" label="Team members" />
-          <UsageTile ctx={ctx} metric="branches" label="Branches" />
+          <UsageTile ctx={ctx} metric="users" label="Team members" icon={Users} />
+          <UsageTile ctx={ctx} metric="branches" label="Branches" icon={Store} />
         </div>
       </section>
 
-      <section aria-labelledby="modules" className="flex flex-col gap-2">
-        <h2 id="modules" className="font-heading text-lg font-semibold">
-          Modules
-        </h2>
-        {modules.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Only the core features for now.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2 text-sm">
-            {modules.map((m) => (
-              <li key={m.key} className="rounded-full border px-3 py-1">
-                {m.name}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+      <div className="grid gap-6 md:grid-cols-2">
+        <SectionCard title="Your plan">
+          <SubscriptionCard ctx={ctx} />
+        </SectionCard>
+        <SectionCard title="Modules">
+          {modules.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Only the core features for now.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {modules.map((m) => (
+                <li key={m.key}>
+                  <Badge variant="secondary">{m.name}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+      </div>
+    </PageContainer>
   );
 }
 
 export default function DashboardPage(props: PageProps<"/dashboard">) {
   return (
-    <Suspense fallback={<p className="px-8 py-8 text-sm text-muted-foreground">Loading…</p>}>
+    <Suspense
+      fallback={
+        <PageContainer>
+          <CardSkeleton />
+        </PageContainer>
+      }
+    >
       <Dashboard searchParams={props.searchParams} />
     </Suspense>
   );

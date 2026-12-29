@@ -175,6 +175,10 @@
   html {
     @apply font-sans;
   }
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--primary);
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,

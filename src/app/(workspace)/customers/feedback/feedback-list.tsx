@@ -23,7 +23,7 @@ export function FeedbackList({
   return (
     <ul className="flex flex-col gap-3" aria-label="Feedback">
       {items.map((f) => (
-        <li key={f.id} className="flex flex-col gap-1 rounded-lg border p-3 text-sm">
+        <li key={f.id} className="flex flex-col gap-1 rounded-xl border bg-card p-3 text-sm">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p>
               <span className="text-base text-primary" aria-hidden="true">

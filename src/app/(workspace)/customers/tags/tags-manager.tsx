@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,13 +41,11 @@ export function TagsManager({
 
   if (tags.length === 0) {
     return (
-      <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-        No tags yet. Open a customer and add one, such as &ldquo;VIP&rdquo;.
-      </p>
+      <EmptyState>No tags yet. Open a customer and add one, such as &ldquo;VIP&rdquo;.</EmptyState>
     );
   }
   return (
-    <ul className="flex flex-col divide-y rounded-lg border" aria-label="Tags">
+    <ul className="flex flex-col divide-y rounded-xl border bg-card" aria-label="Tags">
       {tags.map((tag) => (
         <TagRow
           key={tag.id}

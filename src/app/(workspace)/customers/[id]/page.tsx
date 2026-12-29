@@ -4,7 +4,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
 import { isAppError } from "@/lib/errors";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { findPatient } from "@/modules/clinic/server";
@@ -147,252 +151,182 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{customer.fullName}</h1>
-        {contact && <p className="text-sm text-muted-foreground">{contact}</p>}
-        <p className="text-xs text-muted-foreground">
-          {SOURCE_LABEL[customer.source]} · since {date(customer.createdAt, timeZone)}
-          {customer.marketingConsent && customer.consentAt && (
-            <> · agreed to offers on {date(customer.consentAt, timeZone)}</>
-          )}
-        </p>
-        {history.length > 0 && <p className="text-sm">{history.join(" · ")}</p>}
-        {patient ? (
-          <Link href={`/patients/${customer.id}`} className="text-sm underline underline-offset-4">
-            Patient no. {patient.patientNumber}
-          </Link>
-        ) : (
-          clinic &&
-          active &&
-          can("clinic.patient.create") && (
-            <Link
-              href={`/patients/new?customer=${customer.id}`}
-              className="text-sm underline underline-offset-4"
-            >
-              Register as a patient
-            </Link>
-          )
-        )}
-      </div>
+      <PageHeader
+        title={customer.fullName}
+        breadcrumbs={[{ label: "Customers", href: "/customers" }]}
+        description={
+          <>
+            {contact && <span className="block">{contact}</span>}
+            <span className="block text-xs">
+              {SOURCE_LABEL[customer.source]} · since {date(customer.createdAt, timeZone)}
+              {customer.marketingConsent && customer.consentAt && (
+                <> · agreed to offers on {date(customer.consentAt, timeZone)}</>
+              )}
+            </span>
+            {history.length > 0 && (
+              <span className="mt-1 block text-foreground">{history.join(" · ")}</span>
+            )}
+          </>
+        }
+        actions={
+          <>
+            {patient ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/patients/${customer.id}`}>Patient no. {patient.patientNumber}</Link>
+              </Button>
+            ) : (
+              clinic &&
+              active &&
+              can("clinic.patient.create") && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/patients/new?customer=${customer.id}`}>Register as a patient</Link>
+                </Button>
+              )
+            )}
+            {canDelete && <DeleteCustomer id={customer.id} name={customer.fullName} />}
+          </>
+        }
+      />
       {created && (
         <p role="status" className="text-sm text-success">
           Customer added.
         </p>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Messages</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <CustomerMessages
-            tenantId={ctx.tenant.id}
-            customerId={customer.id}
-            initial={channels.map(({ channel, accepted, recordedAt }) => ({
-              channel,
-              accepted,
-              recordedAt,
-            }))}
-            hasEmail={Boolean(customer.email)}
-            hasPhone={Boolean(customer.phone)}
-            timeZone={timeZone}
-            canEdit={canEdit}
-          />
-        </CardContent>
-      </Card>
-      {memberships && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Memberships</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CustomerMemberships
-              memberships={memberships}
-              currency={currency}
-              timeZone={timeZone}
-            />
-          </CardContent>
-        </Card>
-      )}
-      {followUps && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Follow-ups</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CustomerFollowUps
-              customerId={customer.id}
-              followUps={followUps.items}
-              total={followUps.total}
-              assignees={assignees}
-              me={ctx.membership.id}
-              timeZone={timeZone}
-              now={new Date().toISOString()}
-              active={active}
-              canAdd={active && can("crm.note.create")}
-            />
-          </CardContent>
-        </Card>
-      )}
-      {(groups.length > 0 || allGroups.length > 0) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Groups</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CustomerGroups
-              customerId={customer.id}
-              groups={groups}
-              all={allGroups}
-              canChange={active && can("crm.note.create")}
-            />
-          </CardContent>
-        </Card>
-      )}
-      {tags && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Tags</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CustomerTags
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {followUps && (
+            <SectionCard title="Follow-ups">
+              <CustomerFollowUps
+                customerId={customer.id}
+                followUps={followUps.items}
+                total={followUps.total}
+                assignees={assignees}
+                me={ctx.membership.id}
+                timeZone={timeZone}
+                now={new Date().toISOString()}
+                active={active}
+                canAdd={active && can("crm.note.create")}
+              />
+            </SectionCard>
+          )}
+          {notes && (
+            <SectionCard title="Notes">
+              <CustomerNotes
+                tenantId={ctx.tenant.id}
+                customerId={customer.id}
+                initial={notes}
+                timeZone={timeZone}
+                canCreate={active && can("crm.note.create")}
+                canUpdate={active && can("crm.note.update")}
+                canDelete={active && can("crm.note.delete")}
+              />
+            </SectionCard>
+          )}
+          {communications && (
+            <SectionCard title="Contact history">
+              <CustomerCommunications
+                tenantId={ctx.tenant.id}
+                customerId={customer.id}
+                initial={communications}
+                timeZone={timeZone}
+                canLog={active && can("crm.note.create")}
+                canRemoveAny={can("crm.note.delete")}
+              />
+            </SectionCard>
+          )}
+          {timeline && (
+            <SectionCard title="History">
+              <CustomerHistory
+                tenantId={ctx.tenant.id}
+                customerId={customer.id}
+                initial={timeline}
+                currency={currency}
+                timeZone={timeZone}
+              />
+            </SectionCard>
+          )}
+          <SectionCard title="Details">
+            <CustomerForm customer={customer} disabled={!canEdit} />
+          </SectionCard>
+          <SectionCard title="Documents">
+            <CustomerDocuments
               tenantId={ctx.tenant.id}
               customerId={customer.id}
-              initial={tags}
-              suggestions={allTags}
-              canEdit={active && can("crm.note.create")}
+              initial={documents}
+              canUpload={canEdit}
             />
-          </CardContent>
-        </Card>
-      )}
-      {notes && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Notes</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CustomerNotes
-              tenantId={ctx.tenant.id}
-              customerId={customer.id}
-              initial={notes}
-              timeZone={timeZone}
-              canCreate={active && can("crm.note.create")}
-              canUpdate={active && can("crm.note.update")}
-              canDelete={active && can("crm.note.delete")}
-            />
-          </CardContent>
-        </Card>
-      )}
-      {feedback && feedback.summary.asked + feedback.total > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Feedback</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              {feedback.summary.answered === 0
-                ? `Asked ${feedback.summary.asked} ${feedback.summary.asked === 1 ? "time" : "times"}, no answer yet.`
-                : `${feedback.summary.average?.toFixed(1)} out of 5 from ${feedback.summary.answered} ${feedback.summary.answered === 1 ? "answer" : "answers"}.`}
-            </p>
-            {feedback.items.length > 0 && (
-              <FeedbackList items={feedback.items} timeZone={timeZone} showCustomer={false} />
-            )}
-          </CardContent>
-        </Card>
-      )}
-      {communications && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Contact history</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CustomerCommunications
-              tenantId={ctx.tenant.id}
-              customerId={customer.id}
-              initial={communications}
-              timeZone={timeZone}
-              canLog={active && can("crm.note.create")}
-              canRemoveAny={can("crm.note.delete")}
-            />
-          </CardContent>
-        </Card>
-      )}
-      {timeline && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>History</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CustomerHistory
-              tenantId={ctx.tenant.id}
-              customerId={customer.id}
-              initial={timeline}
-              currency={currency}
-              timeZone={timeZone}
-            />
-          </CardContent>
-        </Card>
-      )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Details</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <CustomerForm customer={customer} disabled={!canEdit} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Documents</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <CustomerDocuments
-            tenantId={ctx.tenant.id}
-            customerId={customer.id}
-            initial={documents}
-            canUpload={canEdit}
-          />
-        </CardContent>
-      </Card>
-      {canDelete && (
-        <div>
-          <DeleteCustomer id={customer.id} name={customer.fullName} />
+          </SectionCard>
         </div>
-      )}
+        <div className="flex min-w-0 flex-col gap-6">
+          <SectionCard title="Messages">
+            <CustomerMessages
+              tenantId={ctx.tenant.id}
+              customerId={customer.id}
+              initial={channels.map(({ channel, accepted, recordedAt }) => ({
+                channel,
+                accepted,
+                recordedAt,
+              }))}
+              hasEmail={Boolean(customer.email)}
+              hasPhone={Boolean(customer.phone)}
+              timeZone={timeZone}
+              canEdit={canEdit}
+            />
+          </SectionCard>
+          {memberships && (
+            <SectionCard title="Memberships">
+              <CustomerMemberships
+                memberships={memberships}
+                currency={currency}
+                timeZone={timeZone}
+              />
+            </SectionCard>
+          )}
+          {(groups.length > 0 || allGroups.length > 0) && (
+            <SectionCard title="Groups">
+              <CustomerGroups
+                customerId={customer.id}
+                groups={groups}
+                all={allGroups}
+                canChange={active && can("crm.note.create")}
+              />
+            </SectionCard>
+          )}
+          {tags && (
+            <SectionCard title="Tags">
+              <CustomerTags
+                tenantId={ctx.tenant.id}
+                customerId={customer.id}
+                initial={tags}
+                suggestions={allTags}
+                canEdit={active && can("crm.note.create")}
+              />
+            </SectionCard>
+          )}
+          {feedback && feedback.summary.asked + feedback.total > 0 && (
+            <SectionCard title="Feedback" className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">
+                {feedback.summary.answered === 0
+                  ? `Asked ${feedback.summary.asked} ${feedback.summary.asked === 1 ? "time" : "times"}, no answer yet.`
+                  : `${feedback.summary.average?.toFixed(1)} out of 5 from ${feedback.summary.answered} ${feedback.summary.answered === 1 ? "answer" : "answers"}.`}
+              </p>
+              {feedback.items.length > 0 && (
+                <FeedbackList items={feedback.items} timeZone={timeZone} showCustomer={false} />
+              )}
+            </SectionCard>
+          )}
+        </div>
+      </div>
     </>
   );
 }
 
 export default function CustomerPage(props: PageProps<"/customers/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/customers" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Customers
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <CustomerDetails {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

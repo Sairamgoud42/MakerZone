@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { apiFetch, isApiError } from "@/lib/query";
 import { GST_STATES, type BillCustomer, type BillState } from "@/modules/core";
@@ -20,7 +21,7 @@ interface Props {
   onChange: (patch: Partial<BillState>) => void;
 }
 
-const FIELD = "h-9 text-sm";
+const FIELD = "text-sm";
 
 /**
  * Who the bill is for: a customer found by name or phone (or added on the
@@ -166,19 +167,21 @@ export function CustomerPanel({ tenantId, bill, registered, canSearch, canAdd, o
               onChange={(e) => onChange({ buyerGstin: e.target.value.toUpperCase() })}
               className={FIELD}
             />
-            <select
+            <NativeSelect
+              className="w-full"
               aria-label="Place of supply"
               value={bill.placeOfSupply}
               onChange={(e) => onChange({ placeOfSupply: e.target.value })}
-              className="h-9 rounded-md border border-input bg-transparent px-2 text-sm"
             >
-              <option value="">Place of supply: from GSTIN or branch</option>
+              <NativeSelectOption value="">
+                Place of supply: from GSTIN or branch
+              </NativeSelectOption>
               {GST_STATES.map((s) => (
-                <option key={s.code} value={s.code}>
+                <NativeSelectOption key={s.code} value={s.code}>
                   {s.code} · {s.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         </details>
       )}
@@ -227,7 +230,7 @@ function NewCustomer({
         e.preventDefault();
         create.mutate();
       }}
-      className="flex flex-col gap-2 rounded-lg border p-3 text-sm"
+      className="flex flex-col gap-2 rounded-xl border bg-card p-3 text-sm"
     >
       <p className="font-medium">New customer</p>
       <div className="grid grid-cols-2 gap-2">
