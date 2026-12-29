@@ -109,7 +109,7 @@ describe.skipIf(!INTEGRATION)("custom roles", () => {
     });
     expect(owner.status).toBe(422);
     expect(owner.json.error).toMatchObject({
-      issues: [{ path: "name", message: "Another role is already called that." }],
+      details: { issues: [{ path: "name", message: "Another role is already called that." }] },
     });
 
     const added = await call(postRole, "/api/v1/roles", {
