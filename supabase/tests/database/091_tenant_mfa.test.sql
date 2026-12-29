@@ -48,9 +48,9 @@ select is((select count(*)::int from public.customers), 1, 'so the owner sees th
 reset role;
 select ok(app_private.mfa_satisfied(), 'a password is enough until someone adds an authenticator');
 
-insert into auth.mfa_factors (id, user_id, status, factor_type) values
-  (gen_random_uuid(), '00000000-0000-0000-0000-000000009101', 'verified', 'totp'),
-  (gen_random_uuid(), '00000000-0000-0000-0000-000000009102', 'unverified', 'totp');
+insert into auth.mfa_factors (id, user_id, status, factor_type, created_at, updated_at) values
+  (gen_random_uuid(), '00000000-0000-0000-0000-000000009101', 'verified', 'totp', now(), now()),
+  (gen_random_uuid(), '00000000-0000-0000-0000-000000009102', 'unverified', 'totp', now(), now());
 
 -- ── A password alone ───────────────────────────────────────────────────────
 do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000009101'); end $$;
