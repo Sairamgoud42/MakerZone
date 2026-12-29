@@ -1,11 +1,15 @@
 // Customer feedback (FR-CRM-09, Task 11.7): what customers said after their
 // visits, a summary, and whether and when they are asked.
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterTabs } from "@/components/shared/filter-tabs";
+import { Pagination } from "@/components/shared/pagination";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { FEEDBACK_RATINGS, FEEDBACK_RATING_LABEL, listFeedbackQuerySchema } from "@/modules/crm";
 import { getFeedbackSettings, listFeedback } from "@/modules/crm/server";
@@ -47,24 +51,17 @@ async function FeedbackOverview({ searchParams }: PageProps<"/customers/feedback
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Asking for feedback</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {canChange ? (
-            <FeedbackSettingsForm initial={settings} />
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {settings.enabled
-                ? `Customers are asked ${settings.delayHours} ${settings.delayHours === 1 ? "hour" : "hours"} after a completed visit.`
-                : "Customers aren't asked for feedback."}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <SectionCard title="Asking for feedback">
+        {canChange ? (
+          <FeedbackSettingsForm initial={settings} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {settings.enabled
+              ? `Customers are asked ${settings.delayHours} ${settings.delayHours === 1 ? "hour" : "hours"} after a completed visit.`
+              : "Customers aren't asked for feedback."}
+          </p>
+        )}
+      </SectionCard>
 
       <section aria-labelledby="summary-heading" className="flex flex-col gap-3">
         <h2 id="summary-heading" className="font-heading text-lg font-semibold">
@@ -84,28 +81,17 @@ async function FeedbackOverview({ searchParams }: PageProps<"/customers/feedback
               {summary.asked > 0 &&
                 ` (${Math.round((summary.answered / summary.asked) * 100)}% of ${summary.asked} asked)`}
             </p>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Answers by rating">
-              <li>
-                <Link
-                  href={href()}
-                  aria-current={query.rating === undefined ? "page" : undefined}
-                  className="underline-offset-4 hover:underline aria-[current=page]:font-semibold"
-                >
-                  All
-                </Link>
-              </li>
-              {[...FEEDBACK_RATINGS].reverse().map((r) => (
-                <li key={r}>
-                  <Link
-                    href={href(r)}
-                    aria-current={query.rating === r ? "page" : undefined}
-                    className="underline-offset-4 hover:underline aria-[current=page]:font-semibold"
-                  >
-                    {r} ★ {FEEDBACK_RATING_LABEL[r]}: {summary.ratings[r - 1]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <FilterTabs
+              label="Answers by rating"
+              items={[
+                { href: href(), label: "All", current: query.rating === undefined },
+                ...[...FEEDBACK_RATINGS].reverse().map((r) => ({
+                  href: href(r),
+                  label: `${r} ★ ${FEEDBACK_RATING_LABEL[r]}: ${summary.ratings[r - 1]}`,
+                  current: query.rating === r,
+                })),
+              ]}
+            />
           </>
         )}
       </section>
@@ -117,42 +103,28 @@ async function FeedbackOverview({ searchParams }: PageProps<"/customers/feedback
           <p className="text-sm text-muted-foreground">No answers with this rating.</p>
         )
       )}
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center gap-3 text-sm">
-          {query.page > 1 && (
-            <Link href={href(query.rating, query.page - 1)} className="underline">
-              Newer
-            </Link>
-          )}
-          <span className="text-muted-foreground">
-            Page {query.page} of {pages}
-          </span>
-          {query.page < pages && (
-            <Link href={href(query.rating, query.page + 1)} className="underline">
-              Older
-            </Link>
-          )}
-        </nav>
-      )}
+      <Pagination
+        page={query.page}
+        pages={pages}
+        href={(page) => href(query.rating, page)}
+        previousLabel="Newer"
+        nextLabel="Older"
+      />
     </>
   );
 }
 
 export default function FeedbackPage(props: PageProps<"/customers/feedback">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/customers" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Customers
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Customer feedback</h1>
-        <p className="text-sm text-muted-foreground">
-          How customers rated their visits, from the link they are sent afterwards.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Customer feedback"
+        description="How customers rated their visits, from the link they are sent afterwards."
+        breadcrumbs={[{ label: "Customers", href: "/customers" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <FeedbackOverview {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

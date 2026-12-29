@@ -2,6 +2,8 @@
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
@@ -31,7 +33,6 @@ export interface PaymentRow {
 export const FIRST_PAYMENT: PaymentRow[] = [{ method: "cash", amount: "", reference: "" }];
 
 const SMALL = "h-8 text-sm";
-const SELECT = "h-8 rounded-md border border-input bg-transparent px-2 text-sm";
 
 /** The payments as the server will resolve them against `total`. */
 function resolved(rows: readonly PaymentRow[], total: number) {
@@ -236,13 +237,13 @@ export function Checkout({
 
       <details className="text-sm" open={Boolean(bill.notes)}>
         <summary className="cursor-pointer text-muted-foreground">Note on the bill</summary>
-        <textarea
+        <Textarea
           aria-label="Note on the bill"
           maxLength={1000}
           rows={2}
           value={bill.notes}
           onChange={(e) => onBill({ notes: e.target.value })}
-          className="mt-2 w-full rounded-md border border-input bg-transparent px-2 py-1.5 text-sm"
+          className="mt-2"
         />
       </details>
 
@@ -275,19 +276,19 @@ export function Checkout({
                 const isRest = i === payments.length - 1 && !row.amount.trim();
                 return (
                   <div key={i} className="grid grid-cols-[7rem_1fr_1fr_auto] items-center gap-2">
-                    <select
+                    <NativeSelect
+                      className="w-full"
                       aria-label={`Payment ${i + 1} method`}
                       value={paymentOption(row)}
                       onChange={(e) => choose(i, e.target.value)}
-                      className={SELECT}
                     >
                       {PAYMENT_METHODS.map((m) => (
-                        <option key={m} value={m}>
+                        <NativeSelectOption key={m} value={m}>
                           {PAYMENT_METHOD_LABELS[m]}
-                        </option>
+                        </NativeSelectOption>
                       ))}
                       {balances.map((b) => (
-                        <option
+                        <NativeSelectOption
                           key={b.id}
                           value={paymentOption({
                             method: "membership",
@@ -295,9 +296,9 @@ export function Checkout({
                           })}
                         >
                           {b.name} ({money(b.balance)} left)
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
+                    </NativeSelect>
                     <Input
                       aria-label={`Payment ${i + 1} amount`}
                       inputMode="decimal"

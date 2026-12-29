@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { listCustomerGroups } from "@/modules/crm/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
@@ -20,11 +24,9 @@ async function Groups() {
         <GroupNameForm />
       )}
       {groups.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          No groups yet.
-        </p>
+        <EmptyState>No groups yet.</EmptyState>
       ) : (
-        <ul className="divide-y rounded-lg border" aria-label="Groups">
+        <ul className="divide-y rounded-xl border bg-card" aria-label="Groups">
           {groups.map((g) => (
             <li key={g.id} className="flex justify-between gap-3 px-4 py-3 text-sm">
               <Link href={`/customers/groups/${g.id}`} className="font-medium hover:underline">
@@ -44,19 +46,17 @@ async function Groups() {
 
 export default function GroupsPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/customers" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Customers
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Customer groups</h1>
-        <p className="text-sm text-muted-foreground">
-          Lists of customers you put together yourself, such as &ldquo;Brides 2027&rdquo;.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Customer groups"
+        description={
+          <>Lists of customers you put together yourself, such as &ldquo;Brides 2027&rdquo;.</>
+        }
+        breadcrumbs={[{ label: "Customers", href: "/customers" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Groups />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

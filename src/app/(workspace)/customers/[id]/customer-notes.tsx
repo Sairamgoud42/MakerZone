@@ -16,11 +16,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/query";
 import { NOTE_MAX_LENGTH, sortNotes, type CustomerNote } from "@/modules/crm";
-
-const TEXTAREA =
-  "w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const when = (iso: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone }).format(
@@ -93,14 +91,13 @@ export function CustomerNotes({
           className="flex flex-col gap-2"
         >
           <Label htmlFor={textId}>New note</Label>
-          <textarea
+          <Textarea
             id={textId}
             rows={3}
             maxLength={NOTE_MAX_LENGTH}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Allergies, preferences, anything the team should know"
-            className={TEXTAREA}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-sm">
@@ -189,7 +186,7 @@ function NoteItem({
   });
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border p-3">
+    <li className="flex flex-col gap-2 rounded-xl border bg-card p-3">
       {note.isPinned && (
         <span className="w-fit rounded-full border px-2 py-0.5 text-xs font-medium">Pinned</span>
       )}
@@ -204,14 +201,13 @@ function NoteItem({
           <Label htmlFor={textId} className="sr-only">
             Note
           </Label>
-          <textarea
+          <Textarea
             id={textId}
             rows={3}
             maxLength={NOTE_MAX_LENGTH}
             value={draft}
             autoFocus
             onChange={(e) => setDraft(e.target.value)}
-            className={TEXTAREA}
           />
           <div className="flex justify-end gap-2">
             <Button

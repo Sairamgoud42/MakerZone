@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 /** Nothing to list: why, and what to do about it. */
 export function EmptyState({
   icon: Icon,
-  title,
   action,
+  children,
 }: {
   icon?: LucideIcon;
-  title: ReactNode;
   action?: ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-10 text-center">
@@ -18,7 +18,7 @@ export function EmptyState({
           <Icon aria-hidden className="size-5" />
         </span>
       )}
-      <p className="max-w-md text-sm text-muted-foreground">{title}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{children}</p>
       {action}
     </div>
   );

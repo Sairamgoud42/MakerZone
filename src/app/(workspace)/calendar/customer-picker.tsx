@@ -176,7 +176,7 @@ function NewCustomer({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border p-3">
+    <div className="flex flex-col gap-2 rounded-xl border bg-card p-3">
       <p className="font-medium">New customer</p>
       <div className="grid grid-cols-2 gap-2">
         <Input

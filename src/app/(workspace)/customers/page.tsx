@@ -1,10 +1,25 @@
+import { Plus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { Pagination } from "@/components/shared/pagination";
+import { SearchInput } from "@/components/shared/search-input";
+import { EmptyState } from "@/components/shared/empty-state";
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { listCustomerGroups, listTags } from "@/modules/crm/server";
 import { formatPhone, listCustomersQuerySchema } from "@/modules/customers";
 import { searchCustomers } from "@/modules/customers/server";
@@ -29,8 +44,52 @@ function pageHref(
   return query ? `/customers?${query}` : "/customers";
 }
 
-const SELECT =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+/** The CRM's lists of customers, import and export, and adding one. */
+async function CustomerActions() {
+  const ctx = await requireWorkspacePage("/customers");
+  if (!ctx.permissions.has("core.customer.view")) return null;
+  const links = [];
+  if (ctx.enabledModules.has("crm") && ctx.permissions.has("crm.note.view")) {
+    links.push(
+      { href: "/customers/tags", label: "Tags" },
+      { href: "/customers/groups", label: "Groups" },
+      { href: "/customers/feedback", label: "Feedback" },
+    );
+  }
+  if (
+    ctx.permissions.has("core.import_export.view") ||
+    ctx.permissions.has("core.import_export.export")
+  ) {
+    links.push({ href: "/import-export?entity=customers", label: "Import / export" });
+  }
+  const { hard } = limitFor(ctx, "customers");
+  const atLimit = hard !== null && (ctx.usage.customers ?? 0) >= hard;
+  const canCreate = ctx.tenant.status === "active" && ctx.permissions.has("core.customer.create");
+  return (
+    <>
+      {links.map((link) => (
+        <Button key={link.href} asChild size="sm" variant="outline">
+          <Link href={link.href}>{link.label}</Link>
+        </Button>
+      ))}
+      {canCreate &&
+        (atLimit ? (
+          <span className="text-sm text-muted-foreground">
+            Customer limit reached.{" "}
+            <UpgradeYourPlan canSeePlan={ctx.permissions.has("business_admin.subscription.view")} />{" "}
+            to add more.
+          </span>
+        ) : (
+          <Button asChild size="sm">
+            <Link href="/customers/new">
+              <Plus aria-hidden />
+              Add customer
+            </Link>
+          </Button>
+        ))}
+    </>
+  );
+}
 
 async function Customers({
   searchParams,
@@ -66,102 +125,46 @@ async function Customers({
 
   const used = ctx.usage.customers ?? 0;
   const { hard } = limitFor(ctx, "customers");
-  const atLimit = hard !== null && used >= hard;
-  const canCreate = ctx.tenant.status === "active" && ctx.permissions.has("core.customer.create");
 
   return (
     <div className="flex flex-col gap-4">
       {params.deleted === "1" && (
-        <p role="status" className="rounded-lg border p-3 text-sm">
+        <p role="status" className="rounded-xl border bg-card p-3 text-sm">
           Customer deleted.
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <form action="/customers" role="search" className="flex w-full max-w-md gap-2">
-          <Input
-            name="q"
-            type="search"
-            defaultValue={query.q ?? ""}
-            placeholder="Name, phone, email or code"
-            aria-label="Search customers"
-          />
-          {tags.length > 0 && (
-            <select name="tag" defaultValue={tag?.id ?? ""} aria-label="Tag" className={SELECT}>
-              <option value="">Any tag</option>
-              {tags.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {groups.length > 0 && (
-            <select
-              name="group"
-              defaultValue={group?.id ?? ""}
-              aria-label="Group"
-              className={SELECT}
-            >
-              <option value="">Any group</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <Button type="submit" variant="outline">
-            Search
-          </Button>
-        </form>
-        {showTags && (
-          <Link
-            href="/customers/tags"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
-            Tags
-          </Link>
+      <form action="/customers" role="search" className="flex w-full max-w-2xl flex-wrap gap-2">
+        <SearchInput
+          className="min-w-48 flex-1 basis-56"
+          name="q"
+          defaultValue={query.q ?? ""}
+          placeholder="Name, phone, email or code"
+          aria-label="Search customers"
+        />
+        {tags.length > 0 && (
+          <NativeSelect name="tag" defaultValue={tag?.id ?? ""} aria-label="Tag">
+            <NativeSelectOption value="">Any tag</NativeSelectOption>
+            {tags.map((t) => (
+              <NativeSelectOption key={t.id} value={t.id}>
+                {t.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
         )}
-        {showTags && (
-          <Link
-            href="/customers/groups"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
-            Groups
-          </Link>
+        {groups.length > 0 && (
+          <NativeSelect name="group" defaultValue={group?.id ?? ""} aria-label="Group">
+            <NativeSelectOption value="">Any group</NativeSelectOption>
+            {groups.map((g) => (
+              <NativeSelectOption key={g.id} value={g.id}>
+                {g.name}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
         )}
-        {showTags && (
-          <Link
-            href="/customers/feedback"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
-            Feedback
-          </Link>
-        )}
-        {(ctx.permissions.has("core.import_export.view") ||
-          ctx.permissions.has("core.import_export.export")) && (
-          <Link
-            href="/import-export?entity=customers"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
-            Import / export
-          </Link>
-        )}
-        {canCreate &&
-          (atLimit ? (
-            <span className="text-sm text-muted-foreground">
-              Customer limit reached.{" "}
-              <UpgradeYourPlan
-                canSeePlan={ctx.permissions.has("business_admin.subscription.view")}
-              />{" "}
-              to add more.
-            </span>
-          ) : (
-            <Button asChild size="sm">
-              <Link href="/customers/new">Add customer</Link>
-            </Button>
-          ))}
-      </div>
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
+      </form>
 
       <p className="text-sm text-muted-foreground">
         {query.q || tag || group ? (
@@ -183,7 +186,7 @@ async function Customers({
       </p>
 
       {result.items.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState icon={Users}>
           {query.q
             ? "No customer matches. Check the spelling, or search by phone number."
             : tag
@@ -191,94 +194,73 @@ async function Customers({
               : group
                 ? "No customer in this group."
                 : "No customers yet. Add your first customer, or they will appear here as they book."}
-        </p>
+        </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Name
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Phone
-                </th>
-                <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">
-                  Email
-                </th>
-                <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">
-                  Code
-                </th>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col">Phone</TableHead>
+              <TableHead scope="col" className="hidden sm:table-cell">
+                Email
+              </TableHead>
+              <TableHead scope="col" className="hidden md:table-cell">
+                Code
+              </TableHead>
+              {showTags && (
+                <TableHead scope="col" className="hidden lg:table-cell">
+                  Tags
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {result.items.map((c) => (
+              <TableRow key={c.id}>
+                <TableCell>
+                  <Link href={`/customers/${c.id}`} className="font-medium hover:underline">
+                    {c.fullName}
+                  </Link>
+                </TableCell>
+                <TableCell className="whitespace-nowrap">{formatPhone(c.phone) || "—"}</TableCell>
+                <TableCell className="hidden sm:table-cell">{c.email ?? "—"}</TableCell>
+                <TableCell className="hidden font-mono text-xs whitespace-nowrap md:table-cell">
+                  {c.code ?? ""}
+                </TableCell>
                 {showTags && (
-                  <th scope="col" className="hidden px-4 py-2 font-medium lg:table-cell">
-                    Tags
-                  </th>
+                  <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
+                    {c.tags?.join(", ")}
+                  </TableCell>
                 )}
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((c) => (
-                <tr key={c.id} className="border-t hover:bg-muted/30">
-                  <td className="px-4 py-2">
-                    <Link href={`/customers/${c.id}`} className="font-medium hover:underline">
-                      {c.fullName}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap">{formatPhone(c.phone) || "—"}</td>
-                  <td className="hidden px-4 py-2 sm:table-cell">{c.email ?? "—"}</td>
-                  <td className="hidden px-4 py-2 font-mono text-xs md:table-cell">
-                    {c.code ?? ""}
-                  </td>
-                  {showTags && (
-                    <td className="hidden px-4 py-2 text-xs text-muted-foreground lg:table-cell">
-                      {c.tags?.join(", ")}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-between text-sm">
-          {query.page > 1 ? (
-            <Link
-              href={pageHref(query.q, tag?.id, group?.id, query.page - 1)}
-              className="underline"
-            >
-              ← Previous
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted-foreground">
-            Page {query.page} of {pages}
-          </span>
-          {query.page < pages ? (
-            <Link
-              href={pageHref(query.q, tag?.id, group?.id, query.page + 1)}
-              className="underline"
-            >
-              Next →
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      <Pagination
+        page={query.page}
+        pages={pages}
+        href={(page) => pageHref(query.q, tag?.id, group?.id, page)}
+      />
     </div>
   );
 }
 
 export default function CustomersPage(props: PageProps<"/customers">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Customers</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Customers"
+        actions={
+          <Suspense>
+            <CustomerActions />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<TableSkeleton />}>
         <Customers searchParams={props.searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

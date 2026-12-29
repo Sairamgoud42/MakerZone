@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { describeTaxRate, formatMoney, listStaffQuerySchema } from "@/modules/core";
 import {
   getBusinessCurrency,
@@ -22,7 +24,7 @@ export const metadata: Metadata = { title: "New bill" };
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-lg border p-6 text-sm text-muted-foreground">
+    <p role="alert" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
       {children}
     </p>
   );
@@ -119,16 +121,11 @@ async function NewBill() {
 
 export default function NewBillPage() {
   return (
-    <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">New bill</h1>
-        <Link href="/invoices" className="text-sm text-muted-foreground hover:text-foreground">
-          Invoices →
-        </Link>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer width="wide">
+      <PageHeader title="New bill" breadcrumbs={[{ label: "Invoices", href: "/invoices" }]} />
+      <Suspense fallback={<CardSkeleton />}>
         <NewBill />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

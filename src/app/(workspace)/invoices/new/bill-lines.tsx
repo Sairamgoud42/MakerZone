@@ -4,6 +4,7 @@ import { Minus, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   formatMoney,
   lineProblem,
@@ -24,7 +25,6 @@ import {
 import type { TaxLineResult } from "@/modules/core/server";
 
 const SMALL = "h-8 text-sm";
-const SELECT = "h-8 rounded-md border border-input bg-transparent px-2 text-sm";
 
 export function DiscountInput({
   label,
@@ -49,15 +49,17 @@ export function DiscountInput({
         onChange={(e) => onChange({ discount: e.target.value })}
         className={`${SMALL} w-24 rounded-r-none`}
       />
-      <select
+      <NativeSelect
         aria-label={`${label} in`}
         value={kind}
         onChange={(e) => onChange({ discountKind: e.target.value as DiscountKind })}
-        className={`${SELECT} rounded-l-none border-l-0`}
+        className="[&>select]:rounded-l-none [&>select]:border-l-0"
       >
-        <option value="percent">%</option>
-        <option value="amount">{currency === "INR" ? "₹" : currency}</option>
-      </select>
+        <NativeSelectOption value="percent">%</NativeSelectOption>
+        <NativeSelectOption value="amount">
+          {currency === "INR" ? "₹" : currency}
+        </NativeSelectOption>
+      </NativeSelect>
     </div>
   );
 }
@@ -109,7 +111,7 @@ export function BillLines({
   const totals = lineTotals(lines, units, results);
 
   return (
-    <ol aria-label="Bill" className="flex flex-col divide-y rounded-lg border">
+    <ol aria-label="Bill" className="flex flex-col divide-y rounded-xl border bg-card">
       {lines.map((line, i) => {
         const service = line.serviceId ? services.get(line.serviceId) : undefined;
         const parts = units[i] ?? [];
@@ -219,34 +221,34 @@ export function BillLines({
                 </div>
               )}
               {!fromCatalogue && taxRates.length > 0 && (
-                <select
+                <NativeSelect
                   aria-label={`${label} tax rate`}
                   value={line.taxRateId ?? ""}
                   onChange={(e) => update({ taxRateId: e.target.value || null })}
-                  className={SELECT}
                 >
-                  <option value="">No tax rate</option>
+                  <NativeSelectOption value="">No tax rate</NativeSelectOption>
                   {taxRates.map((r) => (
-                    <option key={r.id} value={r.id}>
+                    <NativeSelectOption key={r.id} value={r.id}>
                       {r.label}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               )}
               {!line.packageId && staff.length > 0 && (
-                <select
+                <NativeSelect
                   aria-label={`${label} ${line.membershipId ? "sold by" : "done by"}`}
                   value={line.staffId ?? ""}
                   onChange={(e) => update({ staffId: e.target.value || null })}
-                  className={SELECT}
                 >
-                  <option value="">{line.membershipId ? "Sold by…" : "Done by…"}</option>
+                  <NativeSelectOption value="">
+                    {line.membershipId ? "Sold by…" : "Done by…"}
+                  </NativeSelectOption>
                   {staff.map((s) => (
-                    <option key={s.id} value={s.id}>
+                    <NativeSelectOption key={s.id} value={s.id}>
                       {s.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               )}
               {!line.packageId && !line.customerMembershipId && (
                 <DiscountInput
@@ -264,7 +266,7 @@ export function BillLines({
                   <li key={n} className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">{part.name}</span>
                     {staff.length > 0 && (
-                      <select
+                      <NativeSelect
                         aria-label={`${label}, ${n + 1}: ${part.name} done by`}
                         value={line.packageStaff[n] ?? ""}
                         onChange={(e) =>
@@ -274,15 +276,14 @@ export function BillLines({
                             ),
                           })
                         }
-                        className={SELECT}
                       >
-                        <option value="">Done by…</option>
+                        <NativeSelectOption value="">Done by…</NativeSelectOption>
                         {staff.map((s) => (
-                          <option key={s.id} value={s.id}>
+                          <NativeSelectOption key={s.id} value={s.id}>
                             {s.name}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     )}
                   </li>
                 ))}

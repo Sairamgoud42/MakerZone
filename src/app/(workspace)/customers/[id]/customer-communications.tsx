@@ -7,6 +7,7 @@ import { FormField } from "@/components/forms/form-field";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/query";
 import { fromLocal, toLocal } from "@/modules/appointments";
 import {
@@ -25,9 +26,6 @@ import {
   type CustomerCommunications as Page,
 } from "@/modules/crm";
 import { formatPhone } from "@/modules/customers";
-
-const TEXTAREA =
-  "w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const MESSAGE_CHANNEL_LABEL = { email: "Email", sms: "SMS", whatsapp: "WhatsApp" } as const;
 
@@ -320,7 +318,7 @@ function LogContactForm({
         e.preventDefault();
         void save();
       }}
-      className="flex flex-col gap-3 rounded-lg border p-3"
+      className="flex flex-col gap-3 rounded-xl border bg-card p-3"
     >
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -368,14 +366,13 @@ function LogContactForm({
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={noteId}>Note</Label>
-        <textarea
+        <Textarea
           id={noteId}
           rows={2}
           maxLength={CONTACT_NOTE_MAX_LENGTH}
           value={note}
           placeholder="What it was about"
           onChange={(e) => setNote(e.target.value)}
-          className={TEXTAREA}
         />
       </div>
       <div className="flex gap-2">

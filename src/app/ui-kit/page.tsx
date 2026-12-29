@@ -2,11 +2,13 @@ import { CalendarDays, CircleCheck, IndianRupee, Users } from "lucide-react";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { FilterTabs } from "@/components/shared/filter-tabs";
 import { CardSkeleton, TableSkeleton } from "@/components/shared/loading-state";
 import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { Pagination } from "@/components/shared/pagination";
 import { SearchInput } from "@/components/shared/search-input";
+import { SectionCard } from "@/components/shared/section-card";
 import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -182,6 +184,14 @@ export default function Home() {
 
       <section className="flex flex-col gap-3">
         <h2 className="font-heading text-lg font-semibold">List page</h2>
+        <FilterTabs
+          label="Filter by status"
+          items={["All", "Unpaid", "Paid"].map((label, i) => ({
+            href: `/ui-kit?status=${label.toLowerCase()}`,
+            label,
+            current: i === 0,
+          }))}
+        />
         <div className="flex flex-wrap gap-2">
           <SearchInput aria-label="Search samples" placeholder="Search" className="max-w-xs" />
           <NativeSelect aria-label="Status">
@@ -210,7 +220,10 @@ export default function Home() {
           </TableBody>
         </Table>
         <Pagination page={1} pages={3} href={(page) => `/ui-kit?page=${page}`} />
-        <EmptyState icon={Users} title="No customers yet. Add your first customer." />
+        <EmptyState icon={Users}>No customers yet. Add your first customer.</EmptyState>
+        <SectionCard title="Notes" description="One titled part of a detail page.">
+          <p className="text-sm">Prefers morning appointments.</p>
+        </SectionCard>
       </section>
 
       <section className="grid gap-4 md:grid-cols-2">

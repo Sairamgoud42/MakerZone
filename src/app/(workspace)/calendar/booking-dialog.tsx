@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/query";
 import {
   MAX_APPOINTMENT_SERVICES,
@@ -32,8 +34,6 @@ import type { QuotaWarning } from "@/modules/tenants";
 import { CustomerPicker, type PickedCustomer } from "./customer-picker";
 import { problem } from "./problem";
 import type { CalendarBranch, CalendarService, CalendarStaff } from "./types";
-
-export const SELECT = "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm";
 
 /** Where the booking starts: the time clicked, maybe in someone's column. */
 export interface BookingStart {
@@ -161,35 +161,35 @@ export function BookingDialog({
             <legend className="mb-1.5 text-sm font-medium">Services, one after another</legend>
             {rows.map((row, i) => (
               <div key={row.key} className="flex items-center gap-2">
-                <select
+                <NativeSelect
                   aria-label={`Service ${i + 1}`}
                   required
                   value={row.serviceId}
                   onChange={(e) => update(row.key, { serviceId: e.target.value })}
-                  className={SELECT}
+                  className="w-full"
                 >
-                  <option value="" disabled>
+                  <NativeSelectOption value="" disabled>
                     Choose a service
-                  </option>
+                  </NativeSelectOption>
                   {offered.map((s) => (
-                    <option key={s.id} value={s.id}>
+                    <NativeSelectOption key={s.id} value={s.id}>
                       {s.name} · {s.durationMin} min
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
-                <select
+                </NativeSelect>
+                <NativeSelect
                   aria-label={`Who does service ${i + 1}`}
                   value={row.staffId}
                   onChange={(e) => update(row.key, { staffId: e.target.value })}
-                  className={SELECT}
+                  className="w-full"
                 >
-                  <option value="">Anyone free</option>
+                  <NativeSelectOption value="">Anyone free</NativeSelectOption>
                   {staff.map((s) => (
-                    <option key={s.id} value={s.id}>
+                    <NativeSelectOption key={s.id} value={s.id}>
                       {s.name}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
                 {rows.length > 1 && (
                   <Button
                     type="button"
@@ -247,13 +247,12 @@ export function BookingDialog({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="booking-notes">Notes</Label>
-            <textarea
+            <Textarea
               id="booking-notes"
               rows={2}
               maxLength={1000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             />
           </div>
 

@@ -76,7 +76,7 @@ export function FollowUpForm({
         e.preventDefault();
         save();
       }}
-      className="flex flex-col gap-3 rounded-lg border p-3"
+      className="flex flex-col gap-3 rounded-xl border bg-card p-3"
     >
       <FormError message={error && !error.issues?.length ? error.message : undefined} />
       <FormField

@@ -1,8 +1,14 @@
+import { AlertTriangle, ListChecks } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { FilterTabs } from "@/components/shared/filter-tabs";
+import { Pagination } from "@/components/shared/pagination";
+import { EmptyState } from "@/components/shared/empty-state";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { listFollowUpsQuerySchema } from "@/modules/crm";
 import { listFollowUpAssignees, listFollowUps } from "@/modules/crm/server";
@@ -21,22 +27,6 @@ function href({ who, state, page }: View) {
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/follow-ups?${query}` : "/follow-ups";
-}
-
-function Choice({ to, current, label }: { to: string; current: boolean; label: string }) {
-  return (
-    <Link
-      href={to}
-      aria-current={current ? "page" : undefined}
-      className={
-        current
-          ? "rounded-md bg-muted px-3 py-1.5 font-medium"
-          : "rounded-md px-3 py-1.5 text-muted-foreground hover:text-foreground"
-      }
-    >
-      {label}
-    </Link>
-  );
 }
 
 /** The caller's follow-ups, or everyone's (Task 11.5). They are added from a customer's page. */
@@ -74,39 +64,46 @@ async function FollowUps({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-4 text-sm">
-        <nav aria-label="Whose" className="flex gap-1">
-          <Choice to={href({ ...view, who: "me", page: 1 })} current={who === "me"} label="Mine" />
-          <Choice
-            to={href({ ...view, who: "everyone", page: 1 })}
-            current={who === "everyone"}
-            label="Everyone's"
-          />
-        </nav>
-        <nav aria-label="Which" className="flex gap-1">
-          <Choice
-            to={href({ ...view, state: "open", page: 1 })}
-            current={query.state === "open"}
-            label="To do"
-          />
-          <Choice
-            to={href({ ...view, state: "closed", page: 1 })}
-            current={query.state === "closed"}
-            label="Finished"
-          />
-        </nav>
+      <div className="flex flex-wrap gap-3">
+        <FilterTabs
+          label="Whose"
+          items={[
+            { href: href({ ...view, who: "me", page: 1 }), label: "Mine", current: who === "me" },
+            {
+              href: href({ ...view, who: "everyone", page: 1 }),
+              label: "Everyone's",
+              current: who === "everyone",
+            },
+          ]}
+        />
+        <FilterTabs
+          label="Which"
+          items={[
+            {
+              href: href({ ...view, state: "open", page: 1 }),
+              label: "To do",
+              current: query.state === "open",
+            },
+            {
+              href: href({ ...view, state: "closed", page: 1 }),
+              label: "Finished",
+              current: query.state === "closed",
+            },
+          ]}
+        />
       </div>
       {query.state === "open" && result.overdue > 0 && (
-        <p className="text-sm font-medium text-destructive">
+        <p className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+          <AlertTriangle aria-hidden className="size-4" />
           {result.overdue.toLocaleString("en-IN")} overdue
         </p>
       )}
       {result.items.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState icon={ListChecks}>
           {query.state === "closed"
             ? "None finished yet."
             : "Nothing to follow up. Add one from a customer's page."}
-        </p>
+        </EmptyState>
       ) : (
         <FollowUpList
           followUps={result.items}
@@ -117,38 +114,18 @@ async function FollowUps({
           active={ctx.tenant.status === "active"}
         />
       )}
-      {pages > 1 && (
-        <nav aria-label="Pages" className="flex items-center justify-between text-sm">
-          {view.page > 1 ? (
-            <Link href={href({ ...view, page: view.page - 1 })} className="underline">
-              ← Previous
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted-foreground">
-            Page {view.page} of {pages}
-          </span>
-          {view.page < pages ? (
-            <Link href={href({ ...view, page: view.page + 1 })} className="underline">
-              Next →
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      )}
+      <Pagination page={view.page} pages={pages} href={(page) => href({ ...view, page })} />
     </div>
   );
 }
 
 export default function FollowUpsPage(props: PageProps<"/follow-ups">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Follow-ups</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Follow-ups" />
+      <Suspense fallback={<CardSkeleton />}>
         <FollowUps searchParams={props.searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

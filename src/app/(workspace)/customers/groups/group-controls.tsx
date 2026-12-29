@@ -3,9 +3,11 @@
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { GROUP_NAME_MAX_LENGTH, type CustomerGroup } from "@/modules/crm";
 
 import {
@@ -66,22 +68,21 @@ export function GroupNameForm({ group = null }: { group?: CustomerGroup | null }
 }
 
 export function DeleteGroup({ group }: { group: CustomerGroup }) {
-  const [pending, startTransition] = useTransition();
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={pending}
-      onClick={() => {
-        if (!window.confirm(`Delete the group “${group.name}”? Its customers stay.`)) return;
-        startTransition(async () => {
-          const result = await deleteGroupAction(group.id);
-          if (!result.ok) toast.error(result.error.message);
-        });
+    <ConfirmDialog
+      trigger={
+        <Button variant="outline" size="sm">
+          Delete group
+        </Button>
+      }
+      title={`Delete the group “${group.name}”?`}
+      description="Its customers stay."
+      confirmLabel="Delete"
+      onConfirm={async () => {
+        const result = await deleteGroupAction(group.id);
+        if (!result.ok) toast.error(result.error.message);
       }}
-    >
-      {pending ? "Deleting…" : "Delete group"}
-    </Button>
+    />
   );
 }
 
@@ -154,20 +155,19 @@ export function CustomerGroups({
         </span>
       ))}
       {canChange && others.length > 0 && (
-        <select
+        <NativeSelect
           aria-label="Add to a group"
           value=""
           disabled={pending}
           onChange={(e) => e.target.value && change(e.target.value, "add")}
-          className="h-8 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
         >
-          <option value="">Add to a group…</option>
+          <NativeSelectOption value="">Add to a group…</NativeSelectOption>
           {others.map((g) => (
-            <option key={g.id} value={g.id}>
+            <NativeSelectOption key={g.id} value={g.id}>
               {g.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       )}
     </div>
   );

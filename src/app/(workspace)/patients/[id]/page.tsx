@@ -4,7 +4,10 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { describeAge } from "@/modules/clinic";
 import { findPatient, getPatientVisits } from "@/modules/clinic/server";
@@ -46,68 +49,57 @@ async function PatientDetails({ params, searchParams }: PageProps<"/patients/[id
 
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{patient.fullName}</h1>
-        <p className="text-sm">
-          Patient no. <span className="font-mono">{patient.patientNumber}</span>
-        </p>
-        {about.length > 0 && <p className="text-sm text-muted-foreground">{about.join(" · ")}</p>}
-        <Link href={`/customers/${id}`} className="text-sm underline underline-offset-4">
-          Open their customer page to change their name, phone or date of birth
-        </Link>
-      </div>
+      <PageHeader
+        title={patient.fullName}
+        breadcrumbs={[{ label: "Patients", href: "/patients" }]}
+        description={
+          <>
+            <span className="block text-foreground">
+              Patient no. <span className="font-mono">{patient.patientNumber}</span>
+            </span>
+            {about.length > 0 && <span className="block">{about.join(" · ")}</span>}
+            <Link href={`/customers/${id}`} className="underline underline-offset-4">
+              Open their customer page to change their name, phone or date of birth
+            </Link>
+          </>
+        }
+        actions={
+          active &&
+          ctx.permissions.has("clinic.patient.delete") && (
+            <RemovePatient id={id} name={patient.fullName} />
+          )
+        }
+      />
       {(await searchParams).registered === "1" && (
         <p role="status" className="text-sm text-success">
           Patient registered.
         </p>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Visits</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <VisitHistory
-            tenantId={ctx.tenant.id}
-            patientId={id}
-            initial={visits}
-            currency={currency}
-            timeZone={timeZone}
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Registration</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <PatientForm
-            target={{ kind: "patient", patient }}
-            disabled={!active || !ctx.permissions.has("clinic.patient.update")}
-          />
-        </CardContent>
-      </Card>
-      {active && ctx.permissions.has("clinic.patient.delete") && (
-        <div>
-          <RemovePatient id={id} name={patient.fullName} />
-        </div>
-      )}
+      <SectionCard title="Visits">
+        <VisitHistory
+          tenantId={ctx.tenant.id}
+          patientId={id}
+          initial={visits}
+          currency={currency}
+          timeZone={timeZone}
+        />
+      </SectionCard>
+      <SectionCard title="Registration">
+        <PatientForm
+          target={{ kind: "patient", patient }}
+          disabled={!active || !ctx.permissions.has("clinic.patient.update")}
+        />
+      </SectionCard>
     </>
   );
 }
 
 export default function PatientPage(props: PageProps<"/patients/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/patients" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Patients
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <PatientDetails {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

@@ -107,18 +107,18 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
   };
 
   return (
-    <div className="max-h-[calc(100vh-13rem)] overflow-auto rounded-lg border">
+    <div className="max-h-[calc(100dvh-14rem)] min-h-80 overflow-auto rounded-xl border bg-card">
       <div
         role="region"
         aria-label="Appointments"
         className="grid min-w-fit"
         style={{ gridTemplateColumns: `3.5rem repeat(${columns.length}, minmax(8.5rem, 1fr))` }}
       >
-        <div className="sticky top-0 left-0 z-30 border-b bg-background" />
+        <div className="sticky top-0 left-0 z-30 border-b bg-card" />
         {columns.map((c) => (
           <div
             key={c.key}
-            className="sticky top-0 z-20 truncate border-b border-l bg-background px-2 py-1.5 text-sm font-medium"
+            className="sticky top-0 z-20 truncate border-b border-l bg-card px-2 py-1.5 text-sm font-medium"
           >
             {c.label}
             {c.sublabel && (
@@ -127,7 +127,7 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
           </div>
         ))}
 
-        <div aria-hidden className="sticky left-0 z-10 bg-background" style={{ height }}>
+        <div aria-hidden className="sticky left-0 z-10 bg-card" style={{ height }}>
           {hours.map((m) => (
             <span
               key={m}
@@ -154,7 +154,7 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
               <div
                 key={`${s.start}-${s.end}`}
                 aria-hidden
-                className="absolute inset-x-0 bg-background"
+                className="absolute inset-x-0 bg-card"
                 style={{
                   top: y(Math.max(s.start, range.start)),
                   height:
@@ -230,7 +230,7 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
                   <span className="truncate font-medium">
                     <span className="tabular-nums">{minutesLabel(item.start)}</span> {item.title}
                     {online && (
-                      <span className="ml-1 rounded-sm bg-background/70 px-1 text-[10px] font-normal tracking-wide uppercase">
+                      <span className="ml-1 rounded-sm bg-card/70 px-1 text-[10px] font-normal tracking-wide uppercase">
                         Online
                       </span>
                     )}
