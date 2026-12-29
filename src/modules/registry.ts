@@ -347,6 +347,12 @@ const registry: Registry = {
     release: "CR",
     requires: ["platform", "core", "appointments", "notifications"],
     optional: ["crm", "reporting", "inventory"],
+    // Consultation types use the services catalogue's permissions.
+    permissions: permissionsOf("clinic", {
+      patient: "VCUD", // registration details only: nothing medical
+    }),
+    navTitle: "Clinic",
+    nav: [{ label: "Patients", href: "/patients", permission: "clinic.patient.view" }],
   }),
   clinic_records: mod("clinic_records", {
     name: "Clinical Records",

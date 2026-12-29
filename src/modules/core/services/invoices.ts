@@ -174,6 +174,8 @@ export interface Invoice extends InvoiceSummary {
   supply: "intra" | "inter" | null;
   placeOfSupply: string | null;
   buyerGstin: string | null;
+  /** The buyer's patient number, for a clinic's patient (Task 11.4). */
+  patientNumber: string | null;
   billTo: InvoiceParty;
   seller: InvoiceSeller;
   taxRounding: "line" | "invoice";
@@ -295,6 +297,7 @@ export async function getInvoice(client: Client, tenantId: string, id: string): 
     supply: data.supply as Invoice["supply"],
     placeOfSupply: data.place_of_supply,
     buyerGstin: data.buyer_gstin,
+    patientNumber: data.patient_number,
     billTo: (data.bill_to ?? {}) as InvoiceParty,
     seller: {
       legalName: seller.legal_name as string | undefined,

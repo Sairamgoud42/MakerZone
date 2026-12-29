@@ -3,6 +3,8 @@ import "server-only";
 
 export {
   createCustomer,
+  customerColumns,
+  customerError,
   deleteCustomer,
   getCustomer,
   searchCustomers,

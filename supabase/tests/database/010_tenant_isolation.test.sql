@@ -197,6 +197,11 @@ begin
                                          base, rate_type, rate, amount)
   select p_tenant, v_branch, p_tenant, it.invoice_id, it.id, 'earned', '2027-01-04', 100, 'percent', 10, 10
   from public.invoice_items it where it.tenant_id = p_tenant limit 1;
+  -- Clinic (11.4): a kind of consultation, a patient and the counter.
+  insert into public.consultation_types (tenant_id, service_id, kind) values (p_tenant, p_tenant, 'new');
+  insert into public.clinic_patients (tenant_id, customer_id, patient_number)
+  select p_tenant, c.id, 'P-00001' from public.customers c where c.tenant_id = p_tenant limit 1;
+  insert into public.clinic_patient_counters (tenant_id, last_number) values (p_tenant, 1);
 end;
 $$;
 

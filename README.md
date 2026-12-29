@@ -852,6 +852,29 @@ What each person earns on what they do and sell (FR-SAL-04). Needs the Salon Man
 - **Not yet:** paying commission out, adjusting an entry by hand, targets or slabs, sharing one line between two people, and commission on products.
 - **Storage:** `commission_rules`, and the append-only ledger `commission_entries`, which keeps the rate it was earned at. Written by the trigger `commissions` on `invoices`, and by `apply_membership_lines` at the end of `create_invoice` for bills of 0, which are paid as soon as they are made (pgTAP 085).
 
+### Clinic: patients and consultations (Task 11.4)
+
+Patients, their visits and consultation types for clinics (FR-CLN-01 to 04). Needs the Clinic Management module. **Administrative data only:** no diagnosis, treatment notes or prescriptions; those wait for a separate Clinical Records module. Code: `src/modules/clinic`. Pages: `/patients` (**Patients** in the sidebar), `/patients/new`, `/patients/{id}`, `/services/consultation-types`.
+
+| Endpoint                                                    | Does                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/patients?q=&page=`                             | by patient number, name or phone; newest first without `q`                                                                                                                                                                                                           |
+| `POST /api/v1/patients`                                     | `{ customerId }` for a customer, or `{ customer: {…} }` for someone new, plus `patientNumber?`, `bloodGroup?`, `emergencyContactName?`, `emergencyContactPhone?`, `emergencyContactRelation?`; 201. Already registered, a number in use or a duplicate customer: 409 |
+| `GET` / `PATCH` / `DELETE /api/v1/patients/{id}`            | read, change, or undo the registration (204; the customer stays)                                                                                                                                                                                                     |
+| `GET /api/v1/patients/{id}/visits?before=&beforeId=&limit=` | appointments with their bills, and bills made without one, latest first                                                                                                                                                                                              |
+| `GET /api/v1/consultation-types`                            | the services that are consultations, and their kind                                                                                                                                                                                                                  |
+| `PUT /api/v1/consultation-types/{serviceId}`                | `{ kind: "new" \| "follow_up" \| "procedure" \| null }`; null: not a consultation                                                                                                                                                                                    |
+
+- **A patient is a customer:** `{id}` is the customer's id. Name, phone, gender, date of birth and address are the customer's and are changed there. Someone new is added as a customer and registered together, or not at all.
+- **Patient numbers:** `P-00001`, `P-00002`, … per business, or typed in (up to 20 letters, digits, `/`, `_`, `-`). A number given out is never given again, even after a registration is removed.
+- **Consultation types:** a service of the catalogue marked as a new visit, follow-up or procedure. Duration, fee, tax, doctors and rooms are the service's, so booking and billing need nothing more.
+- **Bills:** a patient's bills keep the number they had when billed, shown on the invoice and its PDF.
+- **Visits:** worked out from appointments and bills, only in the branches where the caller may see each.
+- **Who:** `clinic.patient.view` / `create` / `update` for Owner, Admin, Branch Manager and Staff; `delete` for Owner and Admin. Accountants, sales and inventory staff see no patients. Consultation types: `core.service.view`, and `core.service.update` with all branches to change.
+- **Audit:** says which details changed, never what they were.
+- **Not yet:** a free or cheaper follow-up within some days, a second person sharing a customer's phone number, importing or exporting patients.
+- **Storage:** `clinic_patients`, `consultation_types`, `clinic_patient_counters` (internal), and `invoices.patient_number`, set by the trigger `patient_number` (pgTAP 086).
+
 ## Staff and services
 
 Which staff perform which services (FR-APT-01, FR-APT-02), each optionally with their own duration and price. Needs the Appointments module. Code: `src/modules/appointments` (`staff-services.ts`, `services/staff-services.ts`). Pages: a **Services** card on `/staff/{id}` and a **Performed by** card on `/services/{id}` (one shared table: tick, and fill in a duration or price only where it differs).

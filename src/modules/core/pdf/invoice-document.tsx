@@ -402,6 +402,7 @@ export function InvoiceDocument({
           <View style={s.billTo}>
             <Text style={s.caption}>BILL TO</Text>
             <Text style={s.bold}>{buyer.name ?? "Walk-in customer"}</Text>
+            {invoice.patientNumber ? <Text>Patient no. {invoice.patientNumber}</Text> : null}
             {addressLines(buyer.address).map((line) => (
               <Text key={line}>{line}</Text>
             ))}
