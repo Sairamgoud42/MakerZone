@@ -512,6 +512,179 @@ export type Database = {
           },
         ];
       };
+      commission_entries: {
+        Row: {
+          amount: number;
+          base: number;
+          branch_id: string;
+          created_at: string;
+          created_by: string | null;
+          entry: string;
+          entry_date: string;
+          id: string;
+          invoice_id: string;
+          invoice_item_id: string;
+          rate: number;
+          rate_type: string;
+          reverses_id: string | null;
+          staff_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          base: number;
+          branch_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          entry: string;
+          entry_date: string;
+          id?: string;
+          invoice_id: string;
+          invoice_item_id: string;
+          rate: number;
+          rate_type: string;
+          reverses_id?: string | null;
+          staff_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          amount?: number;
+          base?: number;
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          entry?: string;
+          entry_date?: string;
+          id?: string;
+          invoice_id?: string;
+          invoice_item_id?: string;
+          rate?: number;
+          rate_type?: string;
+          reverses_id?: string | null;
+          staff_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "commission_entries_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_entries_invoice_fkey";
+            columns: ["tenant_id", "invoice_id"];
+            isOneToOne: false;
+            referencedRelation: "invoices";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_entries_invoice_item_fkey";
+            columns: ["tenant_id", "invoice_item_id"];
+            isOneToOne: false;
+            referencedRelation: "invoice_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_entries_reverses_fkey";
+            columns: ["tenant_id", "reverses_id"];
+            isOneToOne: true;
+            referencedRelation: "commission_entries";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_entries_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_entries_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      commission_rules: {
+        Row: {
+          applies_to: string;
+          category_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          rate: number;
+          rate_type: string;
+          service_id: string | null;
+          staff_id: string | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          applies_to: string;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          rate: number;
+          rate_type: string;
+          service_id?: string | null;
+          staff_id?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          applies_to?: string;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          rate?: number;
+          rate_type?: string;
+          service_id?: string | null;
+          staff_id?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "commission_rules_category_fkey";
+            columns: ["tenant_id", "category_id"];
+            isOneToOne: false;
+            referencedRelation: "service_categories";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_rules_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: false;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_rules_staff_fkey";
+            columns: ["tenant_id", "staff_id"];
+            isOneToOne: false;
+            referencedRelation: "staff";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "commission_rules_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_login_codes: {
         Row: {
           attempts: number;
@@ -5169,6 +5342,7 @@ export type Database = {
         Returns: string;
       };
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
+      create_commission_rule: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_customer: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_customer_note: {
         Args: { p_customer_id: string; p_note: Json; p_tenant_id: string };
@@ -5257,6 +5431,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      delete_commission_rule: { Args: { p_rule_id: string }; Returns: undefined };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       delete_customer_note: {
         Args: { p_customer_id: string; p_note_id: string; p_tenant_id: string };
@@ -5408,6 +5583,18 @@ export type Database = {
         };
         Returns: string;
       };
+      record_commission_export: {
+        Args: {
+          p_branch_id?: string;
+          p_format: string;
+          p_from: string;
+          p_rows: number;
+          p_staff_id?: string;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: undefined;
+      };
       record_deposit_refund: {
         Args: { p_deposit_id: string; p_payment_id: string; p_refund_id: string };
         Returns: undefined;
@@ -5468,6 +5655,17 @@ export type Database = {
           p_branch_id?: string;
           p_from: string;
           p_interval?: string;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: Json;
+      };
+      report_commissions: {
+        Args: {
+          p_branch_id?: string;
+          p_from: string;
+          p_limit?: number;
+          p_staff_id?: string;
           p_tenant_id: string;
           p_to: string;
         };
@@ -5630,6 +5828,7 @@ export type Database = {
         Args: { p_branch_id: string; p_changes: Json };
         Returns: undefined;
       };
+      update_commission_rule: { Args: { p_changes: Json; p_rule_id: string }; Returns: undefined };
       update_customer: {
         Args: { p_changes: Json; p_customer_id: string };
         Returns: undefined;

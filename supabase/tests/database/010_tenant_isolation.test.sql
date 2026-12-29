@@ -191,6 +191,12 @@ begin
                                              invoice_id, invoice_item_id)
   select p_tenant, p_tenant, i.branch_id, 'redeemed', p_tenant, 1, i.id, cm.invoice_item_id
   from public.customer_memberships cm join public.invoices i on i.id = cm.invoice_id where cm.id = p_tenant;
+  -- Commissions (11.3): a rule, and what it earned.
+  insert into public.commission_rules (tenant_id, applies_to, rate_type, rate) values (p_tenant, 'services', 'percent', 10);
+  insert into public.commission_entries (tenant_id, branch_id, staff_id, invoice_id, invoice_item_id, entry, entry_date,
+                                         base, rate_type, rate, amount)
+  select p_tenant, v_branch, p_tenant, it.invoice_id, it.id, 'earned', '2027-01-04', 100, 'percent', 10, 10
+  from public.invoice_items it where it.tenant_id = p_tenant limit 1;
 end;
 $$;
 

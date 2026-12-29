@@ -334,6 +334,12 @@ const registry: Registry = {
     release: "CR",
     requires: ["platform", "core", "appointments", "notifications"],
     optional: ["crm", "reporting", "inventory"],
+    // Packages and memberships use the services catalogue's permissions.
+    permissions: permissionsOf("salon", {
+      commission: "VEM", // what staff earned (pay data), and the rules
+    }),
+    navTitle: "Salon",
+    nav: [{ label: "Commissions", href: "/commissions", permission: "salon.commission.view" }],
   }),
   clinic: mod("clinic", {
     name: "Clinic Management",

@@ -68,6 +68,13 @@ describe("ROLE_TEMPLATES", () => {
     expect(has(byKey("sales_executive"), "reporting.report.export")).toBe(false); // "V (sales)"
   });
 
+  it("show staff only their own commission, and leave its rules to the Owner and Admin", () => {
+    expect(has(byKey("staff"), "salon.commission.view", "own")).toBe(true);
+    expect(has(byKey("staff"), "salon.commission.view", "all")).toBe(false);
+    const managing = ROLE_TEMPLATES.filter((t) => has(t, "salon.commission.manage"));
+    expect(managing.map((t) => t.key)).toEqual(["owner", "business_admin"]);
+  });
+
   it("only Owner and Business Admin can see audit logs", () => {
     const withAudit = ROLE_TEMPLATES.filter((t) => has(t, "business_admin.audit_log.view"));
     expect(withAudit.map((t) => t.key)).toEqual(["owner", "business_admin"]);
@@ -119,10 +126,10 @@ describe("actionsFromLetters", () => {
 });
 
 describe("registry permissions", () => {
-  it("cover every resource row of the §15.2 matrix (28 resources, 108 permissions)", () => {
+  it("cover every resource row of the §15.2 matrix (29 resources, 111 permissions)", () => {
     const all = Object.values(moduleRegistry).flatMap((m) => m.permissions as readonly string[]);
     const resources = new Set(all.map((p) => p.split(".").slice(0, 2).join(".")));
-    expect(resources.size).toBe(28);
-    expect(all).toHaveLength(108);
+    expect(resources.size).toBe(29);
+    expect(all).toHaveLength(111);
   });
 });

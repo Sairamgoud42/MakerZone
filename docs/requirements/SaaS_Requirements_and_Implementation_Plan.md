@@ -931,6 +931,7 @@ Legend: **V** view · **C** create · **U** update · **D** delete · **E** expo
 | Purchase orders / suppliers | VCUDEA | VCUDEA | VC(B) | — | VEA | VCUDE | — |
 | Orders (sales / online) | VCUDE | VCUDE | VCU(B) | VCU(B) | VE | V | VCUE |
 | Reports | VE | VE | VE(B) | — | VE | VE (inventory) | V (sales) |
+| Staff commissions (Salon) | VEM | VEM | VE(B) | V(own) | VE | — | — |
 | Audit logs | V | V | — | — | — | — | — |
 | Import / export jobs | VCE | VCE | VC(B) | — | E | VCE | VC |
 | Integrations & API keys | VCUDM | VCUD | — | — | — | — | — |
