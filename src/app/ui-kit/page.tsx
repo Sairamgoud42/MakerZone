@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/table";
 import { brandStyle } from "@/lib/theme/brand";
 
-import { AccountStatus } from "../_components/account-status";
+import { AccountMenu } from "../_components/account-status";
 import { ToastDemo } from "../_components/toast-demo";
 import { ConfirmDemo } from "./kit-demos";
 
@@ -70,7 +70,7 @@ export default function Home() {
           <>
             {/* Reads the session: streams in, the rest of the page stays static. */}
             <Suspense fallback={null}>
-              <AccountStatus />
+              <AccountMenu />
             </Suspense>
             <ThemeToggle />
           </>

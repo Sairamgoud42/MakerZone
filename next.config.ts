@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Development only: bottom left is where the sidebar's collapse button is.
+  devIndicators: { position: "bottom-right" },
   // Loaded by Node at run time, not bundled (src/services/spreadsheets).
   serverExternalPackages: ["exceljs"],
   // Fonts the PDF adapter reads from disk (src/services/pdf), for each route that renders PDFs.

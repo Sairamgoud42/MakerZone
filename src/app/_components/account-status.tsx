@@ -1,8 +1,10 @@
-// Signed-in email, the business/branch switcher and sign-out buttons, or a
-// sign-in link. Reads the session and cookies, so it must render inside
-// <Suspense> (Cache Components).
+// The signed-in parts of the top bar: the business / branch switcher and the
+// account menu (or a sign-in link). They read the session and cookies, so they
+// must render inside <Suspense> (Cache Components).
 import Link from "next/link";
+import { cache } from "react";
 
+import { UserMenu } from "@/components/layouts/user-menu";
 import { Button } from "@/components/ui/button";
 import { logger } from "@/lib/logger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -11,19 +13,11 @@ import { loadWorkspaceContext, readActiveContextCookies } from "@/modules/tenant
 import { signOutAllFormAction, signOutFormAction } from "../(auth)/actions";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
-export async function AccountStatus() {
+/** Once per request: the switcher and the menu share it. Null when signed out. */
+const loadAccount = cache(async () => {
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getClaims();
-  const email = data?.claims.email as string | undefined;
-
-  if (!data?.claims) {
-    return (
-      <Button asChild variant="outline" size="sm">
-        <Link href="/login">Sign in</Link>
-      </Button>
-    );
-  }
-
+  if (!data?.claims) return null;
   // The header still renders if the workspaces cannot be loaded.
   const context = await loadWorkspaceContext(supabase, await readActiveContextCookies()).catch(
     (err: unknown) => {
@@ -31,39 +25,44 @@ export async function AccountStatus() {
       return null;
     },
   );
+  return { email: data.claims.email as string | undefined, context };
+});
 
+export async function AccountSwitcher() {
+  const account = await loadAccount();
+  if (!account?.context) return null;
+  const { active, workspaces } = account.context;
+  return active ? (
+    <WorkspaceSwitcher workspaces={workspaces} active={active} />
+  ) : (
+    <span className="text-sm text-muted-foreground" data-testid="no-workspace">
+      No business yet
+    </span>
+  );
+}
+
+export async function AccountMenu() {
+  const account = await loadAccount();
+  if (!account) {
+    return (
+      <Button asChild variant="outline" size="sm">
+        <Link href="/login">Sign in</Link>
+      </Button>
+    );
+  }
   return (
-    <div className="flex items-center gap-2 text-sm">
-      {context?.active ? (
-        <WorkspaceSwitcher workspaces={context.workspaces} active={context.active} />
-      ) : context ? (
-        <span className="text-muted-foreground" data-testid="no-workspace">
-          No business yet
-        </span>
-      ) : null}
-      <span className="hidden text-muted-foreground sm:inline" data-testid="signed-in-as">
-        {email}
-      </span>
-      {context?.active && (
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/settings/notifications">Notifications</Link>
-        </Button>
-      )}
-      {context?.active && (
-        <Button asChild variant="ghost" size="sm">
-          <Link href="/settings/security">Security</Link>
-        </Button>
-      )}
-      <form action={signOutFormAction}>
-        <Button type="submit" variant="outline" size="sm">
-          Sign out
-        </Button>
-      </form>
-      <form action={signOutAllFormAction}>
-        <Button type="submit" variant="ghost" size="sm">
-          Sign out everywhere
-        </Button>
-      </form>
-    </div>
+    <UserMenu
+      email={account.email}
+      links={
+        account.context?.active
+          ? [
+              { label: "Notifications", href: "/settings/notifications" },
+              { label: "Security", href: "/settings/security" },
+            ]
+          : []
+      }
+      signOut={signOutFormAction}
+      signOutEverywhere={signOutAllFormAction}
+    />
   );
 }

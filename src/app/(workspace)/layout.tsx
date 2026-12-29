@@ -1,45 +1,66 @@
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { AppShell } from "@/components/layouts/app-shell";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Skeleton } from "@/components/ui/skeleton";
 
-import { AccountStatus } from "../_components/account-status";
+import { AccountMenu, AccountSwitcher } from "../_components/account-status";
 import { UsageBanner } from "./_components/usage-banner";
-import { WorkspaceNav } from "./_components/workspace-nav";
+import { WorkspaceMobileNav, WorkspaceNav, WorkspaceTools } from "./_components/workspace-nav";
 
 /**
  * The business workspace (app.<platform>): sidebar navigation that follows the
  * business's modules and the user's permissions, a top bar with the business /
- * branch switcher, and a banner when the business nears or reaches a plan
- * limit. Each page checks access itself.
+ * branch switcher, search and notifications, and a banner when the business
+ * nears or reaches a plan limit. Each page checks access itself.
  */
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
+  const switcher = (
+    <Suspense fallback={null}>
+      <AccountSwitcher />
+    </Suspense>
+  );
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex items-center justify-between gap-4 border-b px-4 py-2 sm:px-6">
-        <Link href="/dashboard" className="font-heading text-lg font-semibold tracking-tight">
-          MakerZone
-        </Link>
-        <div className="flex items-center gap-2">
+    <AppShell
+      home="/dashboard"
+      brand="MakerZone"
+      mobileNav={
+        <Suspense fallback={<span className="size-8 md:hidden" />}>
+          <WorkspaceMobileNav>{switcher}</WorkspaceMobileNav>
+        </Suspense>
+      }
+      start={<div className="ml-2 hidden border-l pl-3 md:block">{switcher}</div>}
+      end={
+        <>
           <Suspense fallback={null}>
-            <AccountStatus />
+            <WorkspaceTools />
           </Suspense>
           <ThemeToggle />
-        </div>
-      </header>
-      <div className="flex flex-1 flex-col md:flex-row">
-        <aside className="border-b px-4 py-3 md:w-56 md:shrink-0 md:border-r md:border-b-0 md:py-6">
-          <Suspense fallback={null}>
-            <WorkspaceNav />
+          <Suspense fallback={<Skeleton className="size-8 rounded-lg" />}>
+            <AccountMenu />
           </Suspense>
-        </aside>
-        <main className="flex min-w-0 flex-1 flex-col">
-          <Suspense fallback={null}>
-            <UsageBanner />
-          </Suspense>
-          {children}
-        </main>
-      </div>
+        </>
+      }
+      sidebar={
+        <Suspense fallback={<NavSkeleton />}>
+          <WorkspaceNav />
+        </Suspense>
+      }
+    >
+      <Suspense fallback={null}>
+        <UsageBanner />
+      </Suspense>
+      {children}
+    </AppShell>
+  );
+}
+
+function NavSkeleton() {
+  return (
+    <div aria-hidden className="flex flex-col gap-3 px-2.5 py-2">
+      {Array.from({ length: 8 }, (_, i) => (
+        <Skeleton key={i} className="h-4 w-full" />
+      ))}
     </div>
   );
 }

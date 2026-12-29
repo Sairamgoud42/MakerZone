@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AppShell } from "@/components/layouts/app-shell";
+import { MobileNav } from "@/components/layouts/mobile-nav";
+import { SidebarNav } from "@/components/layouts/sidebar-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 
@@ -12,6 +14,9 @@ export const metadata: Metadata = {
   // The portal is not for search engines.
   robots: { index: false, follow: false },
 };
+
+/** The proxy serves this host's /tenants from /super-admin/tenants. */
+const BASE = "/super-admin";
 
 const NAV = [
   { href: "/", label: "Dashboard" },
@@ -35,35 +40,33 @@ const NAV = [
  * checks access itself (platform admin + MFA), so the shell holds no data.
  */
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
+  const nav = {
+    label: "Admin",
+    groups: [{ key: "admin", title: null, links: NAV }],
+    basePath: BASE,
+  };
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex items-center justify-between gap-4 border-b px-6 py-3">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="font-heading text-lg font-semibold tracking-tight">
-            MakerZone <span className="text-muted-foreground">Admin</span>
-          </Link>
-          <nav aria-label="Admin" className="flex gap-4 text-sm">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="text-muted-foreground hover:text-foreground"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-        <div className="flex items-center gap-2">
+    <AppShell
+      home="/"
+      brand={
+        <>
+          MakerZone <span className="text-muted-foreground">Admin</span>
+        </>
+      }
+      mobileNav={<MobileNav {...nav} />}
+      end={
+        <>
           <form action={signOutFormAction}>
             <Button type="submit" variant="ghost" size="sm">
               Sign out
             </Button>
           </form>
           <ThemeToggle />
-        </div>
-      </header>
-      <main className="flex flex-1 flex-col">{children}</main>
-    </div>
+        </>
+      }
+      sidebar={<SidebarNav {...nav} collapsible />}
+    >
+      {children}
+    </AppShell>
   );
 }

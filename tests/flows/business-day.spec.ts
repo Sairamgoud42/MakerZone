@@ -207,7 +207,8 @@ test("a new business signs up, books, bills, takes payment and sees it in report
   });
 
   await test.step("sign out, and sign in again with the password", async () => {
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.getByRole("button", { name: "Account menu" }).click();
+    await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill(password);
