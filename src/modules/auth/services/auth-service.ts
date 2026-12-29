@@ -19,6 +19,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
 
 import { recordAuthEvent } from "./auth-events";
+import { assertSignInAllowed } from "./sign-in-guard";
 import type {
   EmailOtpType,
   ForgotPasswordInput,
@@ -113,6 +114,8 @@ export async function signIn(
   input: SignInInput,
   meta: RequestMeta = {},
 ): Promise<SignInResult> {
+  // Paused after repeated failures (Task 11.9).
+  await assertSignInAllowed(input.email, meta);
   const { data, error } = await client.auth.signInWithPassword({
     email: input.email,
     password: input.password,

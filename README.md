@@ -248,7 +248,7 @@ It does not authorise anything: routes and actions check access themselves. "Sig
 
 **Auth event log.**
 
-- What is recorded in `audit.auth_events`: logins, failed logins, logouts (this device / everywhere), password reset requests, password changes and email verifications, with IP, user agent and request ID.
+- What is recorded in `audit.auth_events`: logins, failed logins, logouts (this device / everywhere), password reset requests, password changes, email verifications, two-step codes, authenticator changes and lockouts, with IP, user agent and request ID.
 - How it is written: through `public.record_auth_event`, which only `service_role` can call. The server uses `src/lib/supabase/admin.ts`, so browsers cannot forge or flood events.
 - A failed write is logged and never blocks sign-in.
 
@@ -267,6 +267,29 @@ It does not authorise anything: routes and actions check access themselves. "Sig
    - `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
 
    The default links only work in the browser that started the flow.
+
+### Two-step sign-in and sign-in monitoring (Task 11.9)
+
+Business members can turn on an authenticator app (TOTP) for their account, and failed sign-ins pause signing in for a while (§26.1, CR). Code: `src/modules/auth/services/{mfa,sign-in-guard,security}.ts`; `src/app/(auth)/login/mfa/`; `src/app/(workspace)/settings/security/`; migration `20270110090000`.
+
+- **Turning it on:** **`/settings/security`** (the **Security** link in the header). Scan the QR code or type the key, then enter a 6-digit code. Turning it off needs a code from this session (`aal2`). Both are recorded (`mfa_enrolled`, `mfa_removed`).
+- **Signing in:** after the password, anyone with an authenticator goes to **`/login/mfa`** for a code, then on to where they were going. A workspace page opened before the code also goes there.
+- **Enforced in the database,** because a password-only session (`aal1`) could call PostgREST directly:
+  - `app_private.mfa_satisfied()` is true when the session is `aal2`, or the user has no verified authenticator.
+  - Every table authenticated users can reach has a **restrictive** policy `mfa_verified` that requires it (and so does `storage.objects`). So an `aal1` session of someone with an authenticator reads nothing and writes nothing.
+  - `app_private.user_permission_keys` raises `MZ030` for them, so every permission check refuses. The API answers `403 MFA_REQUIRED`.
+  - **New tables must add the policy too.** pgTAP `000_rls_everywhere` fails otherwise:
+
+    ```sql
+    create policy mfa_verified on public.my_table as restrictive for all to authenticated
+      using ((select app_private.mfa_satisfied())) with check ((select app_private.mfa_satisfied()));
+    ```
+
+- **Lockout:** 5 failed sign-ins for an email, or 20 from one IP, within 15 minutes pause signing in for 15 minutes (`SIGN_IN_LOCKOUT`). The count comes from `login_failed` rows in `audit.auth_events` (`login_failures`, service_role only). A refused attempt is logged and recorded as `login_locked`. If the check itself fails, sign-in goes on.
+- **Activity:** the Security page lists your sign-ins, failures, lockouts and authenticator changes over the last 30 days, with IP and browser (`my_sign_in_activity`).
+- **Users page:** a **Two-step sign-in** column shows who has it on (`member_security`, `business_admin.user.view`).
+- **Later (ENT):** a business setting that requires it for every member, and alerts on bursts of failures.
+- **Tests:** pgTAP `091_tenant_mfa` and `000_rls_everywhere`; `tests/integration/tenant-mfa.test.ts` (real TOTP codes); unit and component tests.
 
 ## Creating a business (provisioning)
 

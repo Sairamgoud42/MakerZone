@@ -49,6 +49,11 @@ export async function AccountStatus() {
           <Link href="/settings/notifications">Notifications</Link>
         </Button>
       )}
+      {context?.active && (
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/settings/security">Security</Link>
+        </Button>
+      )}
       <form action={signOutFormAction}>
         <Button type="submit" variant="outline" size="sm">
           Sign out

@@ -24,6 +24,10 @@ export async function requireWorkspacePage(path: string): Promise<RequestContext
     if (isAppError(error) && error.code === "UNAUTHENTICATED") {
       redirect(`/login?next=${encodeURIComponent(path)}`);
     }
+    // An authenticator is set up but this session hasn't given its code (Task 11.9).
+    if (isAppError(error) && error.code === "MFA_REQUIRED") {
+      redirect(`/login/mfa?next=${encodeURIComponent(path)}`);
+    }
     if (isAppError(error) && error.code === "NOT_A_MEMBER") redirect("/onboarding");
     throw error;
   }

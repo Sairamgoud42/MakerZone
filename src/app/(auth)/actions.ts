@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { publicEnv } from "@/lib/env/public";
+import { AppError } from "@/lib/errors";
 import { runAction, safeNextPath, type ActionResult } from "@/lib/http";
 import { requestMetaFromHeaders } from "@/lib/http/request-meta";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -14,13 +15,17 @@ import {
   resetPasswordSchema,
   signInSchema,
   signUpSchema,
+  totpCodeSchema,
 } from "@/modules/auth";
 import {
+  getMfaStatus,
+  needsMfaCode,
   requestPasswordReset,
   signIn,
   signOut,
   signUp,
   updatePassword,
+  verifyTotp,
   type SignOutScope,
   type SignUpResult,
 } from "@/modules/auth/server";
@@ -30,7 +35,25 @@ const meta = async () => requestMetaFromHeaders(await headers());
 export async function loginAction(values: unknown, next?: string): Promise<ActionResult> {
   const result = await runAction("auth.login", async () => {
     const input = signInSchema.parse(values);
-    await signIn(await createSupabaseServerClient(), input, await meta());
+    const client = await createSupabaseServerClient();
+    await signIn(client, input, await meta());
+    // With an authenticator, the code comes next (Task 11.9).
+    return needsMfaCode(await getMfaStatus(client));
+  });
+  if (!result.ok) return result;
+  const target = safeNextPath(next);
+  redirect(result.data ? `/login/mfa?next=${encodeURIComponent(target)}` : target);
+}
+
+/** The authenticator code after the password (Task 11.9); then on to `next`. */
+export async function verifyLoginCodeAction(values: unknown, next?: string): Promise<ActionResult> {
+  const result = await runAction("auth.mfa.verify", async () => {
+    const input = totpCodeSchema.parse(values);
+    const client = await createSupabaseServerClient();
+    const { data } = await client.auth.getClaims();
+    if (!data?.claims.sub) throw new AppError("UNAUTHENTICATED");
+    const email = typeof data.claims.email === "string" ? data.claims.email : undefined;
+    await verifyTotp(client, input, { userId: data.claims.sub, email }, await meta());
     return undefined;
   });
   if (result.ok) redirect(safeNextPath(next));

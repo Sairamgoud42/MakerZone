@@ -11,24 +11,24 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 
 ## Controls
 
-| Control                                                 | Status     | Summary                                                                                                                                  |
-| ------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Secure sessions](#secure-sessions)                     | Partial    | SSR cookies (SameSite=Lax, Secure on Vercel), refreshed in the proxy, sign out everywhere. Not HttpOnly (by design). Session list is CR. |
-| [MFA](#mfa)                                             | Done (MVP) | TOTP, enforced (aal2) for platform admins. Per-tenant enforcement is CR/ENT.                                                             |
-| [Password policy and reset](#password-policy-and-reset) | Partial    | Min 10, letters and digits locally; cloud settings and leaked-password check are actions.                                                |
-| [Login attempt monitoring](#login-attempt-monitoring)   | Partial    | Events recorded in `audit.auth_events`; alerts and lockout are CR.                                                                       |
-| [Rate limiting](#rate-limiting)                         | Partial    | Supabase Auth limits; Vercel WAF rules are an action; API-key limits are ADV.                                                            |
-| [Input validation](#input-validation)                   | Done       | Zod at every boundary, database constraints behind it.                                                                                   |
-| [CSRF](#csrf)                                           | Done       | SameSite cookies, Origin/Fetch-Metadata check in `route()`, strict JSON, Server Actions.                                                 |
-| [XSS](#xss)                                             | Done       | React escaping, CSP on every page, no tenant HTML or CSS.                                                                                |
-| [Secure file uploads](#secure-file-uploads)             | Partial    | Sniffing, size limits, private buckets, 5-minute signed URLs, tenant paths. No image re-encoding yet.                                    |
-| [Secrets](#secrets)                                     | Partial    | Env schema keeps secrets out of `NEXT_PUBLIC_`; rotation runbook written; secret scanning and a tested rotation are open.                |
-| [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                    |
-| [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                |
-| [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                        |
-| [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                       |
-| [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                            |
-| [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                           |
+| Control                                                 | Status     | Summary                                                                                                                                       |
+| ------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Secure sessions](#secure-sessions)                     | Partial    | SSR cookies (SameSite=Lax, Secure on Vercel), refreshed in the proxy, sign out everywhere. Not HttpOnly (by design). Session list is CR.      |
+| [MFA](#mfa)                                             | Done       | TOTP, enforced (aal2) for platform admins; optional for business members and then enforced by the database. Requiring it per business is ENT. |
+| [Password policy and reset](#password-policy-and-reset) | Partial    | Min 10, letters and digits locally; cloud settings and leaked-password check are actions.                                                     |
+| [Login attempt monitoring](#login-attempt-monitoring)   | Done (CR)  | Events in `audit.auth_events`, a 15-minute lockout after repeated failures, and each user's own activity. Alerts are ENT.                     |
+| [Rate limiting](#rate-limiting)                         | Partial    | Supabase Auth limits; Vercel WAF rules are an action; API-key limits are ADV.                                                                 |
+| [Input validation](#input-validation)                   | Done       | Zod at every boundary, database constraints behind it.                                                                                        |
+| [CSRF](#csrf)                                           | Done       | SameSite cookies, Origin/Fetch-Metadata check in `route()`, strict JSON, Server Actions.                                                      |
+| [XSS](#xss)                                             | Done       | React escaping, CSP on every page, no tenant HTML or CSS.                                                                                     |
+| [Secure file uploads](#secure-file-uploads)             | Partial    | Sniffing, size limits, private buckets, 5-minute signed URLs, tenant paths. No image re-encoding yet.                                         |
+| [Secrets](#secrets)                                     | Partial    | Env schema keeps secrets out of `NEXT_PUBLIC_`; rotation runbook written; secret scanning and a tested rotation are open.                     |
+| [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                         |
+| [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                     |
+| [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                             |
+| [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                            |
+| [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                                 |
+| [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                                |
 
 ## Secure sessions
 
@@ -45,8 +45,12 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 - **Platform admins** must pass TOTP before the portal or `/api/v1/admin/*` works.
   - The app checks `aal2` (`getAdminContext`, which returns `403 MFA_REQUIRED`).
   - The database checks it again in `app_private.is_platform_admin()`.
-- **Evidence:** `tests/integration/admin-mfa.test.ts`, `src/modules/saas/services/admin-context.test.ts`, `src/modules/auth/services/mfa.test.ts`.
-- **Later (CR/ENT):** optional MFA for tenant users, and a tenant setting that requires it.
+- **Business members** (Task 11.9) can turn on an authenticator app at `/settings/security`. They then enter a code after the password (`/login/mfa`).
+  - The database enforces it: a restrictive `mfa_verified` policy on every table authenticated users can reach, plus `storage.objects`, and `MZ030` from `user_permission_keys`. A password-only (`aal1`) session reaches nothing, through the API or PostgREST.
+  - pgTAP `000_rls_everywhere` fails for a new table without the policy.
+  - Turning it off needs `aal2`.
+- **Evidence:** `tests/integration/admin-mfa.test.ts`, `tests/integration/tenant-mfa.test.ts`, pgTAP `091_tenant_mfa`, `src/modules/saas/services/admin-context.test.ts`, `src/modules/auth/services/mfa.test.ts`.
+- **Later (ENT):** a business setting that requires it for every member.
 
 ## Password policy and reset
 
@@ -63,7 +67,9 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 ## Login attempt monitoring
 
 - **Done:** sign-ins, failures, sign-outs, MFA verified/failed and other auth events are recorded in `audit.auth_events` (pgTAP `012_auth_events`).
-- **Later (CR):** alerts on bursts of failures, and a temporary lockout or CAPTCHA (Supabase supports Turnstile and hCaptcha).
+- **Lockout** (Task 11.9): 5 failed sign-ins for an email, or 20 from one IP, within 15 minutes pause signing in for 15 minutes (`src/modules/auth/services/sign-in-guard.ts`). Refusals are recorded as `login_locked`. If the check fails, sign-in goes on rather than locking everyone out.
+- **Activity:** each user sees their own sign-ins, failures and lockouts from the last 30 days at `/settings/security`.
+- **Later (ENT):** alerts on bursts of failures, and CAPTCHA (Supabase supports Turnstile and hCaptcha).
 
 ## Rate limiting
 

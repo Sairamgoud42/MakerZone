@@ -38,6 +38,8 @@ const BY_SQLSTATE: Record<string, ErrorCode> = {
   "22P02": "VALIDATION_FAILED", // invalid_text_representation (bad uuid, …)
   "22001": "VALIDATION_FAILED", // string_data_right_truncation
   P0002: "NOT_FOUND", // no_data_found
+  // A member with an authenticator whose session hasn't passed it yet (Task 11.9).
+  MZ030: "MFA_REQUIRED",
 };
 
 /** The constraint named in a Postgres error message, if any. */

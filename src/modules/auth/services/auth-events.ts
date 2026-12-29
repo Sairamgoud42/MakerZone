@@ -13,13 +13,16 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 export type AuthEvent =
   | "login"
   | "login_failed"
+  | "login_locked"
   | "logout"
   | "logout_all"
   | "password_reset_requested"
   | "password_changed"
   | "email_verified"
   | "mfa_verified"
-  | "mfa_failed";
+  | "mfa_failed"
+  | "mfa_enrolled"
+  | "mfa_removed";
 
 export interface AuthEventSubject {
   userId?: string;

@@ -24,6 +24,8 @@ export interface MemberRowData {
   roles: string;
   branches: string;
   lastSignIn: string;
+  /** Uses an authenticator app (Task 11.9); null when not known. */
+  twoStep: boolean | null;
   status: "active" | "suspended";
   isOwner: boolean;
   isSelf: boolean;
@@ -73,6 +75,7 @@ export function MemberRow({
       <td className="px-4 py-2">{member.isOwner ? "Owner" : member.roles}</td>
       <td className="px-4 py-2">{member.branches}</td>
       <td className="px-4 py-2">{member.lastSignIn}</td>
+      <td className="px-4 py-2">{member.twoStep === null ? "—" : member.twoStep ? "On" : "Off"}</td>
       <td className="px-4 py-2 text-right">
         <div className="flex items-center justify-end gap-3">
           {editAccess}
