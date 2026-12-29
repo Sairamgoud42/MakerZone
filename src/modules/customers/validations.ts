@@ -159,5 +159,10 @@ export const listCustomersQuerySchema = z.object({
     (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
     z.uuid({ error: "Choose a tag." }).optional(),
   ),
+  /** Only customers in this group (needs crm.note.view). */
+  groupId: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.uuid({ error: "Choose a group." }).optional(),
+  ),
 });
 export type ListCustomersQuery = z.infer<typeof listCustomersQuerySchema>;

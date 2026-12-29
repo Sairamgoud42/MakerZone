@@ -142,6 +142,7 @@ export async function searchCustomers(
     p_limit: query.pageSize,
     p_offset: (query.page - 1) * query.pageSize,
     p_tag_id: query.tagId,
+    p_group_id: query.groupId,
   });
   if (error) throw customerError(error);
   const parsed = searchResultSchema.safeParse(data);

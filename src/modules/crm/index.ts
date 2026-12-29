@@ -1,6 +1,6 @@
 /**
- * Public API of the crm module: customer notes, tags and history (Task 8.1);
- * follow-ups later (CR).
+ * Public API of the crm module: customer notes, tags and history (Task 8.1),
+ * groups and follow-ups (11.5).
  *
  * This entry is client-safe (schemas, types, helpers). Server code imports the
  * services from "@/modules/crm/server".
@@ -41,3 +41,28 @@ export {
   type TimelineItem,
   type TimelineQuery,
 } from "./history";
+export {
+  GROUP_CHANGE_MAX,
+  GROUP_NAME_MAX_LENGTH,
+  customerGroupSchema,
+  groupMembersSchema,
+  type CustomerGroup,
+  type CustomerGroupInput,
+  type CustomerGroupWithCount,
+  type GroupMembersInput,
+} from "./groups";
+export {
+  FOLLOW_UP_NOTE_MAX_LENGTH,
+  FOLLOW_UP_PAGE_SIZE,
+  FOLLOW_UP_STATUSES,
+  createFollowUpSchema,
+  listFollowUpsQuerySchema,
+  updateFollowUpSchema,
+  type CreateFollowUpInput,
+  type FollowUp,
+  type FollowUpAssignee,
+  type FollowUpPage,
+  type FollowUpStatus,
+  type ListFollowUpsQuery,
+  type UpdateFollowUpInput,
+} from "./follow-ups";

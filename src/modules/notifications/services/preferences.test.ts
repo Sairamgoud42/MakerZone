@@ -137,6 +137,7 @@ describe("your own notifications", () => {
     expect(c.query.eq).toHaveBeenCalledWith("user_id", "u-1");
     expect(prefs.map((p) => p.eventKey)).toEqual([
       "booking.online",
+      "crm.follow_up_due",
       "invitation.accepted",
       "subscription.payment_received",
       "usage.warning",

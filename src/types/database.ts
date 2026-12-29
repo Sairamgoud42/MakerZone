@@ -813,6 +813,92 @@ export type Database = {
           },
         ];
       };
+      customer_group_members: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          customer_id: string;
+          group_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          customer_id: string;
+          group_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          customer_id?: string;
+          group_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_group_members_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_group_members_group_fkey";
+            columns: ["tenant_id", "group_id"];
+            isOneToOne: false;
+            referencedRelation: "customer_groups";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_group_members_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      customer_groups: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          name: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_groups_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_login_codes: {
         Row: {
           attempts: number;
@@ -1627,6 +1713,87 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "files_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      follow_ups: {
+        Row: {
+          assigned_to: string;
+          closed_at: string | null;
+          closed_by: string | null;
+          created_at: string;
+          created_by: string | null;
+          customer_id: string;
+          due_at: string;
+          id: string;
+          note: string;
+          notification_id: string | null;
+          status: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_to: string;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id: string;
+          due_at: string;
+          id?: string;
+          note: string;
+          notification_id?: string | null;
+          status?: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          assigned_to?: string;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id?: string;
+          due_at?: string;
+          id?: string;
+          note?: string;
+          notification_id?: string | null;
+          status?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "follow_ups_assignee_fkey";
+            columns: ["tenant_id", "assigned_to"];
+            isOneToOne: false;
+            referencedRelation: "tenant_users";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "follow_ups_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "follow_ups_notification_fkey";
+            columns: ["tenant_id", "notification_id"];
+            isOneToOne: false;
+            referencedRelation: "notifications";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "follow_ups_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -5437,6 +5604,7 @@ export type Database = {
         Returns: undefined;
       };
       cancel_subscription: { Args: { p_tenant_id: string }; Returns: Json };
+      change_customer_group_members: { Args: { p_add?: string[]; p_group_id: string; p_remove?: string[]; p_tenant_id: string }; Returns: number };
       charge_message: { Args: { p_notification_id: string }; Returns: Json };
       check_usage_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
       claim_notifications: {
@@ -5475,10 +5643,12 @@ export type Database = {
       create_branch: { Args: { p_branch: Json; p_tenant_id: string }; Returns: string };
       create_commission_rule: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_customer: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_customer_group: { Args: { p_name: string; p_tenant_id: string }; Returns: string };
       create_customer_note: {
         Args: { p_customer_id: string; p_note: Json; p_tenant_id: string };
         Returns: string;
       };
+      create_follow_up: { Args: { p_customer_id: string; p_data: Json; p_tenant_id: string }; Returns: string };
       create_holiday: { Args: { p_holiday: Json; p_tenant_id: string }; Returns: string };
       create_import_job: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {
@@ -5564,6 +5734,7 @@ export type Database = {
       };
       delete_commission_rule: { Args: { p_rule_id: string }; Returns: undefined };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
+      delete_customer_group: { Args: { p_group_id: string; p_tenant_id: string }; Returns: undefined };
       delete_customer_note: {
         Args: { p_customer_id: string; p_note_id: string; p_tenant_id: string };
         Returns: undefined;
@@ -5632,6 +5803,8 @@ export type Database = {
         Args: { p_customer_id: string; p_usable?: boolean };
         Returns: Json;
       };
+      list_follow_up_assignees: { Args: { p_tenant_id: string }; Returns: Json };
+      list_follow_ups: { Args: { p_assigned_to?: string; p_customer_id?: string; p_limit?: number; p_offset?: number; p_open?: boolean; p_tenant_id: string }; Returns: Json };
       list_members: {
         Args: { p_include_removed?: boolean; p_tenant_id: string };
         Returns: Json;
@@ -5789,6 +5962,7 @@ export type Database = {
         Returns: undefined;
       };
       remove_file: { Args: { p_file_id: string }; Returns: undefined };
+      rename_customer_group: { Args: { p_group_id: string; p_name: string; p_tenant_id: string }; Returns: undefined };
       rename_tag: {
         Args: { p_name: string; p_tag_id: string; p_tenant_id: string };
         Returns: undefined;
@@ -5885,6 +6059,7 @@ export type Database = {
       };
       search_customers: {
         Args: {
+          p_group_id?: string;
           p_limit?: number;
           p_offset?: number;
           p_query?: string;
@@ -5992,6 +6167,7 @@ export type Database = {
         Args: { p_changes: Json; p_tenant_id: string };
         Returns: undefined;
       };
+      update_follow_up: { Args: { p_changes: Json; p_follow_up_id: string; p_tenant_id: string }; Returns: undefined };
       update_holiday: { Args: { p_changes: Json; p_holiday_id: string }; Returns: undefined };
       update_member_access: {
         Args: {

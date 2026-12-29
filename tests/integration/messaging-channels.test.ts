@@ -126,6 +126,7 @@ describe.skipIf(!INTEGRATION)("messaging channels and preferences", () => {
     const keys = (before.json.data as { eventKey: string }[]).map((e) => e.eventKey);
     expect(keys).toEqual([
       "booking.online",
+      "crm.follow_up_due",
       "invitation.accepted",
       "subscription.payment_received",
       "usage.warning",
