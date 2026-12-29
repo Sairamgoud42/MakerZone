@@ -15,7 +15,7 @@ import {
   type TenantDetail,
 } from "@/modules/saas/server";
 
-import { StatusBadge } from "../../_components/status-badge";
+import { TenantStatusBadge } from "../../_components/status-badge";
 import { dateTime, humanise } from "../../_lib/format";
 import { requireAdminPage } from "../../_lib/require-admin";
 import { CreditsPanel } from "./credits-panel";
@@ -72,7 +72,7 @@ function Detail({
             {t.tenant.display_name}
           </h1>
           <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-            <StatusBadge status={t.tenant.status} />
+            <TenantStatusBadge status={t.tenant.status} />
             <span>since {dateTime.format(new Date(t.tenant.status_changed_at))}</span>
           </div>
         </div>

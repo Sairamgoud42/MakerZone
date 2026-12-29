@@ -140,9 +140,12 @@ ESLint blocks direct `process.env` reads in `src/` outside `src/lib/env/`. To ad
 ## UI & theming
 
 - **Components:** [shadcn/ui](https://ui.shadcn.com) on Radix (style `radix-nova`), generated into `src/components/ui/`. Add more with `pnpm dlx shadcn@latest add <name>`. Treat them as our own code.
-- **Colours:** use the semantic Tailwind tokens (`bg-background`, `text-muted-foreground`, `bg-primary` …), never raw colours like `bg-zinc-900`, so light/dark and tenant branding work everywhere. Tokens live in `src/app/globals.css`.
+- **Colours:** use the semantic Tailwind tokens (`bg-background`, `text-muted-foreground`, `bg-primary` …), never raw colours like `bg-zinc-900`, so light/dark and tenant branding work everywhere. Tokens live in `src/app/globals.css`: zinc neutrals, with cards (`bg-card`) above a slightly darker page.
+- **Status colours:** `success`, `warning`, `info` and `destructive`. One token does the text, icon, tint (`bg-success/10`) and border (`border-success/40`), readable in both themes. Always with an icon or words. The focus ring (`--ring`) is not the tenant's colour, so a pale brand can't hide it.
+- **Type:** Inter for text and headings, Geist Mono for codes (`next/font`, self-hosted).
+- **Shared page parts** (`src/components/shared/`): `PageContainer` (one width scale), `PageHeader` (title, description, breadcrumbs, actions), `StatCard`, `StatusBadge`, `SearchInput`, `Pagination` (page in the URL), `EmptyState`, `TableSkeleton` / `CardSkeleton`, `ConfirmDialog`. Tables use `src/components/ui/table.tsx` and plain selects `NativeSelect`. See them all at `/ui-kit`.
 - **Dark mode:** `next-themes` (light / dark / system) via `ThemeProvider` in the root layout; `ThemeToggle` switches it.
-- **Tenant branding:** `--primary` follows `--brand`. Wrap tenant-facing UI in `style={brandStyle(branding.primaryColour)}` (`src/lib/theme/brand.ts`). It validates the hex colour and picks readable text; invalid values fall back to the platform default.
+- **Tenant branding:** `--primary` follows `--brand`. Wrap tenant-facing UI in `style={brandStyle(branding.primaryColour)}` (`src/lib/theme/brand.ts`). It sets `--brand` and points `--primary` at it for that subtree, validates the hex colour and picks readable text; invalid values fall back to the platform default.
 - **Toasts:** `import { toast } from "sonner"` (the `<Toaster />` is already in the root layout).
 
 ## Project structure

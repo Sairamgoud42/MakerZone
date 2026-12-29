@@ -3,6 +3,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 
+import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/http/action-result";
 import {
@@ -24,11 +25,11 @@ export interface LeaveItem {
   isOwn: boolean;
 }
 
-const STATUS_CLASS: Record<StaffLeave["status"], string> = {
-  requested: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  approved: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  rejected: "bg-muted text-muted-foreground",
-  cancelled: "bg-muted text-muted-foreground",
+const STATUS_TONE: Record<StaffLeave["status"], StatusTone> = {
+  requested: "warning",
+  approved: "success",
+  rejected: "neutral",
+  cancelled: "neutral",
 };
 
 const DONE: Record<LeaveStatusInput["status"], string> = {
@@ -87,9 +88,9 @@ export function LeaveList({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_CLASS[leave.status]}`}>
+              <StatusBadge tone={STATUS_TONE[leave.status]}>
                 {LEAVE_STATUS_LABEL[leave.status]}
-              </span>
+              </StatusBadge>
               {canDecideThis && (
                 <>
                   <Button size="sm" disabled={pending} onClick={() => act(leave, "approved")}>

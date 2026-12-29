@@ -11,7 +11,7 @@ const STATUS_LABEL = { done: "done", skipped: "skipped", todo: "to do" } as cons
 
 function StatusIcon({ status }: { status: ChecklistItem["status"] }) {
   if (status === "done") {
-    return <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />;
+    return <CircleCheck aria-hidden className="size-4 text-success" />;
   }
   if (status === "skipped") {
     return <CircleDashed aria-hidden className="size-4 text-muted-foreground" />;

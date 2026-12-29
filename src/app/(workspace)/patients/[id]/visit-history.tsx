@@ -110,7 +110,7 @@ function Bill({ visit, currency }: { visit: Visit; currency: string }) {
   const { bill } = visit;
   if (!bill) {
     return visit.kind === "appointment" && visit.status === "completed" && visit.seesBills ? (
-      <p className="text-amber-700 dark:text-amber-400">Not billed</p>
+      <p className="text-warning">Not billed</p>
     ) : null;
   }
   return (

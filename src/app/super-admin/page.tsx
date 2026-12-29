@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { StatCard } from "@/components/shared/stat-card";
 import { getAdminDashboard } from "@/modules/saas/server";
 
 import { SignupsChart } from "./_components/signups-chart";
-import { StatTile } from "./_components/stat-tile";
 import { requireAdminPage } from "./_lib/require-admin";
 
 const rupees = new Intl.NumberFormat("en-IN", {
@@ -36,25 +36,25 @@ async function Dashboard() {
           Businesses
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatTile
+          <StatCard
             label="Businesses"
             value={number.format(d.businesses.total)}
-            detail={`${d.businesses.active} active · ${d.businesses.suspended} suspended`}
+            note={`${d.businesses.active} active · ${d.businesses.suspended} suspended`}
           />
-          <StatTile
+          <StatCard
             label="On a trial"
             value={number.format(d.subscriptions.trialing)}
-            detail={`${d.subscriptions.trialsEnding7d} ending within 7 days`}
+            note={`${d.subscriptions.trialsEnding7d} ending within 7 days`}
           />
-          <StatTile
+          <StatCard
             label={d.revenue ? "Paying" : "Active plans"}
             value={number.format(d.revenue ? d.revenue.paying : d.subscriptions.active)}
-            detail={`${d.subscriptions.pastDue + d.subscriptions.grace} overdue · ${d.subscriptions.readOnly} read-only`}
+            note={`${d.subscriptions.pastDue + d.subscriptions.grace} overdue · ${d.subscriptions.readOnly} read-only`}
           />
-          <StatTile
+          <StatCard
             label="New in 30 days"
             value={number.format(d.growth.signups30d)}
-            detail={`${d.growth.signups7d} in 7 days · ${d.growth.churned30d} churned`}
+            note={`${d.growth.signups7d} in 7 days · ${d.growth.churned30d} churned`}
           />
         </div>
         <SignupsChart days={d.growth.signupsDaily} />
@@ -80,15 +80,15 @@ async function Dashboard() {
           {/* Revenue analytics are Super Admins' (§15.3): null for Support Admins. */}
           {d.revenue && (
             <>
-              <StatTile
+              <StatCard
                 label="MRR"
                 value={rupees.format(d.revenue.mrr)}
-                detail="What paying plans are charged a month, GST-exclusive"
+                note="What paying plans are charged a month, GST-exclusive"
               />
-              <StatTile label="ARR" value={rupees.format(d.revenue.arr)} detail="MRR × 12" />
+              <StatCard label="ARR" value={rupees.format(d.revenue.arr)} note="MRR × 12" />
             </>
           )}
-          <StatTile
+          <StatCard
             label="Failed payments (30 days)"
             value={
               d.billing.failedPayments30d === null
@@ -96,12 +96,12 @@ async function Dashboard() {
                 : number.format(d.billing.failedPayments30d)
             }
             status={(d.billing.failedPayments30d ?? 0) > 0 ? "warning" : undefined}
-            detail="Renewals that failed or didn't arrive"
+            note="Renewals that failed or didn't arrive"
           />
-          <StatTile
+          <StatCard
             label="Open support tickets"
             value={d.billing.openTickets}
-            detail="Tracked once support is live"
+            note="Tracked once support is live"
           />
         </div>
       </section>
@@ -111,22 +111,22 @@ async function Dashboard() {
           System health
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <StatTile
+          <StatCard
             label="Notifications waiting"
             value={number.format(d.health.notificationsOverdue)}
             status={d.health.notificationsOverdue > 0 ? "warning" : "good"}
-            detail={d.health.notificationsOverdue > 0 ? "Overdue by 5+ minutes" : "On time"}
+            note={d.health.notificationsOverdue > 0 ? "Overdue by 5+ minutes" : "On time"}
           />
-          <StatTile
+          <StatCard
             label="Failed for good"
             value={number.format(queueTrouble)}
             status={queueTrouble > 0 ? "warning" : "good"}
-            detail={`${d.health.notificationsDead24h} notifications (24 h) · ${d.health.outboxDead} events`}
+            note={`${d.health.notificationsDead24h} notifications (24 h) · ${d.health.outboxDead} events`}
           />
-          <StatTile
+          <StatCard
             label="Events pending"
             value={number.format(d.health.outboxPending)}
-            detail="Outbox"
+            note="Outbox"
           />
         </div>
       </section>

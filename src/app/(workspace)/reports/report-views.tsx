@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 
+import { StatCard } from "@/components/shared/stat-card";
 import { PAYMENT_METHOD_LABELS, formatMoney, type PaymentMethod } from "@/modules/core";
 import { formatPhone } from "@/modules/customers";
 import {
@@ -18,7 +19,7 @@ import {
 } from "@/modules/reporting";
 
 import { DailyChart } from "../dashboard/daily-chart";
-import { StatTile, moneyFigure } from "../dashboard/figures";
+import { moneyFigure } from "../dashboard/figures";
 import { countLabel, dayLabel, hoursLabel, periodLabel, quantityLabel, shareLabel } from "./format";
 import { ReportTable, type ReportColumn } from "./report-table";
 
@@ -41,7 +42,7 @@ function MoneyTile({
   note?: string;
 }) {
   return (
-    <StatTile
+    <StatCard
       label={label}
       value={moneyFigure(amount, currency)}
       fullValue={formatMoney(amount, currency)}
@@ -200,14 +201,14 @@ export function AppointmentsView({ report }: { report: AppointmentsReport }) {
   return (
     <div className="flex flex-col gap-6">
       <Tiles>
-        <StatTile
+        <StatCard
           label="Booked"
           value={countLabel(totals.booked)}
           note={`${countLabel(totals.online)} online`}
         />
-        <StatTile label="Completed" value={countLabel(totals.completed)} />
-        <StatTile label="No-shows" value={countLabel(totals.noShows)} />
-        <StatTile label="Cancelled" value={countLabel(totals.cancelled)} />
+        <StatCard label="Completed" value={countLabel(totals.completed)} />
+        <StatCard label="No-shows" value={countLabel(totals.noShows)} />
+        <StatCard label="Cancelled" value={countLabel(totals.cancelled)} />
       </Tiles>
 
       <ReportTable
@@ -307,14 +308,14 @@ export function CustomersView({ report, currency }: { report: CustomersReport; c
   return (
     <div className="flex flex-col gap-6">
       <Tiles>
-        <StatTile
+        <StatCard
           label="Customers seen"
           value={countLabel(summary.visiting)}
           note="With a visit or an invoice"
         />
-        <StatTile label="New" value={countLabel(summary.new)} note="Their first time" />
-        <StatTile label="Returning" value={countLabel(summary.returning)} note="Been before" />
-        <StatTile
+        <StatCard label="New" value={countLabel(summary.new)} note="Their first time" />
+        <StatCard label="Returning" value={countLabel(summary.returning)} note="Been before" />
+        <StatCard
           label="Added"
           value={countLabel(summary.added)}
           note="To the customer list, every branch"

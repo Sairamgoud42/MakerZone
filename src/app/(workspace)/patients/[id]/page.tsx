@@ -57,7 +57,7 @@ async function PatientDetails({ params, searchParams }: PageProps<"/patients/[id
         </Link>
       </div>
       {(await searchParams).registered === "1" && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           Patient registered.
         </p>
       )}

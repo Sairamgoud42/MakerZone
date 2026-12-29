@@ -53,7 +53,7 @@ export function UsageMeter({
       {cap !== null && (
         <div className="h-1.5 w-full rounded-full bg-muted" aria-hidden>
           <div
-            className={`h-full rounded-full ${atLimit ? "bg-destructive" : warning ? "bg-amber-500" : "bg-primary"}`}
+            className={`h-full rounded-full ${atLimit ? "bg-destructive" : warning ? "bg-warning" : "bg-primary"}`}
             style={{ width: `${Math.max(share * 100, used > 0 ? 2 : 0)}%` }}
           />
         </div>
@@ -64,7 +64,7 @@ export function UsageMeter({
         </span>
       )}
       {warning && (
-        <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
+        <span className="inline-flex items-center gap-1 text-xs text-warning">
           <AlertTriangle aria-hidden className="size-3" /> Past the warning level
         </span>
       )}

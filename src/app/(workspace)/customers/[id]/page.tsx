@@ -175,7 +175,7 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
         )}
       </div>
       {created && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           Customer added.
         </p>
       )}

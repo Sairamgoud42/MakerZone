@@ -1,5 +1,14 @@
+import { CalendarDays, CircleCheck, IndianRupee, Users } from "lucide-react";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { CardSkeleton, TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { Pagination } from "@/components/shared/pagination";
+import { SearchInput } from "@/components/shared/search-input";
+import { StatCard } from "@/components/shared/stat-card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,10 +31,20 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { brandStyle } from "@/lib/theme/brand";
 
 import { AccountStatus } from "../_components/account-status";
 import { ToastDemo } from "../_components/toast-demo";
+import { ConfirmDemo } from "./kit-demos";
 
 // Sample tenant colours to show that brand overrides work. Real values will
 // come from tenant_branding (Phase 2+).
@@ -37,27 +56,26 @@ const SAMPLE_BRANDS = [
 ];
 
 /**
- * Temporary home page (Task 1.3): a UI kit preview for checking components,
- * themes and tenant branding. Replaced by the real landing / login later.
+ * The shared components on one page, for checking them in both themes and with
+ * tenant colours. Sample content only: nothing here reads a business's data.
  */
 export default function Home() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-10">
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">MakerZone</h1>
-          <p className="text-sm text-muted-foreground">
-            UI kit preview: components, light/dark theme and tenant brand colours.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Reads the session: streams in, the rest of the page stays static. */}
-          <Suspense fallback={null}>
-            <AccountStatus />
-          </Suspense>
-          <ThemeToggle />
-        </div>
-      </header>
+    <PageContainer>
+      <PageHeader
+        title="MakerZone"
+        description="UI kit preview: components, light/dark theme and tenant brand colours."
+        breadcrumbs={[{ label: "Home", href: "/" }]}
+        actions={
+          <>
+            {/* Reads the session: streams in, the rest of the page stays static. */}
+            <Suspense fallback={null}>
+              <AccountStatus />
+            </Suspense>
+            <ThemeToggle />
+          </>
+        }
+      />
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
@@ -93,7 +111,7 @@ export default function Home() {
             <Button variant="destructive">Delete</Button>
             <Button variant="link">Link</Button>
           </CardContent>
-          <CardFooter className="flex gap-2">
+          <CardFooter className="flex flex-wrap gap-2">
             <Dialog>
               <DialogTrigger asChild>
                 <Button variant="outline">Open dialog</Button>
@@ -115,6 +133,7 @@ export default function Home() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
+            <ConfirmDemo />
             <ToastDemo />
           </CardFooter>
         </Card>
@@ -136,6 +155,68 @@ export default function Home() {
           ))}
         </div>
       </section>
-    </div>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-heading text-lg font-semibold">Stat cards</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Invoiced" value="₹45,600" note="12 invoices" icon={IndianRupee} />
+          <StatCard label="Appointments" value="18" note="2 no-shows" icon={CalendarDays} />
+          <StatCard label="Queue" value="0" note="On time" status="good" />
+          <StatCard label="Not tracked yet" value={null} note="Needs a look" status="warning" />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-heading text-lg font-semibold">Status badges</h2>
+        <div className="flex flex-wrap gap-2">
+          <StatusBadge tone="success" icon={CircleCheck}>
+            Paid
+          </StatusBadge>
+          <StatusBadge tone="warning">Unpaid</StatusBadge>
+          <StatusBadge tone="info">Partially paid</StatusBadge>
+          <StatusBadge tone="danger">Failed</StatusBadge>
+          <StatusBadge tone="brand">Default</StatusBadge>
+          <StatusBadge tone="neutral">Inactive</StatusBadge>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-heading text-lg font-semibold">List page</h2>
+        <div className="flex flex-wrap gap-2">
+          <SearchInput aria-label="Search samples" placeholder="Search" className="max-w-xs" />
+          <NativeSelect aria-label="Status">
+            <NativeSelectOption>Any status</NativeSelectOption>
+            <NativeSelectOption>Paid</NativeSelectOption>
+          </NativeSelect>
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Customer</TableHead>
+              <TableHead scope="col">Status</TableHead>
+              <TableHead scope="col" className="text-right">
+                Total
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell className="font-medium">Sample customer</TableCell>
+              <TableCell>
+                <StatusBadge tone="success">Paid</StatusBadge>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">₹1,770</TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <Pagination page={1} pages={3} href={(page) => `/ui-kit?page=${page}`} />
+        <EmptyState icon={Users} title="No customers yet. Add your first customer." />
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-2">
+        <TableSkeleton rows={3} />
+        <CardSkeleton cards={1} />
+      </section>
+    </PageContainer>
   );
 }

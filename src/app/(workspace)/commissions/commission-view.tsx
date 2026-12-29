@@ -1,6 +1,7 @@
 /** What staff earned (Task 11.3): totals, each person, and the lines behind it. */
 import Link from "next/link";
 
+import { StatCard } from "@/components/shared/stat-card";
 import { formatMoney } from "@/modules/core";
 import {
   COMMISSION_LINES_SHOWN,
@@ -8,7 +9,7 @@ import {
   type CommissionReport,
 } from "@/modules/salon";
 
-import { StatTile, moneyFigure } from "../dashboard/figures";
+import { moneyFigure } from "../dashboard/figures";
 import { countLabel, dayLabel, quantityLabel } from "../reports/format";
 import { ReportTable } from "../reports/report-table";
 
@@ -31,19 +32,19 @@ export function CommissionView({
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile
+        <StatCard
           label="Commission"
           value={moneyFigure(totals.amount, currency)}
           fullValue={money(totals.amount)}
           note="Earned less taken back"
         />
-        <StatTile
+        <StatCard
           label="Earned"
           value={moneyFigure(totals.earned, currency)}
           fullValue={money(totals.earned)}
           note="On bills paid in this period"
         />
-        <StatTile
+        <StatCard
           label="Taken back"
           value={moneyFigure(totals.reversed, currency)}
           fullValue={money(totals.reversed)}

@@ -130,7 +130,7 @@ async function ServiceDetails({ params, searchParams }: PageProps<"/services/[id
         {access.canDelete && <DeleteService id={service.id} name={service.name} />}
       </div>
       {created && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           Service added.
         </p>
       )}

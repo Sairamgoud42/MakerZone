@@ -20,7 +20,7 @@ export function BillDone({ bill, onNext }: { bill: BillCreated; onNext: () => vo
       aria-labelledby="bill-done"
       className="mx-auto flex w-full max-w-md flex-col items-center gap-4 rounded-lg border bg-card p-8 text-center"
     >
-      <CircleCheck aria-hidden className="size-10 text-emerald-600" />
+      <CircleCheck aria-hidden className="size-10 text-success" />
       <div className="flex flex-col gap-1">
         <h2 id="bill-done" className="font-heading text-xl font-semibold">
           {bill.docType === "tax_invoice" ? "Tax invoice" : "Bill of supply"}{" "}

@@ -49,14 +49,10 @@ async function Users() {
                 <td className="px-4 py-2">
                   {u.mfaEnrolled ? (
                     <span className="inline-flex items-center gap-1">
-                      <CircleCheck
-                        aria-hidden
-                        className="size-4 text-emerald-600 dark:text-emerald-400"
-                      />{" "}
-                      Set up
+                      <CircleCheck aria-hidden className="size-4 text-success" /> Set up
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+                    <span className="inline-flex items-center gap-1 text-warning">
                       <ShieldAlert aria-hidden className="size-4" /> Not yet
                     </span>
                   )}

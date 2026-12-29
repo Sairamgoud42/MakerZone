@@ -3,6 +3,7 @@ import { AlertTriangle, Circle, CircleCheck, Clock } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { StatCard } from "@/components/shared/stat-card";
 import { Button } from "@/components/ui/button";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { formatMoney } from "@/modules/core";
@@ -24,7 +25,7 @@ import { getOnboardingProgress, listBranches, type RequestContext } from "@/modu
 
 import { requireWorkspacePage } from "../_lib/require-workspace";
 import { DailyChart } from "./daily-chart";
-import { Delta, StatTile, moneyFigure } from "./figures";
+import { Delta, moneyFigure } from "./figures";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -67,13 +68,13 @@ function SubscriptionCard({ ctx }: { ctx: RequestContext }) {
   if (status === "active") {
     return (
       <p className="flex items-center gap-2 text-sm">
-        <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
+        <CircleCheck aria-hidden className="size-4 text-success" />
         {plan} plan, renews {date.format(new Date(sub.currentPeriodEnd))}.
       </p>
     );
   }
   return (
-    <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+    <p className="flex items-center gap-2 text-sm text-warning">
       <AlertTriangle aria-hidden className="size-4" />
       {plan} plan: {status.replace("_", " ")}.{" "}
       {status === "read_only"
@@ -254,7 +255,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <StatTile
+        <StatCard
           label="Invoiced"
           {...money(sales.invoiced)}
           delta={
@@ -266,7 +267,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
           }
           note={plural(sales.invoices, "invoice")}
         />
-        <StatTile
+        <StatCard
           label="Collected"
           {...money(sales.collected)}
           delta={
@@ -278,7 +279,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
           }
           note="Payments received"
         />
-        <StatTile
+        <StatCard
           label="Due now"
           {...money(sales.due)}
           note={
@@ -289,7 +290,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
         />
         {appointments && (
           <>
-            <StatTile
+            <StatCard
               label="Appointments"
               value={String(appointments.booked)}
               delta={
@@ -301,7 +302,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
               }
               note={`${appointments.completed} completed · ${appointments.upcoming} still ahead`}
             />
-            <StatTile
+            <StatCard
               label="No-shows"
               value={String(appointments.noShows)}
               delta={
@@ -316,7 +317,7 @@ async function Figures({ ctx, params }: { ctx: RequestContext; params: SearchPar
             />
           </>
         )}
-        <StatTile
+        <StatCard
           label="New customers"
           value={String(customers.added)}
           delta={
@@ -357,10 +358,7 @@ async function Dashboard({
       </div>
 
       {ctx.tenant.status !== "active" && (
-        <p
-          role="alert"
-          className="rounded-lg border border-amber-500/50 bg-amber-50 p-4 text-sm dark:bg-amber-950"
-        >
+        <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
           This business is {ctx.tenant.status}. Contact MakerZone support to reactivate it.
         </p>
       )}
