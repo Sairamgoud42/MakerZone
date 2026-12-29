@@ -3,14 +3,22 @@ import { Lock } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { groupPermissions, resourceLabel } from "@/modules/tenants";
+import { Button } from "@/components/ui/button";
+import { CUSTOM_ROLES_MAX, groupPermissions, resourceLabel } from "@/modules/tenants";
 import { listRoles, type Role } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { DeleteRole } from "./delete-role";
+
+interface Can {
+  create: boolean;
+  update: boolean;
+  delete: boolean;
+}
 
 export const metadata: Metadata = { title: "Roles" };
 
-function RoleCard({ role }: { role: Role }) {
+function RoleCard({ role, can }: { role: Role; can: Can }) {
   const groups = groupPermissions(role.permissions.map((p) => p.key));
   const own = new Set(role.permissions.filter((p) => p.scope === "own").map((p) => p.key));
 
@@ -40,6 +48,25 @@ function RoleCard({ role }: { role: Role }) {
         </span>
       </summary>
       <div className="flex flex-col gap-4 border-t p-4">
+        {(can.create || (!role.isSystem && (can.update || can.delete))) && (
+          <div className="flex flex-wrap gap-2">
+            {!role.isSystem && can.update && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/settings/roles/${role.id}`}>
+                  Change<span className="sr-only"> {role.name}</span>
+                </Link>
+              </Button>
+            )}
+            {can.create && (
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/settings/roles/new?from=${role.id}`}>
+                  Copy<span className="sr-only"> {role.name}</span> into a new role
+                </Link>
+              </Button>
+            )}
+            {!role.isSystem && can.delete && <DeleteRole role={role} />}
+          </div>
+        )}
         {groups.length === 0 ? (
           <p className="text-sm text-muted-foreground">No permissions.</p>
         ) : (
@@ -84,6 +111,12 @@ async function Roles() {
     );
   }
   const roles = await listRoles(ctx.client, ctx.tenant.id);
+  const can: Can = {
+    create: ctx.permissions.has("business_admin.role.create"),
+    update: ctx.permissions.has("business_admin.role.update"),
+    delete: ctx.permissions.has("business_admin.role.delete"),
+  };
+  const custom = roles.filter((r) => !r.isSystem).length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -93,11 +126,26 @@ async function Roles() {
         <Link href="/settings/users" className="underline underline-offset-4">
           Users
         </Link>
-        . System roles come with MakerZone; creating your own roles is coming soon.
+        . System roles come with MakerZone and can&apos;t be changed, but you can copy one into a
+        role of your own and change that. A business can have up to {CUSTOM_ROLES_MAX} roles of its
+        own.
       </p>
+      {can.create && (
+        <div>
+          {custom < CUSTOM_ROLES_MAX ? (
+            <Button asChild>
+              <Link href="/settings/roles/new">New role</Link>
+            </Button>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              You have {CUSTOM_ROLES_MAX} roles of your own, the most a business can have.
+            </p>
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-3">
         {roles.map((role) => (
-          <RoleCard key={role.id} role={role} />
+          <RoleCard key={role.id} role={role} can={can} />
         ))}
       </div>
     </div>

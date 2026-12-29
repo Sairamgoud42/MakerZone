@@ -5831,6 +5831,7 @@ export type Database = {
       create_membership: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_package: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_resource: { Args: { p_resource: Json; p_tenant_id: string }; Returns: string };
+      create_role: { Args: { p_role: Json; p_tenant_id: string }; Returns: string };
       create_service:{ Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_service_category: {
         Args: { p_name: string; p_tenant_id: string };
@@ -5923,6 +5924,7 @@ export type Database = {
       delete_package: { Args: { p_package_id: string }; Returns: undefined };
       delete_patient: { Args: { p_customer_id: string; p_tenant_id: string }; Returns: undefined };
       delete_resource: { Args: { p_resource_id: string }; Returns: undefined };
+      delete_role: { Args: { p_role_id: string; p_tenant_id: string }; Returns: undefined };
       delete_service:{ Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
@@ -6392,6 +6394,10 @@ export type Database = {
       };
       update_resource: {
         Args: { p_changes: Json; p_resource_id: string };
+        Returns: undefined;
+      };
+      update_role: {
+        Args: { p_role: Json; p_role_id: string; p_tenant_id: string };
         Returns: undefined;
       };
       update_service: {

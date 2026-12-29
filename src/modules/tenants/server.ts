@@ -34,7 +34,14 @@ export {
   type Branch,
 } from "./services/branches";
 export { listMembers, setMemberStatus, type Member } from "./services/members";
-export { listRoles, updateMemberAccess, type Role } from "./services/roles";
+export {
+  createRole,
+  deleteRole,
+  listRoles,
+  updateMemberAccess,
+  updateRole,
+  type Role,
+} from "./services/roles";
 export { switchModule, type ModuleToggled } from "./services/modules";
 export { getSubscriptionOverview, type SubscriptionOverview } from "./services/subscription";
 export {

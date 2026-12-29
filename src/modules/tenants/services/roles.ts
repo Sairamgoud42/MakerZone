@@ -1,7 +1,8 @@
 /**
  * Roles (FR-BA-07) and a member's access (FR-BA-06): list_roles and
  * update_member_access, which check permission, stop privilege escalation
- * (never Owner, nothing the caller does not hold) and audit.
+ * (never Owner, nothing the caller does not hold) and audit. Custom roles
+ * (Task 11.8): create_role, update_role, delete_role, under the same rules.
  */
 import "server-only";
 
@@ -13,6 +14,7 @@ import { toAppErrorFromDatabase, type DatabaseErrorOptions } from "@/lib/supabas
 import type { Database } from "@/types/database";
 
 import type { MemberAccessInput } from "../members";
+import type { RoleChanges, RoleInput } from "../roles";
 
 type Client = SupabaseClient<Database>;
 
@@ -104,6 +106,73 @@ export async function listRoles(client: Client, tenantId: string): Promise<Role[
     memberCount: r.member_count,
     permissions: r.permissions,
   }));
+}
+
+const sentence = (message: string) =>
+  `${message.charAt(0).toUpperCase()}${message.slice(1)}${/[.!?]$/.test(message) ? "" : "."}`;
+
+// create_role / update_role / delete_role (Task 11.8).
+const ROLE_ERRORS: DatabaseErrorOptions = {
+  codes: {
+    "42501": (e) =>
+      new AppError("FORBIDDEN", {
+        message: e.message.includes("do not hold")
+          ? "You can't give a role permissions you don't have yourself."
+          : "You don't have permission to do this.",
+        cause: e,
+      }),
+    // "name: another role is already called that" → on the name field.
+    "22023": (e) => {
+      const field = /^(name|description|permissions): (.*)$/.exec(e.message);
+      if (!field)
+        return new AppError("VALIDATION_FAILED", { message: sentence(e.message), cause: e });
+      const message = sentence(field[2]);
+      return new AppError("VALIDATION_FAILED", {
+        message,
+        details: { issues: [issue(field[1], message)] },
+        cause: e,
+      });
+    },
+    P0002: () => new AppError("NOT_FOUND", { message: "Role not found." }),
+    MZ005: () => new AppError("FORBIDDEN", { message: "This business is not active." }),
+    MZ029: (e) => new AppError("CONFLICT", { message: sentence(e.message), cause: e }),
+  },
+};
+
+/** Adds a custom role; returns its id. */
+export async function createRole(
+  client: Client,
+  tenantId: string,
+  input: RoleInput,
+): Promise<string> {
+  const { data, error } = await client.rpc("create_role", {
+    p_tenant_id: tenantId,
+    p_role: { ...input, description: input.description ?? null },
+  });
+  if (error) throw toAppErrorFromDatabase(error, ROLE_ERRORS);
+  return data;
+}
+
+/** Changes a custom role's name, description or permissions. */
+export async function updateRole(
+  client: Client,
+  tenantId: string,
+  roleId: string,
+  changes: RoleChanges,
+): Promise<void> {
+  const role = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+  const { error } = await client.rpc("update_role", {
+    p_tenant_id: tenantId,
+    p_role_id: roleId,
+    p_role: role,
+  });
+  if (error) throw toAppErrorFromDatabase(error, ROLE_ERRORS);
+}
+
+/** Deletes a custom role nobody holds. */
+export async function deleteRole(client: Client, tenantId: string, roleId: string): Promise<void> {
+  const { error } = await client.rpc("delete_role", { p_tenant_id: tenantId, p_role_id: roleId });
+  if (error) throw toAppErrorFromDatabase(error, ROLE_ERRORS);
 }
 
 /** Replaces a member's roles and branch scope. */
