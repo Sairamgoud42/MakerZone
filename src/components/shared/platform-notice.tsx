@@ -3,14 +3,14 @@ import { AlertTriangle, Info, OctagonAlert } from "lucide-react";
 import { getPlatformNotice } from "@/modules/saas/server";
 
 const STYLE = {
-  info: { Icon: Info, className: "bg-sky-50 text-sky-900 dark:bg-sky-950 dark:text-sky-100" },
+  info: { Icon: Info, className: "bg-info/10 text-info" },
   warning: {
     Icon: AlertTriangle,
-    className: "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100",
+    className: "bg-warning/10 text-warning",
   },
   critical: {
     Icon: OctagonAlert,
-    className: "bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-100",
+    className: "bg-destructive/10 text-destructive",
   },
 } as const;
 

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { limitFor } from "@/modules/tenants";
 import { listBranches } from "@/modules/tenants/server";
@@ -11,20 +12,14 @@ import { requireWorkspacePage } from "../../_lib/require-workspace";
 
 export const metadata: Metadata = { title: "Branches" };
 
-function StatusBadge({ active, isDefault }: { active: boolean; isDefault: boolean }) {
+function BranchStatus({ active, isDefault }: { active: boolean; isDefault: boolean }) {
   if (isDefault) {
-    return (
-      <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-        Default
-      </span>
-    );
+    return <StatusBadge tone="brand">Default</StatusBadge>;
   }
   return active ? (
-    <span className="text-xs text-muted-foreground">Active</span>
+    <StatusBadge tone="success">Active</StatusBadge>
   ) : (
-    <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-      Inactive
-    </span>
+    <StatusBadge tone="neutral">Inactive</StatusBadge>
   );
 }
 
@@ -119,7 +114,7 @@ async function Branches({
                 <td className="px-4 py-2">{branch.address.city ?? "—"}</td>
                 <td className="px-4 py-2">{branch.phone ?? "—"}</td>
                 <td className="px-4 py-2">
-                  <StatusBadge active={branch.isActive} isDefault={branch.isDefault} />
+                  <BranchStatus active={branch.isActive} isDefault={branch.isDefault} />
                 </td>
               </tr>
             ))}

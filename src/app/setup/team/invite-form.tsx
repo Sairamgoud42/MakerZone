@@ -56,7 +56,7 @@ export function InviteForm({ roles }: { roles: InvitableRole[] }) {
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <FormError message={errors.root?.server?.message} />
       {sent && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           {sent}
         </p>
       )}

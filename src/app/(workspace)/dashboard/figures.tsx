@@ -1,10 +1,9 @@
 /**
- * The dashboard's stat tiles (Task 8.2): a label, the value and how it
- * compares with the period before. The words carry the direction; the arrow's
- * colour only says whether that is good.
+ * The dashboard's figures (Task 8.2): the value and how it compares with the
+ * period before, shown in a StatCard. The words carry the direction; the
+ * arrow's colour only says whether that is good.
  */
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { formatMoney } from "@/modules/core";
 import { change } from "@/modules/reporting";
@@ -53,38 +52,5 @@ export function Delta({
       />
       {text}
     </span>
-  );
-}
-
-export function StatTile({
-  label,
-  value,
-  fullValue,
-  delta,
-  note,
-}: {
-  label: string;
-  value: string;
-  /** The exact figure, for screen readers, when `value` is rounded. */
-  fullValue?: string;
-  delta?: ReactNode;
-  note?: string;
-}) {
-  return (
-    <div className="flex flex-col gap-1 rounded-lg border bg-card p-4">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="font-heading text-2xl font-semibold">
-        {fullValue && fullValue !== value ? (
-          <>
-            <span aria-hidden>{value}</span>
-            <span className="sr-only">{fullValue}</span>
-          </>
-        ) : (
-          value
-        )}
-      </span>
-      {delta}
-      {note && <span className="text-xs text-muted-foreground">{note}</span>}
-    </div>
   );
 }

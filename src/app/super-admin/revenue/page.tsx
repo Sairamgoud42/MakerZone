@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { StatCard } from "@/components/shared/stat-card";
 import { formatMoney } from "@/modules/core";
 import { getRevenue } from "@/modules/saas/server";
 
 import { MonthlyBars, monthLabel } from "../_components/monthly-bars";
-import { StatTile } from "../_components/stat-tile";
 import { indiaDateTime, rupees } from "../_lib/format";
 import { requireAdminPage } from "../_lib/require-admin";
 
@@ -41,34 +41,34 @@ async function Revenue() {
           Now
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <StatTile
+          <StatCard
             label="MRR"
             value={rupees.format(r.mrr)}
-            detail="What paying plans are charged a month, add-ons included"
+            note="What paying plans are charged a month, add-ons included"
           />
-          <StatTile label="ARR" value={rupees.format(r.arr)} detail="MRR × 12" />
-          <StatTile
+          <StatCard label="ARR" value={rupees.format(r.arr)} note="MRR × 12" />
+          <StatCard
             label="Paying businesses"
             value={number.format(r.paying)}
-            detail="Active, past due or in grace, at a price above 0"
+            note="Active, past due or in grace, at a price above 0"
           />
-          <StatTile
+          <StatCard
             label="ARPU"
             value={r.arpu === null ? null : rupees.format(r.arpu)}
-            detail="MRR per paying business"
+            note="MRR per paying business"
           />
-          <StatTile
+          <StatCard
             label="Churn (30 days)"
             value={r.churn.rate30d === null ? null : percent.format(r.churn.rate30d)}
-            detail={`${number.format(r.churn.churned30d)} stopped paying · ${rupees.format(
+            note={`${number.format(r.churn.churned30d)} stopped paying · ${rupees.format(
               r.churn.lostMrr30d,
             )} MRR lost`}
           />
-          <StatTile
+          <StatCard
             label="Failed payments (30 days)"
             value={number.format(r.failedPayments30d)}
             status={r.failedPayments30d > 0 ? "warning" : undefined}
-            detail="Renewals that failed or didn't arrive"
+            note="Renewals that failed or didn't arrive"
           />
         </div>
       </section>

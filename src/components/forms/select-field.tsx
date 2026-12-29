@@ -3,9 +3,10 @@
 import { useId, type ComponentProps } from "react";
 
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 
-type SelectFieldProps = ComponentProps<"select"> & {
+type SelectFieldProps = ComponentProps<typeof NativeSelect> & {
   label: string;
   error?: string;
   hint?: string;
@@ -30,22 +31,19 @@ export function SelectField({
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={selectId}>{label}</Label>
-      <select
+      <NativeSelect
         id={selectId}
         aria-invalid={error ? true : undefined}
         aria-describedby={message ? messageId : undefined}
-        className={cn(
-          "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30",
-          className,
-        )}
+        className={cn("w-full", className)}
         {...selectProps}
       >
         {options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <NativeSelectOption key={option.value} value={option.value}>
             {option.label}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
       {message && (
         <p
           id={messageId}

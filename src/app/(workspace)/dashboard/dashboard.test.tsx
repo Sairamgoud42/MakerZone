@@ -5,10 +5,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { StatCard } from "@/components/shared/stat-card";
 import type { DashboardDay } from "@/modules/reporting";
 
 import { DailyChart, niceTicks } from "./daily-chart";
-import { Delta, StatTile, moneyFigure } from "./figures";
+import { Delta, moneyFigure } from "./figures";
 
 const days: DashboardDay[] = [
   { date: "2026-12-06", invoiced: 1770, collected: 1000 },
@@ -53,12 +54,12 @@ describe("Delta", () => {
   });
 });
 
-describe("StatTile and moneyFigure", () => {
+describe("StatCard and moneyFigure", () => {
   it("shows rupees in full under a lakh and compact above, exact for screen readers", () => {
     expect(moneyFigure(45_600, "INR")).toBe("₹45,600");
     expect(moneyFigure(1_234_567, "INR")).toBe("₹12.3L");
     const { container } = render(
-      <StatTile label="Invoiced" value="₹12.3L" fullValue="₹12,34,567" note="9 invoices" />,
+      <StatCard label="Invoiced" value="₹12.3L" fullValue="₹12,34,567" note="9 invoices" />,
     );
     expect(container.querySelector(".sr-only")?.textContent).toBe("₹12,34,567");
     expect(container.querySelector("[aria-hidden]")?.textContent).toBe("₹12.3L");

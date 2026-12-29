@@ -65,5 +65,9 @@ export function brandStyle(primaryColour: string | null | undefined): CSSPropert
   return {
     "--brand": brand,
     "--brand-foreground": readableForeground(brand),
+    // :root has already resolved its --primary to the platform colour, and children
+    // inherit that value, so point it at the brand again here.
+    "--primary": "var(--brand)",
+    "--primary-foreground": "var(--brand-foreground)",
   } as CSSProperties;
 }

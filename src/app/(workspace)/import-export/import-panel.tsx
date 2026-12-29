@@ -19,9 +19,9 @@ function ImportResult({ job }: { job: ImportJob }) {
   if (job.status === "validated") return null;
   const tone =
     job.status === "completed"
-      ? "border-emerald-600/40 text-emerald-800 dark:text-emerald-300"
+      ? "border-success/40 text-success"
       : job.status === "partially_completed"
-        ? "border-amber-500/50"
+        ? "border-warning/40"
         : "border-destructive/50 text-destructive";
   return (
     <p role="status" className={`rounded-lg border p-3 text-sm ${tone}`}>

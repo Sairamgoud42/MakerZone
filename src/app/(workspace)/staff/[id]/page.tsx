@@ -248,7 +248,7 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
         )}
       </div>
       {created && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           Staff member added.
           {ctx.enabledModules.has("appointments") && " Set their working hours and services below."}
         </p>

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,15 +58,9 @@ export function ModuleCard({ module, canManage }: { module: ModuleCardData; canM
         <div className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2 font-medium">
             {module.name}
-            {on && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-normal text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                On
-              </span>
-            )}
+            {on && <StatusBadge tone="success">On</StatusBadge>}
             {module.laterRelease && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
-                Coming in a later release
-              </span>
+              <StatusBadge tone="neutral">Coming in a later release</StatusBadge>
             )}
           </span>
           {module.blurb && <span className="text-sm text-muted-foreground">{module.blurb}</span>}

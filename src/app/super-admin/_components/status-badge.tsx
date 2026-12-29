@@ -1,26 +1,21 @@
-import { CircleCheck, CircleSlash, PauseCircle } from "lucide-react";
+import { CircleCheck, CircleSlash, PauseCircle, type LucideIcon } from "lucide-react";
+
+import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 
 import { humanise } from "../_lib/format";
 
-const ICONS = {
-  active: CircleCheck,
-  suspended: PauseCircle,
-  closed: CircleSlash,
-} as const;
+const LOOK: Record<string, { icon: LucideIcon; tone: StatusTone }> = {
+  active: { icon: CircleCheck, tone: "success" },
+  suspended: { icon: PauseCircle, tone: "warning" },
+};
+const CLOSED = { icon: CircleSlash, tone: "neutral" } as const;
 
 /** A business's status: icon + word, never colour alone. */
-export function StatusBadge({ status }: { status: string }) {
-  const Icon = ICONS[status as keyof typeof ICONS] ?? CircleSlash;
-  const tone =
-    status === "active"
-      ? "text-emerald-700 dark:text-emerald-400"
-      : status === "suspended"
-        ? "text-amber-700 dark:text-amber-400"
-        : "text-muted-foreground";
+export function TenantStatusBadge({ status }: { status: string }) {
+  const { icon, tone } = LOOK[status] ?? CLOSED;
   return (
-    <span className={`inline-flex items-center gap-1 text-sm ${tone}`}>
-      <Icon aria-hidden className="size-4" />
+    <StatusBadge tone={tone} icon={icon}>
       {humanise(status)}
-    </span>
+    </StatusBadge>
   );
 }

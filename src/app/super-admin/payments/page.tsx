@@ -65,9 +65,7 @@ function Refunds({ payment }: { payment: AdminPayment }) {
           <span className="tabular-nums">{formatMoney(refund.amount, payment.currency)}</span>{" "}
           <span
             className={
-              refund.status === "failed"
-                ? "font-medium text-amber-700 dark:text-amber-400"
-                : "text-muted-foreground"
+              refund.status === "failed" ? "font-medium text-warning" : "text-muted-foreground"
             }
           >
             {REFUND_LABEL[refund.status] ?? refund.status}

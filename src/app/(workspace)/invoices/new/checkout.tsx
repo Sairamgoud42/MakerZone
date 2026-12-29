@@ -202,7 +202,7 @@ export function Checkout({
       </div>
 
       {approval && (
-        <div className="flex flex-col gap-1.5 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3 text-sm">
+        <div className="flex flex-col gap-1.5 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
           <label htmlFor="approval-code" className="font-medium">
             Manager&apos;s approval code
           </label>

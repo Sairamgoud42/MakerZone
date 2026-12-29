@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { listTenantsQuerySchema, TENANT_STATUSES } from "@/modules/saas";
 import { listTenants } from "@/modules/saas/server";
 
-import { StatusBadge } from "../_components/status-badge";
+import { TenantStatusBadge } from "../_components/status-badge";
 import { date, humanise } from "../_lib/format";
 import { requireAdminPage } from "../_lib/require-admin";
 
@@ -105,7 +105,7 @@ async function Businesses({ searchParams }: { searchParams: SearchParams }) {
                   </td>
                   <td className="px-4 py-2 tabular-nums">{t.memberCount}</td>
                   <td className="px-4 py-2">
-                    <StatusBadge status={t.status} />
+                    <TenantStatusBadge status={t.status} />
                   </td>
                   <td className="px-4 py-2 text-muted-foreground tabular-nums">
                     {date.format(new Date(t.createdAt))}

@@ -38,9 +38,7 @@ export function UsageBannerView({
     <div
       role="status"
       className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 text-sm sm:px-8 ${
-        atLimit
-          ? "bg-destructive/10 text-destructive"
-          : "bg-amber-500/10 text-amber-800 dark:text-amber-300"
+        atLimit ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"
       }`}
     >
       <Icon aria-hidden className="size-4 shrink-0" />

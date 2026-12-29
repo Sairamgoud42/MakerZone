@@ -80,7 +80,7 @@ function StatusLine({
     const end = fmt(overview.currentPeriodEnd);
     return (
       <p className="flex items-center gap-2 text-sm">
-        <CircleCheck aria-hidden className="size-4 text-emerald-600 dark:text-emerald-400" />
+        <CircleCheck aria-hidden className="size-4 text-success" />
         Active.{" "}
         {overview.cancelAtPeriodEnd
           ? `Ends on ${end}.${
@@ -105,10 +105,7 @@ function StatusLine({
   }
   if (status === "past_due") {
     return (
-      <p
-        role="alert"
-        className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400"
-      >
+      <p role="alert" className="flex items-center gap-2 text-sm text-warning">
         <AlertTriangle aria-hidden className="size-4" />
         Payment due. The renewal on {fmt(overview.currentPeriodEnd)} didn&apos;t go through, and
         Razorpay will try again.{" "}
@@ -125,7 +122,7 @@ function StatusLine({
         ? ` until ${fmt(overview.readOnlyEndsAt)}`
         : "";
   return (
-    <p role="alert" className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+    <p role="alert" className="flex items-center gap-2 text-sm text-warning">
       <AlertTriangle aria-hidden className="size-4" />
       {(status ?? overview.status).replace("_", " ")}
       {until}.{" "}

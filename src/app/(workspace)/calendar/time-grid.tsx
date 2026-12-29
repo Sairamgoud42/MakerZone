@@ -44,8 +44,8 @@ export interface GridBlock extends Span {
 const TONE: Record<AppointmentStatus, string> = {
   booked: "bg-primary/10",
   confirmed: "bg-primary/20",
-  checked_in: "bg-amber-100 dark:bg-amber-900/40",
-  in_progress: "bg-amber-100 dark:bg-amber-900/40",
+  checked_in: "bg-warning/15",
+  in_progress: "bg-warning/15",
   completed: "bg-muted",
   cancelled: "bg-muted text-muted-foreground line-through opacity-70",
   no_show: "bg-muted text-muted-foreground line-through opacity-70",
@@ -173,7 +173,7 @@ export function TimeGrid({ columns, blocks, range, step, now, onPick, onOpen, on
             {now?.date === column.date && now.minutes >= range.start && now.minutes < range.end && (
               <div
                 aria-hidden
-                className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-red-500"
+                className="pointer-events-none absolute inset-x-0 z-20 border-t-2 border-destructive"
                 style={{ top: y(now.minutes) }}
               />
             )}

@@ -122,7 +122,7 @@ export function TemplateForm({ template }: { template: PlatformTemplateRow }) {
             leave this empty: nothing is sent and reminders use the other channels.
           </p>
           {textChanged && template.providerTemplateId && (
-            <p role="alert" className="text-sm text-amber-700 dark:text-amber-400">
+            <p role="alert" className="text-sm text-warning">
               The registered template has the old text. Register the new text and enter its id, or
               clear the id until it is approved.
             </p>
