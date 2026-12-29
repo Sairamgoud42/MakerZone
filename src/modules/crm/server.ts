@@ -29,3 +29,11 @@ export {
   getCustomerCommunications,
   logCustomerContact,
 } from "./services/communications";
+export {
+  getFeedbackRequest,
+  getFeedbackSettings,
+  listFeedback,
+  setFeedbackSettings,
+  submitFeedback,
+  type FeedbackCaller,
+} from "./services/feedback";
