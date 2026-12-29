@@ -160,10 +160,12 @@ function Party({
   title,
   party,
   gstin,
+  patientNumber,
 }: {
   title: string;
   party: InvoiceParty;
   gstin?: string | null;
+  patientNumber?: string | null;
 }) {
   return (
     <div className="flex flex-col gap-0.5 text-sm">
@@ -171,6 +173,7 @@ function Party({
         {title}
       </span>
       <span className="font-medium">{party.name ?? "Walk-in customer"}</span>
+      {patientNumber && <span>Patient no. {patientNumber}</span>}
       {addressLines(party.address).map((line) => (
         <span key={line}>{line}</span>
       ))}
@@ -303,7 +306,12 @@ async function InvoiceDetails({ params }: PageProps<"/invoices/[id]">) {
           </div>
         </header>
 
-        <Party title="Bill to" party={invoice.billTo} gstin={invoice.buyerGstin} />
+        <Party
+          title="Bill to"
+          party={invoice.billTo}
+          gstin={invoice.buyerGstin}
+          patientNumber={invoice.patientNumber}
+        />
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">

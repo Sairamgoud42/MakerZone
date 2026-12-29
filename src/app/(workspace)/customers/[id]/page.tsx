@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAppError } from "@/lib/errors";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
+import { findPatient } from "@/modules/clinic/server";
 import { formatMoney } from "@/modules/core";
 import { getBusinessCurrency, listFiles } from "@/modules/core/server";
 import type { CustomerHistorySummary } from "@/modules/crm";
@@ -96,18 +97,30 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
   const crm = ctx.enabledModules.has("crm");
   const can = (permission: string) => ctx.permissions.has(permission);
   const seesNotes = crm && can("crm.note.view");
-  const [timeZone, currency, channels, memberships, summary, timeline, notes, tags, allTags] =
-    await Promise.all([
-      getBusinessTimeZone(ctx.client, ctx.tenant.id),
-      getBusinessCurrency(ctx.client, ctx.tenant.id),
-      getCustomerChannels(ctx.client, ctx.tenant.id, customer.id),
-      ctx.enabledModules.has("salon") ? listCustomerMemberships(ctx.client, customer.id) : null,
-      crm ? getCustomerSummary(ctx.client, ctx.tenant.id, customer.id) : null,
-      crm ? getCustomerTimeline(ctx.client, ctx.tenant.id, customer.id) : null,
-      seesNotes ? listCustomerNotes(ctx.client, ctx.tenant.id, customer.id) : null,
-      seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
-      seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
-    ]);
+  const clinic = ctx.enabledModules.has("clinic") && can("clinic.patient.view");
+  const [
+    timeZone,
+    currency,
+    channels,
+    memberships,
+    patient,
+    summary,
+    timeline,
+    notes,
+    tags,
+    allTags,
+  ] = await Promise.all([
+    getBusinessTimeZone(ctx.client, ctx.tenant.id),
+    getBusinessCurrency(ctx.client, ctx.tenant.id),
+    getCustomerChannels(ctx.client, ctx.tenant.id, customer.id),
+    ctx.enabledModules.has("salon") ? listCustomerMemberships(ctx.client, customer.id) : null,
+    clinic ? findPatient(ctx.client, ctx.tenant.id, customer.id) : null,
+    crm ? getCustomerSummary(ctx.client, ctx.tenant.id, customer.id) : null,
+    crm ? getCustomerTimeline(ctx.client, ctx.tenant.id, customer.id) : null,
+    seesNotes ? listCustomerNotes(ctx.client, ctx.tenant.id, customer.id) : null,
+    seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
+    seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
+  ]);
   const history = summary ? summaryParts(summary, currency, timeZone) : [];
 
   return (
@@ -122,6 +135,22 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
           )}
         </p>
         {history.length > 0 && <p className="text-sm">{history.join(" · ")}</p>}
+        {patient ? (
+          <Link href={`/patients/${customer.id}`} className="text-sm underline underline-offset-4">
+            Patient no. {patient.patientNumber}
+          </Link>
+        ) : (
+          clinic &&
+          active &&
+          can("clinic.patient.create") && (
+            <Link
+              href={`/patients/new?customer=${customer.id}`}
+              className="text-sm underline underline-offset-4"
+            >
+              Register as a patient
+            </Link>
+          )
+        )}
       </div>
       {created && (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">

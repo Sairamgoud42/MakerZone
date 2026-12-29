@@ -20,7 +20,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- Reconciliation checks (9.6): through provider_subscriptions_to_check() / record_provider_subscription_check().
   ('platform.provider_subscription_checks'),
   -- Customer portal sign-in (10.8): through customer_login_start() / customer_session().
-  ('public.customer_login_codes'), ('public.customer_sessions');
+  ('public.customer_login_codes'), ('public.customer_sessions'),
+  -- Patient numbers given out (11.4): through register_patient().
+  ('public.clinic_patient_counters');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

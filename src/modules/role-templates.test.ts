@@ -75,6 +75,17 @@ describe("ROLE_TEMPLATES", () => {
     expect(managing.map((t) => t.key)).toEqual(["owner", "business_admin"]);
   });
 
+  it("keep patients to those who serve them, and removing one to the Owner and Admin", () => {
+    const holding = (p: string) => ROLE_TEMPLATES.filter((t) => has(t, p)).map((t) => t.key);
+    expect(holding("clinic.patient.view")).toEqual([
+      "owner",
+      "business_admin",
+      "branch_manager",
+      "staff",
+    ]);
+    expect(holding("clinic.patient.delete")).toEqual(["owner", "business_admin"]);
+  });
+
   it("only Owner and Business Admin can see audit logs", () => {
     const withAudit = ROLE_TEMPLATES.filter((t) => has(t, "business_admin.audit_log.view"));
     expect(withAudit.map((t) => t.key)).toEqual(["owner", "business_admin"]);
@@ -126,10 +137,10 @@ describe("actionsFromLetters", () => {
 });
 
 describe("registry permissions", () => {
-  it("cover every resource row of the §15.2 matrix (29 resources, 111 permissions)", () => {
+  it("cover every resource row of the §15.2 matrix (30 resources, 115 permissions)", () => {
     const all = Object.values(moduleRegistry).flatMap((m) => m.permissions as readonly string[]);
     const resources = new Set(all.map((p) => p.split(".").slice(0, 2).join(".")));
-    expect(resources.size).toBe(29);
-    expect(all).toHaveLength(111);
+    expect(resources.size).toBe(30);
+    expect(all).toHaveLength(115);
   });
 });

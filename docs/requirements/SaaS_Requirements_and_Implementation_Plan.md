@@ -932,6 +932,7 @@ Legend: **V** view · **C** create · **U** update · **D** delete · **E** expo
 | Orders (sales / online) | VCUDE | VCUDE | VCU(B) | VCU(B) | VE | V | VCUE |
 | Reports | VE | VE | VE(B) | — | VE | VE (inventory) | V (sales) |
 | Staff commissions (Salon) | VEM | VEM | VE(B) | V(own) | VE | — | — |
+| Patients (Clinic) | VCUD | VCUD | VCU | VCU | — | — | — |
 | Audit logs | V | V | — | — | — | — | — |
 | Import / export jobs | VCE | VCE | VC(B) | — | E | VCE | VC |
 | Integrations & API keys | VCUDM | VCUD | — | — | — | — | — |

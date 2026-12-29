@@ -91,7 +91,8 @@ function duplicateError(e: Parameters<typeof toAppErrorFromDatabase>[0]): AppErr
   });
 }
 
-const customerError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
+/** Also for functions that create a customer on the way (e.g. register_patient). */
+export const customerError = (error: Parameters<typeof toAppErrorFromDatabase>[0]) =>
   toAppErrorFromDatabase(error, ERRORS);
 
 // ── Reads ──────────────────────────────────────────────────────────────────
@@ -220,7 +221,8 @@ function defined(map: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(map).filter(([, v]) => v !== undefined));
 }
 
-function toColumns(input: Partial<CreateCustomerInput>): Record<string, unknown> {
+/** create_customer's p_data (without the source). */
+export function customerColumns(input: Partial<CreateCustomerInput>): Record<string, unknown> {
   return defined({
     full_name: input.fullName,
     code: input.code,
@@ -244,7 +246,7 @@ export async function createCustomer(
 ): Promise<string> {
   const { data, error } = await client.rpc("create_customer", {
     p_tenant_id: tenantId,
-    p_data: { ...toColumns(input), source } as Json,
+    p_data: { ...customerColumns(input), source } as Json,
   });
   if (error) throw customerError(error);
   return data;
@@ -257,7 +259,7 @@ export async function updateCustomer(
 ): Promise<void> {
   const { error } = await client.rpc("update_customer", {
     p_customer_id: customerId,
-    p_changes: toColumns(input) as Json,
+    p_changes: customerColumns(input) as Json,
   });
   if (error) throw customerError(error);
 }

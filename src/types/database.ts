@@ -512,6 +512,88 @@ export type Database = {
           },
         ];
       };
+      clinic_patient_counters: {
+        Row: {
+          last_number: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          last_number: number;
+          tenant_id: string;
+        };
+        Update: {
+          last_number?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "clinic_patient_counters_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      clinic_patients: {
+        Row: {
+          blood_group: string | null;
+          created_at: string;
+          created_by: string | null;
+          customer_id: string;
+          emergency_contact_name: string | null;
+          emergency_contact_phone: string | null;
+          emergency_contact_relation: string | null;
+          patient_number: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          blood_group?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id: string;
+          emergency_contact_name?: string | null;
+          emergency_contact_phone?: string | null;
+          emergency_contact_relation?: string | null;
+          patient_number: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          blood_group?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id?: string;
+          emergency_contact_name?: string | null;
+          emergency_contact_phone?: string | null;
+          emergency_contact_relation?: string | null;
+          patient_number?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "clinic_patients_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: true;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "clinic_patients_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       commission_entries: {
         Row: {
           amount: number;
@@ -678,6 +760,52 @@ export type Database = {
           },
           {
             foreignKeyName: "commission_rules_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      consultation_types: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          kind: string;
+          service_id: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          kind: string;
+          service_id: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          kind?: string;
+          service_id?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "consultation_types_service_fkey";
+            columns: ["tenant_id", "service_id"];
+            isOneToOne: true;
+            referencedRelation: "services";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "consultation_types_tenant_id_fkey";
             columns: ["tenant_id"];
             isOneToOne: false;
             referencedRelation: "tenants";
@@ -1959,6 +2087,7 @@ export type Database = {
           invoice_number: string;
           issued_at: string;
           notes: string | null;
+          patient_number: string | null;
           place_of_supply: string | null;
           round_off: number;
           seller: NonNullable<Json>;
@@ -2004,6 +2133,7 @@ export type Database = {
           invoice_number: string;
           issued_at?: string;
           notes?: string | null;
+          patient_number?: string | null;
           place_of_supply?: string | null;
           round_off?: number;
           seller?: NonNullable<Json>;
@@ -2048,6 +2178,7 @@ export type Database = {
           invoice_number?: string;
           issued_at?: string;
           notes?: string | null;
+          patient_number?: string | null;
           place_of_supply?: string | null;
           round_off?: number;
           seller?: NonNullable<Json>;
@@ -5440,6 +5571,7 @@ export type Database = {
       delete_holiday: { Args: { p_holiday_id: string }; Returns: undefined };
       delete_membership: { Args: { p_membership_id: string }; Returns: undefined };
       delete_package: { Args: { p_package_id: string }; Returns: undefined };
+      delete_patient: { Args: { p_customer_id: string; p_tenant_id: string }; Returns: undefined };
       delete_resource: { Args: { p_resource_id: string }; Returns: undefined };
       delete_service:{ Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
@@ -5514,6 +5646,16 @@ export type Database = {
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       notification_settings: { Args: { p_tenant_id: string }; Returns: Json };
+      patient_visits: {
+        Args: {
+          p_before_at?: string;
+          p_before_id?: string;
+          p_customer_id: string;
+          p_limit?: number;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       payment_account_credentials: {
         Args: { p_tenant_id: string };
         Returns: Json;
@@ -5640,6 +5782,7 @@ export type Database = {
       };
       record_whatsapp_opt_out: { Args: { p_phone: string }; Returns: number };
       register_file: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      register_patient: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       release_deposit: { Args: { p_deposit_id: string }; Returns: undefined };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };
@@ -5750,6 +5893,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      search_patients: {
+        Args: { p_limit?: number; p_offset?: number; p_query?: string; p_tenant_id: string };
+        Returns: Json;
+      };
       set_appointment_status: {
         Args: { p_appointment_id: string; p_change: Json };
         Returns: undefined;
@@ -5761,6 +5908,10 @@ export type Database = {
       set_branding_file: {
         Args: { p_kind: string; p_path: string; p_tenant_id: string };
         Returns: string;
+      };
+      set_consultation_type: {
+        Args: { p_kind: string; p_service_id: string; p_tenant_id: string };
+        Returns: undefined;
       };
       set_customer_notification_channel: {
         Args: { p_channel: string; p_customer_id: string; p_enabled: boolean; p_tenant_id: string };
@@ -5856,6 +6007,10 @@ export type Database = {
         Returns: undefined;
       };
       update_package: { Args: { p_changes: Json; p_package_id: string }; Returns: undefined };
+      update_patient: {
+        Args: { p_changes: Json; p_customer_id: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       update_resource: {
         Args: { p_changes: Json; p_resource_id: string };
         Returns: undefined;

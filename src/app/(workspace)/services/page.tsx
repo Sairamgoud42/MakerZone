@@ -120,6 +120,14 @@ async function Services({
               </Link>
             </>
           )}
+          {ctx.enabledModules.has("clinic") && (
+            <Link
+              href="/services/consultation-types"
+              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Consultation types
+            </Link>
+          )}
           {(ctx.permissions.has("core.import_export.view") ||
             ctx.permissions.has("core.import_export.export")) && (
             <Link

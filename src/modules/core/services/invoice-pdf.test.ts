@@ -70,6 +70,7 @@ const taxInvoice: Invoice = {
   supply: "intra",
   placeOfSupply: "29",
   buyerGstin: null,
+  patientNumber: null,
   billTo: { name: "Asha Rao", phone: "+919800000000" },
   seller: {
     legalName: "Glow Salon Pvt Ltd",
