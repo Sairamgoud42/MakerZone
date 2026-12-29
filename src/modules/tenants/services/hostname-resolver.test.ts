@@ -93,4 +93,32 @@ describe("resolveHost", () => {
     await resolveHost("glow.makerzone.in");
     expect(rpc).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps a site for 60 s and a miss for 10 s, on the monotonic clock", async () => {
+    let now = 1_000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    const wallClock = vi.spyOn(Date, "now");
+    rpc.mockImplementation(async ({ p_slug }: { p_slug: string }) => ({
+      data: p_slug === "glow" ? row : null,
+      error: null,
+    }));
+
+    await resolveHost("glow.makerzone.in");
+    await resolveHost("nobody.makerzone.in");
+    now += 9_999;
+    await resolveHost("glow.makerzone.in");
+    await resolveHost("nobody.makerzone.in");
+    expect(rpc).toHaveBeenCalledTimes(2);
+
+    now += 2;
+    await resolveHost("nobody.makerzone.in");
+    expect(rpc).toHaveBeenCalledTimes(3);
+    now += 50_000;
+    await resolveHost("glow.makerzone.in");
+    expect(rpc).toHaveBeenCalledTimes(4);
+    // Reading the wall clock while a page prerenders is a Next.js error.
+    expect(wallClock).not.toHaveBeenCalled();
+    clock.mockRestore();
+    wallClock.mockRestore();
+  });
 });
