@@ -144,6 +144,7 @@ ESLint blocks direct `process.env` reads in `src/` outside `src/lib/env/`. To ad
 - **Status colours:** `success`, `warning`, `info` and `destructive`. One token does the text, icon, tint (`bg-success/10`) and border (`border-success/40`), readable in both themes. Always with an icon or words. The focus ring (`--ring`) is not the tenant's colour, so a pale brand can't hide it.
 - **Type:** Inter for text and headings, Geist Mono for codes (`next/font`, self-hosted).
 - **Shared page parts** (`src/components/shared/`): `PageContainer` (one width scale), `PageHeader` (title, description, breadcrumbs, actions), `StatCard`, `StatusBadge`, `SearchInput`, `Pagination` (page in the URL), `EmptyState`, `TableSkeleton` / `CardSkeleton`, `ConfirmDialog`. Tables use `src/components/ui/table.tsx` and plain selects `NativeSelect`. See them all at `/ui-kit`.
+- **App shell** (`src/components/layouts/`): `AppShell` frames the workspace and the Super Admin portal: sticky top bar, a sidebar that folds to icons (remembered in the browser as `data-sidebar` on `<html>`, set before the first paint; style with `sidebar-collapsed:`) and a drawer below `md`. Workspace links come from `buildNavigation()`; add a new page's icon to `nav-icon.tsx`. The workspace also has search (Ctrl / Cmd + K: pages, and customers with `core.customer.view`), in-app notifications and the account menu.
 - **Dark mode:** `next-themes` (light / dark / system) via `ThemeProvider` in the root layout; `ThemeToggle` switches it.
 - **Tenant branding:** `--primary` follows `--brand`. Wrap tenant-facing UI in `style={brandStyle(branding.primaryColour)}` (`src/lib/theme/brand.ts`). It sets `--brand` and points `--primary` at it for that subtree, validates the hex colour and picks readable text; invalid values fall back to the platform default.
 - **Toasts:** `import { toast } from "sonner"` (the `<Toaster />` is already in the root layout).
@@ -341,7 +342,7 @@ Rules:
 
 - **`/`:** signed in → `/dashboard`; signed out → a short welcome with Sign in and Create your business. The old UI-kit preview is at `/ui-kit`.
 - **Workspace pages** live in `src/app/(workspace)/`:
-  - **Layout:** a top bar (business/branch switcher, email, sign out) and a sidebar.
+  - **Layout:** the shared `AppShell`: a top bar (business/branch switcher, search, notifications, theme, account menu) and a sidebar.
   - **Page guard:** each page starts with `requireWorkspacePage(path)`. Signed out goes to `/login?next=…` and back; a user with no business goes to `/onboarding`.
 - **Navigation** comes from the module registry:
   - each module lists its pages as `nav: [{ label, href, permission }]`

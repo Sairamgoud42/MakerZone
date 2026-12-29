@@ -5,12 +5,10 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActiveContext, Workspace } from "@/modules/tenants";
 
 import { switchWorkspaceAction } from "./workspace-actions";
-
-const selectClass =
-  "h-8 max-w-48 truncate rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30";
 
 export function WorkspaceSwitcher({
   workspaces,
@@ -31,39 +29,46 @@ export function WorkspaceSwitcher({
   }
 
   return (
-    <div className="flex items-center gap-2 text-sm" data-testid="workspace-switcher">
+    <div
+      className="flex flex-wrap items-center gap-2 text-sm md:flex-nowrap"
+      data-testid="workspace-switcher"
+    >
       {workspaces.length > 1 ? (
-        <select
+        <NativeSelect
           aria-label="Business"
-          className={selectClass}
+          className="max-w-48 min-w-0"
           value={current.tenantId}
           disabled={pending}
           onChange={(event) => choose(event.target.value, null)}
         >
           {workspaces.map((w) => (
-            <option key={w.tenantId} value={w.tenantId} disabled={w.tenantStatus !== "active"}>
+            <NativeSelectOption
+              key={w.tenantId}
+              value={w.tenantId}
+              disabled={w.tenantStatus !== "active"}
+            >
               {w.tenantStatus === "active" ? w.displayName : `${w.displayName} (suspended)`}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       ) : (
         <span className="font-medium">{current.displayName}</span>
       )}
 
       {current.branches.length > 1 ? (
-        <select
+        <NativeSelect
           aria-label="Branch"
-          className={selectClass}
+          className="max-w-48 min-w-0"
           value={active.branchId ?? ""}
           disabled={pending}
           onChange={(event) => choose(current.tenantId, event.target.value)}
         >
           {current.branches.map((b) => (
-            <option key={b.id} value={b.id}>
+            <NativeSelectOption key={b.id} value={b.id}>
               {b.name}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       ) : current.branches[0] ? (
         <span className="text-muted-foreground">{current.branches[0].name}</span>
       ) : null}

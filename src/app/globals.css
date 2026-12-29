@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* The desktop sidebar folded to icons (src/components/layouts/sidebar-state.ts). */
+@custom-variant sidebar-collapsed (&:is([data-sidebar="collapsed"] *));
 
 @theme inline {
   --color-background: var(--background);
