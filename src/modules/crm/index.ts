@@ -1,6 +1,6 @@
 /**
  * Public API of the crm module: customer notes, tags and history (Task 8.1),
- * groups and follow-ups (11.5).
+ * groups and follow-ups (11.5), communication history (11.6).
  *
  * This entry is client-safe (schemas, types, helpers). Server code imports the
  * services from "@/modules/crm/server".
@@ -66,3 +66,29 @@ export {
   type ListFollowUpsQuery,
   type UpdateFollowUpInput,
 } from "./follow-ups";
+export {
+  CALL_OUTCOMES,
+  CALL_OUTCOME_LABEL,
+  COMMUNICATIONS_PAGE_SIZE,
+  CONTACT_CHANNELS,
+  CONTACT_CHANNEL_LABEL,
+  CONTACT_DIRECTIONS,
+  CONTACT_NOTE_MAX_LENGTH,
+  MESSAGE_STATUSES,
+  MESSAGE_STATUS_LABEL,
+  communicationsQuerySchema,
+  logContactSchema,
+  messageLabel,
+  type CallOutcome,
+  type CommunicationContact,
+  type CommunicationItem,
+  type CommunicationMessage,
+  type CommunicationsCursor,
+  type CommunicationsQuery,
+  type ContactChannel,
+  type ContactDirection,
+  type CustomerCommunications,
+  type LogContactInput,
+  type MessageChannel,
+  type MessageStatus,
+} from "./communications";

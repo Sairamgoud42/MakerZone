@@ -24,3 +24,8 @@ export {
   listFollowUps,
   updateFollowUp,
 } from "./services/follow-ups";
+export {
+  deleteCustomerContact,
+  getCustomerCommunications,
+  logCustomerContact,
+} from "./services/communications";

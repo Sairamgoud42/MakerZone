@@ -12,6 +12,7 @@ import { formatMoney } from "@/modules/core";
 import { getBusinessCurrency, listFiles } from "@/modules/core/server";
 import type { CustomerHistorySummary } from "@/modules/crm";
 import {
+  getCustomerCommunications,
   getCustomerSummary,
   getCustomerTimeline,
   listCustomerGroups,
@@ -30,6 +31,7 @@ import { listCustomerMemberships } from "@/modules/salon/server";
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { CustomerForm } from "../customer-form";
 import { CustomerGroups } from "../groups/group-controls";
+import { CustomerCommunications } from "./customer-communications";
 import { CustomerDocuments } from "./customer-documents";
 import { CustomerFollowUps } from "./customer-follow-ups";
 import { CustomerHistory } from "./customer-history";
@@ -127,14 +129,16 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
     seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
     seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
   ]);
-  const [groups, allGroups, followUps, assignees] = seesNotes
+  const [groups, allGroups, followUps, assignees, communications] = seesNotes
     ? await Promise.all([
         listGroupsOfCustomer(ctx.client, ctx.tenant.id, customer.id),
         listCustomerGroups(ctx.client, ctx.tenant.id),
         listFollowUps(ctx.client, ctx.tenant.id, { customerId: customer.id, pageSize: 20 }),
         listFollowUpAssignees(ctx.client, ctx.tenant.id),
+        // What was sent to them and the calls logged (Task 11.6).
+        getCustomerCommunications(ctx.client, ctx.tenant.id, customer.id),
       ])
-    : [[], [], null, []];
+    : [[], [], null, [], null];
   const history = summary ? summaryParts(summary, currency, timeZone) : [];
 
   return (
@@ -282,6 +286,25 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
               canCreate={active && can("crm.note.create")}
               canUpdate={active && can("crm.note.update")}
               canDelete={active && can("crm.note.delete")}
+            />
+          </CardContent>
+        </Card>
+      )}
+      {communications && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Contact history</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CustomerCommunications
+              tenantId={ctx.tenant.id}
+              customerId={customer.id}
+              initial={communications}
+              timeZone={timeZone}
+              canLog={active && can("crm.note.create")}
+              canRemoveAny={can("crm.note.delete")}
             />
           </CardContent>
         </Card>

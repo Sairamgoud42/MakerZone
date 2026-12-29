@@ -718,6 +718,30 @@ Two more parts of the CRM module (FR-CRM-05, FR-CRM-07). A **group** is a list o
 - **Deleting a customer** takes them out of their groups and cancels their open follow-ups.
 - **Tests:** pgTAP `087_crm_groups_follow_ups`; `tests/integration/crm-follow-ups.test.ts`.
 
+### Communication history (Task 11.6)
+
+The "Contact history" card on a customer's page (FR-CRM-06). It shows everything the business sent the customer by email, SMS or WhatsApp, and every call or other contact the team logged, latest first. Code: `src/modules/crm` (`communications.ts`); migration `20270107090000`.
+
+| Endpoint                                                             | Does                                                                                                                    | Permission        |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `GET /api/v1/customers/{id}/communications?before=&beforeId=&limit=` | `{ data, next }`: messages and logged contacts, latest first, 1–50 at a time (20); pass `next` back for the page before | `crm.note.view`   |
+| `POST /api/v1/customers/{id}/communications`                         | `{ channel, direction?, outcome?, note?, contactedAt? }`: logs a contact (201 with `id`)                                | `crm.note.create` |
+| `DELETE /api/v1/customers/{id}/communications/{contactId}`           | removes a logged contact (204)                                                                                          | see below         |
+
+- **Messages:** each is linked to its customer when it is queued (`notifications.customer_id`). The link is made by matching the number (SMS, WhatsApp) or the email address, whatever its case, against the business's customers. Messages sent before this change were matched once by the migration.
+  - Only messages to customers are linked: appointments, online bookings and deposits, and portal sign-in codes (`app_private.customer_event`). The business's own emails (plan, usage, invitations) are never linked, even when the owner is also a customer.
+  - A message shows what it was, who it went to, when, and how it went (scheduled, sent, delivered, not delivered, couldn't be sent). It never shows its text or variables, so a sign-in code stays secret. Cancelled messages were never sent and don't appear.
+  - There is no foreign key, so a message stays in the history whatever happens to the customer.
+- **Logged contacts** (`customer_contacts`, read and written only through the functions):
+  - `channel`: `call`, `sms`, `whatsapp`, `email`, `in_person` or `other`.
+  - `direction`: `outbound` (the default) or `inbound`.
+  - `outcome`, for calls only: `reached`, `no_answer`, `busy`, `left_message` or `wrong_number`.
+  - `note`: up to 1000 characters.
+  - `contactedAt`: within the last year and not ahead; now if not given. Times are typed in the business's time zone.
+  - Each records who logged it. Logging and removing are audited (`customer.contact_logged`, `customer.contact_deleted`) without the note.
+- **Who:** the CRM note permissions. Seeing the history needs `crm.note.view` and `core.customer.view`. Logging needs `crm.note.create`. The person who logged a contact may remove it; anyone else needs `crm.note.delete`. Removed contacts are kept, marked deleted.
+- **Tests:** pgTAP `088_customer_communications`; `tests/integration/crm-communications.test.ts`; unit and component tests.
+
 ## Dashboard figures
 
 The dashboard's "How it's going" section (FR-RPT-01, Task 8.2) with the Reports & Analytics module (Growth and up) and `reporting.report.view` (Owner, Admin, Branch Manager, Accountant, Inventory Manager, Sales; not Staff). Without the module, those who see the subscription get a line saying where to find it (turn it on, or see plans). Code: `src/modules/reporting` (`dashboard.ts`, `services/dashboard.ts`), `src/app/(workspace)/dashboard/` and migration `20261208120000_dashboard_summary`.
