@@ -46,8 +46,10 @@ export const SAMPLE_VARIABLES: Readonly<Record<string, string>> = {
   plan_name: "Growth",
   reason: "Payment overdue",
   services: "Haircut, Hair colour",
+  site_url: "https://your-business.makerzone.in",
   starts_on: "1 February 2030",
   time: "10:00 AM",
+  token: "Xy7Qp2Lm9Rt4Vb6Nc8Kd1Hf3Gj5Sw0Za",
   until: "31 January 2030",
   used: "450",
 };

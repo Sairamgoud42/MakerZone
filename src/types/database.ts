@@ -110,6 +110,71 @@ export type Database = {
           },
         ];
       };
+      appointment_feedback: {
+        Row: {
+          appointment_id: string;
+          comment: string | null;
+          created_at: string;
+          customer_id: string;
+          expires_at: string;
+          id: string;
+          rating: number | null;
+          requested_at: string;
+          submitted_at: string | null;
+          tenant_id: string;
+          token_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          appointment_id: string;
+          comment?: string | null;
+          created_at?: string;
+          customer_id: string;
+          expires_at: string;
+          id?: string;
+          rating?: number | null;
+          requested_at: string;
+          submitted_at?: string | null;
+          tenant_id: string;
+          token_hash: string;
+        };
+        Update: {
+          appointment_id?: string;
+          comment?: string | null;
+          created_at?: string;
+          customer_id?: string;
+          expires_at?: string;
+          id?: string;
+          rating?: number | null;
+          requested_at?: string;
+          submitted_at?: string | null;
+          tenant_id?: string;
+          token_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "appointment_feedback_appointment_fkey";
+            columns: ["tenant_id", "appointment_id"];
+            isOneToOne: true;
+            referencedRelation: "appointments";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_feedback_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "appointment_feedback_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       appointment_reminders: {
         Row: {
           appointment_id: string;
@@ -1721,6 +1786,39 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "tenant_branches";
             referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      feedback_settings: {
+        Row: {
+          delay_hours: number;
+          is_enabled: boolean;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          delay_hours?: number;
+          is_enabled?: boolean;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          delay_hours?: number;
+          is_enabled?: boolean;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "feedback_settings_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -5861,6 +5959,7 @@ export type Database = {
         Args: { p_error: string; p_id: string; p_permanent?: boolean };
         Returns: string;
       };
+      feedback_request: { Args: { p_tenant_id: string; p_token: string }; Returns: Json };
       find_existing_keys: {
         Args: { p_entity: string; p_tenant_id: string; p_values: Json };
         Returns: Json;
@@ -5869,6 +5968,7 @@ export type Database = {
         Args: { p_error?: string; p_provider_refund_id?: string; p_refund_id: string };
         Returns: Json;
       };
+      get_feedback_settings: { Args: { p_tenant_id: string }; Returns: Json };
       grant_platform_admin: {
         Args: { p_email: string; p_role?: string };
         Returns: string;
@@ -5882,6 +5982,16 @@ export type Database = {
       issue_subscription_invoices: { Args: { p_limit?: number }; Returns: Json };
       list_customer_memberships: {
         Args: { p_customer_id: string; p_usable?: boolean };
+        Returns: Json;
+      };
+      list_feedback: {
+        Args: {
+          p_customer_id?: string;
+          p_limit?: number;
+          p_offset?: number;
+          p_rating?: number;
+          p_tenant_id: string;
+        };
         Returns: Json;
       };
       list_follow_up_assignees: { Args: { p_tenant_id: string }; Returns: Json };
@@ -6193,6 +6303,10 @@ export type Database = {
         Args: { p_module_keys: string[]; p_tenant_id: string };
         Returns: string[];
       };
+      set_feedback_settings: {
+        Args: { p_settings: Json; p_tenant_id: string };
+        Returns: Json;
+      };
       set_member_status: {
         Args: { p_member_id: string; p_status: string };
         Returns: undefined;
@@ -6223,6 +6337,10 @@ export type Database = {
       start_subscription_checkout: {
         Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };
         Returns: Json;
+      };
+      submit_feedback: {
+        Args: { p_feedback: Json; p_tenant_id: string; p_token: string };
+        Returns: undefined;
       };
       subscription_history: {
         Args: { p_before?: string; p_limit?: number; p_tenant_id: string };

@@ -69,6 +69,7 @@ export const MESSAGE_STATUS_LABEL: Record<MessageStatus, string> = {
  */
 const MESSAGE_LABEL: Readonly<Record<string, string>> = {
   "appointment.reminder": "Appointment reminder",
+  "appointment.feedback_request": "Feedback request",
   "booking.received": "Online booking received",
   "booking.deposit_refund": "Deposit refunded",
   "booking.deposit_refunded": "Late payment refunded",

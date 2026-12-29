@@ -742,6 +742,28 @@ The "Contact history" card on a customer's page (FR-CRM-06). It shows everything
 - **Who:** the CRM note permissions. Seeing the history needs `crm.note.view` and `core.customer.view`. Logging needs `crm.note.create`. The person who logged a contact may remove it; anyone else needs `crm.note.delete`. Removed contacts are kept, marked deleted.
 - **Tests:** pgTAP `088_customer_communications`; `tests/integration/crm-communications.test.ts`; unit and component tests.
 
+### Customer feedback (Task 11.7)
+
+After a completed visit the customer can be asked for a rating of 1 to 5 stars and a comment (FR-CRM-09). The team sees the answers under Customers → Feedback and on each customer's page. Code: `src/modules/crm` (`feedback.ts`); migration `20270108090000`.
+
+| Endpoint                                                   | Does                                                                                                                         | Permission        |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `GET /api/v1/feedback?customerId=&rating=&page=&pageSize=` | `{ items, total, summary, page, pageSize }`: answers, latest first, 1–100 a page (25); the summary ignores the rating filter | `crm.note.view`   |
+| `GET /api/v1/feedback/settings`                            | `{ enabled, delayHours }`                                                                                                    | `crm.note.view`   |
+| `PUT /api/v1/feedback/settings`                            | `{ enabled?, delayHours? }`: turns asking on or off, 0–72 hours after the visit; audited (`feedback.settings_changed`)       | `crm.note.update` |
+| `GET /api/public/feedback/{token}` (business site)         | `{ data }`: the visit behind a link and any answer given                                                                     | none (the link)   |
+| `POST /api/public/feedback/{token}` (business site)        | `{ rating, comment? }`: answers, or changes the answer (204)                                                                 | none (the link)   |
+
+- **Off by default.** Once a business turns it on, marking an appointment completed asks its customer, `delayHours` later (2 by default). A customer is asked once per visit, and at most once a week. Customers who were deleted, or can't be reached, aren't asked.
+- **The request** (`appointment.feedback_request`) goes by email, and by WhatsApp (else SMS) to a phone, each only when that channel is on, the customer accepts it and a template is registered. The platform has templates for all three.
+  - It shows in the customer's contact history (Task 11.6) as "Feedback request".
+  - It links to `/feedback/{token}` on the business's own site (`{{site_url}}`, made from its slug). The page is not indexed.
+  - The token is random and only its hash is stored.
+- **The link** stays open for 30 days. Until then the customer may change the answer. Queued requests are withdrawn once the customer answers or is deleted, or if the visit is moved off completed; in the last case the unanswered request is removed too.
+- **Abuse:** opening and answering are rate-limited per IP (120 and 30 in 10 minutes). The public routes only work with the business site's tenant header, set by the proxy from the host.
+- **Who:** seeing answers needs `crm.note.view` and `core.customer.view`. Changing the settings needs `crm.note.update` (Owner, Admin, Branch Manager, Sales). Needs the CRM module.
+- **Tests:** pgTAP `089_customer_feedback`; `tests/integration/crm-feedback.test.ts`; unit and component tests.
+
 ## Dashboard figures
 
 The dashboard's "How it's going" section (FR-RPT-01, Task 8.2) with the Reports & Analytics module (Growth and up) and `reporting.report.view` (Owner, Admin, Branch Manager, Accountant, Inventory Manager, Sales; not Staff). Without the module, those who see the subscription get a line saying where to find it (turn it on, or see plans). Code: `src/modules/reporting` (`dashboard.ts`, `services/dashboard.ts`), `src/app/(workspace)/dashboard/` and migration `20261208120000_dashboard_summary`.

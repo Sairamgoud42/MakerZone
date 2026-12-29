@@ -24,7 +24,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- Patient numbers given out (11.4): through register_patient().
   ('public.clinic_patient_counters'),
   -- Logged calls and contacts (11.6): through customer_communications() / log_customer_contact().
-  ('public.customer_contacts');
+  ('public.customer_contacts'),
+  -- Feedback (11.7): through get_feedback_settings() / list_feedback() / feedback_request().
+  ('public.feedback_settings'), ('public.appointment_feedback');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

@@ -19,6 +19,7 @@ import {
   listCustomerNotes,
   listCustomerTags,
   listFollowUpAssignees,
+  listFeedback,
   listFollowUps,
   listGroupsOfCustomer,
   listTags,
@@ -30,6 +31,7 @@ import { listCustomerMemberships } from "@/modules/salon/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { CustomerForm } from "../customer-form";
+import { FeedbackList } from "../feedback/feedback-list";
 import { CustomerGroups } from "../groups/group-controls";
 import { CustomerCommunications } from "./customer-communications";
 import { CustomerDocuments } from "./customer-documents";
@@ -129,7 +131,7 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
     seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
     seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
   ]);
-  const [groups, allGroups, followUps, assignees, communications] = seesNotes
+  const [groups, allGroups, followUps, assignees, communications, feedback] = seesNotes
     ? await Promise.all([
         listGroupsOfCustomer(ctx.client, ctx.tenant.id, customer.id),
         listCustomerGroups(ctx.client, ctx.tenant.id),
@@ -137,8 +139,10 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
         listFollowUpAssignees(ctx.client, ctx.tenant.id),
         // What was sent to them and the calls logged (Task 11.6).
         getCustomerCommunications(ctx.client, ctx.tenant.id, customer.id),
+        // Their latest answers after a visit (Task 11.7).
+        listFeedback(ctx.client, ctx.tenant.id, { customerId: customer.id, pageSize: 5 }),
       ])
-    : [[], [], null, [], null];
+    : [[], [], null, [], null, null];
   const history = summary ? summaryParts(summary, currency, timeZone) : [];
 
   return (
@@ -287,6 +291,25 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
               canUpdate={active && can("crm.note.update")}
               canDelete={active && can("crm.note.delete")}
             />
+          </CardContent>
+        </Card>
+      )}
+      {feedback && feedback.summary.asked + feedback.total > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Feedback</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <p className="text-sm text-muted-foreground">
+              {feedback.summary.answered === 0
+                ? `Asked ${feedback.summary.asked} ${feedback.summary.asked === 1 ? "time" : "times"}, no answer yet.`
+                : `${feedback.summary.average?.toFixed(1)} out of 5 from ${feedback.summary.answered} ${feedback.summary.answered === 1 ? "answer" : "answers"}.`}
+            </p>
+            {feedback.items.length > 0 && (
+              <FeedbackList items={feedback.items} timeZone={timeZone} showCustomer={false} />
+            )}
           </CardContent>
         </Card>
       )}

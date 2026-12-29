@@ -45,11 +45,21 @@ const claimedSchema = z.array(
         business_name: z.string().nullable(),
         primary_colour: z.string().nullable(),
         email_from_name: z.string().nullable(),
+        slug: z.string().nullable().default(null),
       })
       .nullable(),
   }),
 );
 type Claimed = z.infer<typeof claimedSchema>[number];
+
+/**
+ * The business's own site, on the app's scheme and port: https://<slug>.<platform
+ * domain> (http://<slug>.localhost:3000 locally). For {{site_url}} (Task 11.7).
+ */
+export function siteUrl(slug: string): string {
+  const app = new URL(publicEnv.NEXT_PUBLIC_APP_URL);
+  return `${app.protocol}//${slug}.${publicEnv.NEXT_PUBLIC_PLATFORM_DOMAIN}${app.port ? `:${app.port}` : ""}`;
+}
 
 /** A failure retrying cannot fix (no template, no address). */
 class PermanentError extends Error {}
@@ -132,6 +142,7 @@ async function deliver(notification: Claimed): Promise<string | null> {
   const variables = {
     app_url: publicEnv.NEXT_PUBLIC_APP_URL,
     business_name: notification.branding?.business_name ?? "",
+    site_url: notification.branding?.slug ? siteUrl(notification.branding.slug) : "",
     ...notification.payload,
   };
   const admin = getSupabaseAdminClient();

@@ -130,6 +130,14 @@ async function Customers({
             Groups
           </Link>
         )}
+        {showTags && (
+          <Link
+            href="/customers/feedback"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Feedback
+          </Link>
+        )}
         {(ctx.permissions.has("core.import_export.view") ||
           ctx.permissions.has("core.import_export.export")) && (
           <Link

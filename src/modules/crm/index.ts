@@ -1,6 +1,6 @@
 /**
  * Public API of the crm module: customer notes, tags and history (Task 8.1),
- * groups and follow-ups (11.5), communication history (11.6).
+ * groups and follow-ups (11.5), communication history (11.6), feedback (11.7).
  *
  * This entry is client-safe (schemas, types, helpers). Server code imports the
  * services from "@/modules/crm/server".
@@ -92,3 +92,24 @@ export {
   type MessageChannel,
   type MessageStatus,
 } from "./communications";
+export {
+  FEEDBACK_COMMENT_MAX_LENGTH,
+  FEEDBACK_DELAY_MAX_HOURS,
+  FEEDBACK_PAGE_SIZE,
+  FEEDBACK_RATINGS,
+  FEEDBACK_RATING_LABEL,
+  feedbackSettingsSchema,
+  feedbackTokenSchema,
+  listFeedbackQuerySchema,
+  stars,
+  submitFeedbackSchema,
+  type Feedback,
+  type FeedbackPage,
+  type FeedbackRating,
+  type FeedbackRequest,
+  type FeedbackSettings,
+  type FeedbackSettingsInput,
+  type FeedbackSummary,
+  type ListFeedbackQuery,
+  type SubmitFeedbackInput,
+} from "./feedback";

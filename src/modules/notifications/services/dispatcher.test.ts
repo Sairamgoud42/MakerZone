@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { sendEmail } from "@/services/email";
 import { MessagingProviderError, sendSms, sendWhatsApp } from "@/services/messaging";
 
-import { dispatchNotifications } from "./dispatcher";
+import { dispatchNotifications, siteUrl } from "./dispatcher";
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
@@ -240,6 +240,26 @@ describe("dispatchNotifications", () => {
       p_error: "meta answered 400",
       p_permanent: false,
     });
+  });
+
+  it("links to the business's own site", async () => {
+    expect(siteUrl("glow")).toMatch(/^https?:\/\/glow\.[a-z0-9.-]+(:\d+)?$/);
+    respond([
+      {
+        ...base,
+        id: "n-1",
+        channel: "email",
+        event_key: "appointment.feedback_request",
+        payload: { token: "abc" },
+        template: { subject: "How was it?", body: "Rate it: {{site_url}}/feedback/{{token}}" },
+        branding: { ...base.branding, slug: "glow" },
+      },
+    ]);
+    vi.mocked(sendEmail).mockResolvedValue({ id: "em_1" });
+    await dispatchNotifications();
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ text: `Rate it: ${siteUrl("glow")}/feedback/abc` }),
+    );
   });
 
   it("does nothing when nothing is due", async () => {
