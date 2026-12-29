@@ -831,6 +831,27 @@ Paid for now and used later, until an end date (FR-SAL-03). Two kinds: **session
 - **Who:** the catalogue's permissions (`core.service.*`, all branches to change) for what is sold; `core.invoice.create` to sell or use sessions; `core.payment.create` to pay from a balance.
 - **Storage:** `memberships`, `membership_services`, `customer_memberships`, `customer_membership_services` and the append-only ledger `membership_redemptions`. `create_invoice` and `record_payments` lock the sale's invoice and then the membership, so two bills at once can't spend the same session or rupee; triggers on `invoices` and `payments` give uses back (pgTAP 084).
 
+### Staff commissions (Task 11.3)
+
+What each person earns on what they do and sell (FR-SAL-04). Needs the Salon Management module. Code: `src/modules/salon` (`commissions.ts`, `services/commissions.ts`). Pages: `/commissions` (**Commissions** in the sidebar: each person's total for a period, the lines behind it, Excel and CSV) and `/commissions/rules`.
+
+| Endpoint                                                     | Does                                                                                                                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/commission-rules`                               | every rule                                                                                                                                                               |
+| `POST /api/v1/commission-rules`                              | `{ staffId?, appliesTo, categoryId?, serviceId?, rateType: "percent" \| "amount", rate }`; no `staffId`: everyone; 201. A second rule for the same person and thing: 409 |
+| `PATCH` / `DELETE /api/v1/commission-rules/{id}`             | change `rateType` or `rate`; remove (204)                                                                                                                                |
+| `GET /api/v1/commissions?from=&to=&branchId=&staffId=`       | each person's total, and the newest 200 lines behind it                                                                                                                  |
+| `GET /api/v1/commissions/export?format=xlsx\|csv&from=&to=…` | the same as a file: Excel has every line (up to 10,000), CSV the totals; audited                                                                                         |
+
+- **Rules:** a percentage, or an amount for each one, on `services` (all of them), a `category`, one `service`, `memberships` (selling one) or `other` (items typed in on a bill). One rule applies to a line: the person's own rules before everyone's, and within those the service's, then its category's, then all services'. So a person's own "all services" rule beats everyone's rule for one service. A rate of 0 means nothing is earned.
+- **Who did it:** the staff member chosen on the bill's line. A line with no one on it earns nothing, and a package's services each count for who did them.
+- **When:** a line earns when its bill becomes paid in full, by the rules of that moment, dated that day. When the bill stops being paid (a payment is reversed, or a zero bill is cancelled), the same amount is taken back, dated the day that happens. So a month already paid out never changes, and changing a rule never reaches back; bills paid before the first rule earn nothing.
+- **Of what:** the line's price after discounts, before GST. A membership session is billed at 0, so it counts for its share of what the membership was sold for, shared by the services' current prices. A bill paid from a balance earns as any other.
+- **Who:** `salon.commission.view` (Owner, Admin, Accountant; Branch Manager for their branches; Staff only what they earned themselves, without the rules), `.export` (the same without Staff), `.manage` with all branches for the rules (Owner, Admin). The migration gave these to the system roles of existing businesses.
+- **Module off:** nothing is earned meanwhile; what was earned stays and can still be taken back.
+- **Not yet:** paying commission out, adjusting an entry by hand, targets or slabs, sharing one line between two people, and commission on products.
+- **Storage:** `commission_rules`, and the append-only ledger `commission_entries`, which keeps the rate it was earned at. Written by the trigger `commissions` on `invoices`, and by `apply_membership_lines` at the end of `create_invoice` for bills of 0, which are paid as soon as they are made (pgTAP 085).
+
 ## Staff and services
 
 Which staff perform which services (FR-APT-01, FR-APT-02), each optionally with their own duration and price. Needs the Appointments module. Code: `src/modules/appointments` (`staff-services.ts`, `services/staff-services.ts`). Pages: a **Services** card on `/staff/{id}` and a **Performed by** card on `/services/{id}` (one shared table: tick, and fill in a duration or price only where it differs).
