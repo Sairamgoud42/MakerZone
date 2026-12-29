@@ -41,6 +41,12 @@ export const USER_NOTIFICATION_EVENTS = [
     channels: ["in_app"],
   },
   {
+    key: "crm.follow_up_due",
+    label: "Follow-ups due",
+    description: "A follow-up assigned to you is due.",
+    channels: ["in_app"],
+  },
+  {
     key: "invitation.accepted",
     label: "Invitations accepted",
     description: "Someone you invited joined the business.",

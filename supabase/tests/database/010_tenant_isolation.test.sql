@@ -202,6 +202,13 @@ begin
   insert into public.clinic_patients (tenant_id, customer_id, patient_number)
   select p_tenant, c.id, 'P-00001' from public.customers c where c.tenant_id = p_tenant limit 1;
   insert into public.clinic_patient_counters (tenant_id, last_number) values (p_tenant, 1);
+  -- Customer groups and follow-ups (11.5).
+  insert into public.customer_groups (id, tenant_id, name) values (p_tenant, p_tenant, 'Brides');
+  insert into public.customer_group_members (tenant_id, group_id, customer_id)
+  select p_tenant, p_tenant, c.id from public.customers c where c.tenant_id = p_tenant limit 1;
+  insert into public.follow_ups (tenant_id, customer_id, assigned_to, due_at, note)
+  select p_tenant, c.id, (select id from public.tenant_users where tenant_id = p_tenant limit 1), '2027-01-10', 'Call'
+  from public.customers c where c.tenant_id = p_tenant limit 1;
 end;
 $$;
 

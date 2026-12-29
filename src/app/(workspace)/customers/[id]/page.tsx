@@ -14,8 +14,12 @@ import type { CustomerHistorySummary } from "@/modules/crm";
 import {
   getCustomerSummary,
   getCustomerTimeline,
+  listCustomerGroups,
   listCustomerNotes,
   listCustomerTags,
+  listFollowUpAssignees,
+  listFollowUps,
+  listGroupsOfCustomer,
   listTags,
 } from "@/modules/crm/server";
 import { formatPhone } from "@/modules/customers";
@@ -25,7 +29,9 @@ import { listCustomerMemberships } from "@/modules/salon/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { CustomerForm } from "../customer-form";
+import { CustomerGroups } from "../groups/group-controls";
 import { CustomerDocuments } from "./customer-documents";
+import { CustomerFollowUps } from "./customer-follow-ups";
 import { CustomerHistory } from "./customer-history";
 import { CustomerMemberships } from "./customer-memberships";
 import { CustomerMessages } from "./customer-messages";
@@ -121,6 +127,14 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
     seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
     seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
   ]);
+  const [groups, allGroups, followUps, assignees] = seesNotes
+    ? await Promise.all([
+        listGroupsOfCustomer(ctx.client, ctx.tenant.id, customer.id),
+        listCustomerGroups(ctx.client, ctx.tenant.id),
+        listFollowUps(ctx.client, ctx.tenant.id, { customerId: customer.id, pageSize: 20 }),
+        listFollowUpAssignees(ctx.client, ctx.tenant.id),
+      ])
+    : [[], [], null, []];
   const history = summary ? summaryParts(summary, currency, timeZone) : [];
 
   return (
@@ -191,6 +205,45 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
               memberships={memberships}
               currency={currency}
               timeZone={timeZone}
+            />
+          </CardContent>
+        </Card>
+      )}
+      {followUps && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Follow-ups</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CustomerFollowUps
+              customerId={customer.id}
+              followUps={followUps.items}
+              total={followUps.total}
+              assignees={assignees}
+              me={ctx.membership.id}
+              timeZone={timeZone}
+              now={new Date().toISOString()}
+              active={active}
+              canAdd={active && can("crm.note.create")}
+            />
+          </CardContent>
+        </Card>
+      )}
+      {(groups.length > 0 || allGroups.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Groups</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <CustomerGroups
+              customerId={customer.id}
+              groups={groups}
+              all={allGroups}
+              canChange={active && can("crm.note.create")}
             />
           </CardContent>
         </Card>

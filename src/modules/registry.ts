@@ -313,8 +313,10 @@ const registry: Registry = {
     requires: ["platform", "core", "notifications"],
     optional: ["appointments", "reporting", "inventory", "ecommerce"],
     permissions: permissionsOf("crm", {
-      note: "VCUD", // CRM notes / tags / follow-ups
+      note: "VCUD", // CRM notes / tags / groups / follow-ups
     }),
+    navTitle: "CRM",
+    nav: [{ label: "Follow-ups", href: "/follow-ups", permission: "crm.note.view" }],
   }),
   reporting: mod("reporting", {
     name: "Reports & Analytics",

@@ -660,12 +660,12 @@ SVG is refused because it can carry script; branding never takes custom HTML, CS
 
 One `customers` table per business (FR-CORE-01), shared by appointments, billing, CRM and the store. Code: `src/modules/customers` (part of the `core` registry module). Pages: `/customers` (search and list), `/customers/new` and `/customers/{id}`.
 
-| Endpoint                                          | Does                                                                                                                                                                        | Permission             |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `GET /api/v1/customers?q=&page=&pageSize=&tagId=` | search name, phone, email or code; best matches first, newest first. With the CRM module, each has its `tags`, and `tagId` keeps those with that tag (also `crm.note.view`) | `core.customer.view`   |
-| `POST /api/v1/customers`                          | create (201); plan's customer limit                                                                                                                                         | `core.customer.create` |
-| `GET` / `PATCH /api/v1/customers/{id}`            | read; edit any field (null or blank clears)                                                                                                                                 | `view` / `update`      |
-| `DELETE /api/v1/customers/{id}`                   | soft delete (204)                                                                                                                                                           | `core.customer.delete` |
+| Endpoint                                                   | Does                                                                                                                                                                                                                                                      | Permission             |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `GET /api/v1/customers?q=&page=&pageSize=&tagId=&groupId=` | search name, phone, email or code; best matches first, newest first. With the CRM module, each has its `tags`, and `tagId` keeps those with that tag and `groupId` those in that [group](#customer-groups-and-follow-ups-task-115) (also `crm.note.view`) | `core.customer.view`   |
+| `POST /api/v1/customers`                                   | create (201); plan's customer limit                                                                                                                                                                                                                       | `core.customer.create` |
+| `GET` / `PATCH /api/v1/customers/{id}`                     | read; edit any field (null or blank clears)                                                                                                                                                                                                               | `view` / `update`      |
+| `DELETE /api/v1/customers/{id}`                            | soft delete (204)                                                                                                                                                                                                                                         | `core.customer.delete` |
 
 - **Business-wide:** customers belong to the business, not a branch. The customer permissions are checked without a branch (`app_private.require_permission`), so staff assigned to one branch can still add the person in front of them.
 - **Phone numbers:** stored as E.164. Typed numbers are normalised by `normalisePhone`: a 10-digit number (or one with a leading `0` or `91`) is Indian (+91).
@@ -696,6 +696,27 @@ The customer's page (`/customers/{id}`) with the CRM module (Growth and up): a l
 - **History:** `customer_summary` and `customer_timeline` read appointments (at their start: status, whether still ahead, branch, services and who did them) and invoices (when issued: number, status, total, paid, branch and the appointment billed) only in the branches where the caller may see them (`appointments.appointment.view`, `core.invoice.view`); a part they can't see at all is null. The summary leaves cancelled invoices out; the timeline shows them as cancelled. The timeline pages by `(at, id)`: pass `next` back as `before` and `beforeId`. Notes have their own section and payments show on their invoice, so neither is in the timeline.
 - **Without the module:** these endpoints answer `403 MODULE_NOT_ENTITLED` / `MODULE_DISABLED`, and the customer list has no `tags`.
 - **Tests:** pgTAP `061_customer_crm` (each role, branch scope, audit, paging); `tests/integration/crm.test.ts` (the API, PostgREST and a plan without CRM).
+
+### Customer groups and follow-ups (Task 11.5)
+
+Two more parts of the CRM module (FR-CRM-05, FR-CRM-07). A **group** is a list of customers put together by hand ("Brides 2027"), at `/customers/groups`. A **follow-up** is something to do about a customer, by whom and when, at `/follow-ups` and on the customer's page. Code: `src/modules/crm`; migration `20270106090000`.
+
+| Endpoint                                                      | Does                                                                                               | Permission          |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------- |
+| `GET` / `POST /api/v1/customer-groups`                        | `{ data }` by name, each with `customerCount`; `{ name }` adds one (201; 409 if the name is taken) | `view` / `create`   |
+| `PATCH` / `DELETE /api/v1/customer-groups/{id}`               | renames it; deletes it, keeping its customers (204)                                                | `update` / `delete` |
+| `POST /api/v1/customer-groups/{id}/members`                   | `{ add?, remove? }`: customer ids, up to 500 in all; `{ customerCount }`                           | `crm.note.create`   |
+| `GET /api/v1/follow-ups?state=&customerId=&assignedTo=&page=` | `open` ones soonest first, or `closed` ones last closed first, with `total` and `overdue`          | `crm.note.view`     |
+| `POST /api/v1/follow-ups`                                     | `{ customerId, note, dueAt, assignedTo? }`; for the caller unless said (201 with `id`)             | `crm.note.create`   |
+| `PATCH /api/v1/follow-ups/{id}`                               | any of `note`, `dueAt`, `assignedTo`, `status` (`open`, `done`, `cancelled`); 204                  | see below           |
+| `GET /api/v1/follow-ups/assignees`                            | `{ data }`: who one can be for (`id`, `name`)                                                      | `crm.note.view`     |
+
+- **Who:** the CRM note permissions again. The one a follow-up is for and the one who added it may change it with `crm.note.create`; anyone else needs `crm.note.update`. It can be for any active member with `crm.note.view`.
+- **Groups:** at most 200, with names of 1–60 characters, one per business whatever the case. Who is in one: the customer list with `groupId`.
+- **Reminder:** an in-app notification (`crm.follow_up_due`) queued for the due time, which each member can turn off. Changing the follow-up replaces it; finishing or cancelling it, deleting the customer, or suspending the member ends it (it comes back if they do). A time already past gets none.
+- **Closed ones** are opened again before they are edited. Times are shown and typed in the business's time zone.
+- **Deleting a customer** takes them out of their groups and cancels their open follow-ups.
+- **Tests:** pgTAP `087_crm_groups_follow_ups`; `tests/integration/crm-follow-ups.test.ts`.
 
 ## Dashboard figures
 

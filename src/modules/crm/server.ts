@@ -9,3 +9,18 @@ export {
 } from "./services/notes";
 export { deleteTag, listCustomerTags, listTags, renameTag, setCustomerTags } from "./services/tags";
 export { getCustomerSummary, getCustomerTimeline } from "./services/history";
+export {
+  changeGroupMembers,
+  createCustomerGroup,
+  deleteCustomerGroup,
+  getCustomerGroup,
+  listCustomerGroups,
+  listGroupsOfCustomer,
+  renameCustomerGroup,
+} from "./services/groups";
+export {
+  createFollowUp,
+  listFollowUpAssignees,
+  listFollowUps,
+  updateFollowUp,
+} from "./services/follow-ups";

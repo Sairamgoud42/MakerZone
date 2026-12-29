@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { listTags } from "@/modules/crm/server";
+import { listCustomerGroups, listTags } from "@/modules/crm/server";
 import { formatPhone, listCustomersQuerySchema } from "@/modules/customers";
 import { searchCustomers } from "@/modules/customers/server";
 import { limitFor } from "@/modules/tenants";
@@ -14,10 +14,16 @@ import { requireWorkspacePage } from "../_lib/require-workspace";
 
 export const metadata: Metadata = { title: "Customers" };
 
-function pageHref(q: string | undefined, tag: string | undefined, page: number) {
+function pageHref(
+  q: string | undefined,
+  tag: string | undefined,
+  group: string | undefined,
+  page: number,
+) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (tag) params.set("tag", tag);
+  if (group) params.set("group", group);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/customers?${query}` : "/customers";
@@ -40,19 +46,22 @@ async function Customers({
     );
   }
   const params = await searchParams;
-  // Tags (Task 8.1): the CRM module's.
+  // Tags (Task 8.1) and groups (11.5): the CRM module's.
   const showTags = ctx.enabledModules.has("crm") && ctx.permissions.has("crm.note.view");
   const parsed = listCustomersQuerySchema.safeParse({
     q: typeof params.q === "string" ? params.q : undefined,
     page: typeof params.page === "string" ? params.page : undefined,
     tagId: showTags && typeof params.tag === "string" ? params.tag : undefined,
+    groupId: showTags && typeof params.group === "string" ? params.group : undefined,
   });
   const query = parsed.success ? parsed.data : listCustomersQuerySchema.parse({});
-  const [result, tags] = await Promise.all([
+  const [result, tags, groups] = await Promise.all([
     searchCustomers(ctx.client, ctx.tenant.id, query),
     showTags ? listTags(ctx.client, ctx.tenant.id) : [],
+    showTags ? listCustomerGroups(ctx.client, ctx.tenant.id) : [],
   ]);
   const tag = tags.find((t) => t.id === query.tagId);
+  const group = groups.find((g) => g.id === query.groupId);
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   const used = ctx.usage.customers ?? 0;
@@ -86,6 +95,21 @@ async function Customers({
               ))}
             </select>
           )}
+          {groups.length > 0 && (
+            <select
+              name="group"
+              defaultValue={group?.id ?? ""}
+              aria-label="Group"
+              className={SELECT}
+            >
+              <option value="">Any group</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          )}
           <Button type="submit" variant="outline">
             Search
           </Button>
@@ -96,6 +120,14 @@ async function Customers({
             className="text-sm text-muted-foreground underline-offset-4 hover:underline"
           >
             Tags
+          </Link>
+        )}
+        {showTags && (
+          <Link
+            href="/customers/groups"
+            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            Groups
           </Link>
         )}
         {(ctx.permissions.has("core.import_export.view") ||
@@ -124,11 +156,12 @@ async function Customers({
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {query.q || tag ? (
+        {query.q || tag || group ? (
           <>
             {result.total.toLocaleString("en-IN")} {result.total === 1 ? "match" : "matches"}
             {query.q && <> for &ldquo;{query.q}&rdquo;</>}
-            {tag && <> tagged &ldquo;{tag.name}&rdquo;</>} ·{" "}
+            {tag && <> tagged &ldquo;{tag.name}&rdquo;</>}
+            {group && <> in &ldquo;{group.name}&rdquo;</>} ·{" "}
             <Link href="/customers" className="underline">
               Clear
             </Link>
@@ -147,7 +180,9 @@ async function Customers({
             ? "No customer matches. Check the spelling, or search by phone number."
             : tag
               ? "No customer has this tag."
-              : "No customers yet. Add your first customer, or they will appear here as they book."}
+              : group
+                ? "No customer in this group."
+                : "No customers yet. Add your first customer, or they will appear here as they book."}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
@@ -201,7 +236,10 @@ async function Customers({
       {pages > 1 && (
         <nav aria-label="Pages" className="flex items-center justify-between text-sm">
           {query.page > 1 ? (
-            <Link href={pageHref(query.q, tag?.id, query.page - 1)} className="underline">
+            <Link
+              href={pageHref(query.q, tag?.id, group?.id, query.page - 1)}
+              className="underline"
+            >
               ← Previous
             </Link>
           ) : (
@@ -211,7 +249,10 @@ async function Customers({
             Page {query.page} of {pages}
           </span>
           {query.page < pages ? (
-            <Link href={pageHref(query.q, tag?.id, query.page + 1)} className="underline">
+            <Link
+              href={pageHref(query.q, tag?.id, group?.id, query.page + 1)}
+              className="underline"
+            >
               Next →
             </Link>
           ) : (
