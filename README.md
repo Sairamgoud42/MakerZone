@@ -383,7 +383,8 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 
 ## Roles and access
 
-- **`/settings/roles`** (FR-BA-07): the system roles, each with what it allows, grouped by module. Custom roles and editing permissions are FR-BA-07/08 (CR).
+- **`/settings/roles`** (FR-BA-07): every role, each with what it allows, grouped by module. System roles come with MakerZone and can't be changed. Custom roles are below.
+
 - **Edit access** on the users page changes a member's roles and branches through `update_member_access()`. It uses the invitation rules:
   - at least one role
   - never the Owner role (MZ007)
@@ -393,6 +394,31 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
   The owner's and your own access can't be changed (MZ015). Changes are audited as `member.access_changed`.
 
 - The invite and edit dialogs offer only roles the editor may give.
+
+### Custom roles (Task 11.8)
+
+A business makes roles of its own from the permission catalogue (FR-BA-07/08). It can start from scratch, or from a copy of any role. Code: `src/modules/tenants` (`roles.ts`, `services/roles.ts`); `src/app/(workspace)/settings/roles/`; migration `20270109090000`.
+
+| Endpoint                    | Does                                                                                                           | Permission                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `GET /api/v1/roles`         | `{ data }`: every role with its permissions and member count; system roles first                               | `business_admin.role.view`   |
+| `POST /api/v1/roles`        | `{ name, description?, permissions: [{ key, scope? }] }`: adds a custom role (201 with `id`)                   | `business_admin.role.create` |
+| `PATCH /api/v1/roles/{id}`  | `{ name?, description?, permissions? }`: changes it; the permissions are replaced (204)                        | `business_admin.role.update` |
+| `DELETE /api/v1/roles/{id}` | deletes it once nobody holds it (204)                                                                          | `business_admin.role.delete` |
+| `GET /api/v1/permissions`   | `{ data }`: the catalogue, each with `ownScope` (can be limited to their own records) and `held` by the caller | `business_admin.role.view`   |
+
+- **Rules** (`create_role`, `update_role`, `delete_role`):
+  - Names are 1–100 characters and unique in the business whatever their case, system roles included. Descriptions are up to 500 characters.
+  - A role needs at least one permission, each from the catalogue and listed once.
+  - `scope: "own"` limits a permission to the member's own records. It's offered only where a system role uses it, as that's where the services enforce it: staff profiles, staff leave, commissions and message templates.
+  - At most 30 custom roles per business.
+- **Nobody grants what they don't hold** (§15.1). Each permission added to a role, or widened from own to all, must be one the editor holds. Permissions the role already has may stay, and may be taken away. The editor greys out what can't be added, and a copy leaves those permissions out.
+- **Changes apply at once** to everyone holding the role: permissions are read from the roles on each request.
+- **System roles** can't be changed or deleted (409). Copy one instead.
+- **Deleting** is refused (409) while a member holds the role (invited, active or suspended) or a pending invitation offers it. Removed members' links to it are deleted with it.
+- **Audit:** `role.created`, `role.updated` (before and after) and `role.deleted`, each with the name and permissions.
+- **Who:** Owner and Business Admin (`business_admin.role.*`). Custom roles are given from the users page, like system roles.
+- **Tests:** pgTAP `090_custom_roles`; `tests/integration/custom-roles.test.ts`; unit and component tests.
 
 ## Modules page
 

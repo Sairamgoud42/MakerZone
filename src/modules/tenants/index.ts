@@ -67,7 +67,21 @@ export {
   type MemberStatus,
   type MemberStatusInput,
 } from "./members";
-export { groupPermissions, resourceLabel, type PermissionGroup } from "./roles";
+export {
+  CUSTOM_ROLES_MAX,
+  OWN_SCOPE_PERMISSIONS,
+  PERMISSION_CATALOGUE,
+  ROLE_DESCRIPTION_MAX_LENGTH,
+  ROLE_NAME_MAX_LENGTH,
+  groupPermissions,
+  resourceLabel,
+  roleChangesSchema,
+  roleInputSchema,
+  type PermissionGroup,
+  type RoleChanges,
+  type RoleGrant,
+  type RoleInput,
+} from "./roles";
 export {
   MODULE_BLURBS,
   listNames,
