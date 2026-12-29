@@ -21,7 +21,17 @@ export {
 export { recordAuthEvent, type AuthEvent, type AuthEventSubject } from "./services/auth-events";
 export { getProfile, type Profile } from "./services/profile";
 export {
+  SIGN_IN_EVENTS,
+  listMemberSecurity,
+  listSignInActivity,
+  type SignInActivity,
+  type SignInEvent,
+} from "./services/security";
+export { SIGN_IN_LOCKOUT, assertSignInAllowed } from "./services/sign-in-guard";
+export {
   getMfaStatus,
+  needsMfaCode,
+  removeTotp,
   startTotpEnrollment,
   verifyTotp,
   type MfaStatus,

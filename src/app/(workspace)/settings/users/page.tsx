@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
+import { listMemberSecurity } from "@/modules/auth/server";
 import { limitFor } from "@/modules/tenants";
 import {
   listBranches,
@@ -39,7 +40,7 @@ async function Users() {
   const canEditAccess =
     active && ctx.permissions.has("business_admin.user.update") && ctx.membership.allBranches;
 
-  const [members, invitations, branches, roles, rolesWithPermissions] = await Promise.all([
+  const [members, invitations, branches, roles, rolesWithPermissions, twoStep] = await Promise.all([
     listMembers(ctx.client, ctx.tenant.id),
     listInvitations(ctx.client, ctx.tenant.id),
     listBranches(ctx.client, ctx.tenant.id, { includeInactive: true }),
@@ -47,6 +48,7 @@ async function Users() {
     ctx.permissions.has("business_admin.role.view")
       ? listRoles(ctx.client, ctx.tenant.id)
       : Promise.resolve(null),
+    listMemberSecurity(ctx.client, ctx.tenant.id),
   ]);
   const branchName = new Map(branches.map((b) => [b.id, b.name]));
   const roleName = new Map(roles.map((r) => [r.id, r.name]));
@@ -119,6 +121,9 @@ async function Users() {
                   Last signed in
                 </th>
                 <th scope="col" className="px-4 py-2 font-medium">
+                  Two-step sign-in
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
                   <span className="sr-only">Status and actions</span>
                 </th>
               </tr>
@@ -139,6 +144,7 @@ async function Users() {
                     lastSignIn: member.lastSignInAt
                       ? date.format(new Date(member.lastSignInAt))
                       : "Never",
+                    twoStep: twoStep.get(member.id) ?? null,
                     status: member.status === "suspended" ? "suspended" : "active",
                     isOwner: member.isOwner,
                     isSelf: member.isSelf,

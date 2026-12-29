@@ -6009,11 +6009,14 @@ export type Database = {
         Args: { p_contact: Json; p_customer_id: string; p_tenant_id: string };
         Returns: string;
       };
+      login_failures: { Args: { p_email: string; p_ip?: string }; Returns: Json };
       mark_provider_cancel_requested: {
         Args: { p_provider_subscription_id: string; p_subscription_id: string };
         Returns: undefined;
       };
+      member_security: { Args: { p_tenant_id: string }; Returns: Json };
       my_platform_admin: { Args: Record<PropertyKey, never>; Returns: Json };
+      my_sign_in_activity: { Args: { p_limit?: number }; Returns: Json };
       my_workspaces: { Args: Record<PropertyKey, never>; Returns: Json };
       notification_settings: { Args: { p_tenant_id: string }; Returns: Json };
       patient_visits: {

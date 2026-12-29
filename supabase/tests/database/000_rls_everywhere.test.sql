@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(8);
+select plan(9);
 
 -- Tables that only service_role may touch: RLS on, deliberately without policies.
 create temp table service_only (name text);
@@ -44,11 +44,11 @@ select is(
   array(
     select t.name from app_tables t
     where t.name not in (select name from service_only)
-      and not exists (select 1 from pg_policy p where p.polrelid = t.oid)
+      and not exists (select 1 from pg_policy p where p.polrelid = t.oid and p.polpermissive)
     order by 1
   ),
   array[]::text[],
-  'every table has at least one policy (service-only tables excepted)'
+  'every table has at least one permissive policy (service-only tables excepted)'
 );
 
 select is(
@@ -96,7 +96,7 @@ select is(
     where g.grantee = 'authenticated'
       and not exists (
         select 1 from pg_policy p
-        where p.polrelid = t.oid
+        where p.polrelid = t.oid and p.polpermissive
           and (p.polroles = '{0}' or 'authenticated'::regrole = any (p.polroles))
       )
     group by 1
@@ -104,6 +104,25 @@ select is(
   ),
   array[]::text[],
   'every table granted to authenticated has a policy for authenticated'
+);
+
+-- Task 11.9: a member with an authenticator reaches nothing on a password alone.
+-- New tables need the same policy as migration 20270110090000 gave the rest:
+--   create policy mfa_verified on <table> as restrictive for all to authenticated
+--     using ((select app_private.mfa_satisfied())) with check ((select app_private.mfa_satisfied()));
+select is(
+  array(
+    select t.name from app_tables t
+    where has_table_privilege('authenticated', t.oid, 'select, insert, update, delete')
+      and not exists (
+        select 1 from pg_policy p
+        where p.polrelid = t.oid and p.polname = 'mfa_verified' and not p.polpermissive
+          and pg_get_expr(p.polqual, p.polrelid) like '%mfa_satisfied()%'
+          and pg_get_expr(p.polwithcheck, p.polrelid) like '%mfa_satisfied()%')
+    order by 1
+  ),
+  array[]::text[],
+  'every table granted to authenticated needs a passed authenticator (restrictive mfa_verified)'
 );
 
 select is(

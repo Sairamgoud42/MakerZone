@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database } from "@/types/database";
 
 import { recordAuthEvent } from "./auth-events";
-import { getMfaStatus, startTotpEnrollment, verifyTotp } from "./mfa";
+import { getMfaStatus, needsMfaCode, removeTotp, startTotpEnrollment, verifyTotp } from "./mfa";
 
 vi.mock("./auth-events", () => ({ recordAuthEvent: vi.fn() }));
 
@@ -86,5 +86,35 @@ describe("verifyTotp", () => {
       details: { issues: [expect.objectContaining({ path: "code" })] },
     });
     expect(recordAuthEvent).toHaveBeenCalledWith("mfa_failed", subject, {});
+  });
+});
+
+describe("two-step sign-in for members (Task 11.9)", () => {
+  const subject = { userId: "u-1", email: "a@b.co" };
+
+  it("asks for the code only when an authenticator is set up and not yet passed", () => {
+    expect(needsMfaCode({ currentLevel: "aal1", verifiedFactorId: "f-1" })).toBe(true);
+    expect(needsMfaCode({ currentLevel: "aal2", verifiedFactorId: "f-1" })).toBe(false);
+    expect(needsMfaCode({ currentLevel: "aal1", verifiedFactorId: null })).toBe(false);
+  });
+
+  it("logs a finished setup as mfa_enrolled", async () => {
+    mfa.challengeAndVerify.mockResolvedValue({ data: {}, error: null });
+    await verifyTotp(client, { factorId: "f-1", code: "123456" }, subject, {}, { enrolling: true });
+    expect(recordAuthEvent).toHaveBeenCalledWith("mfa_enrolled", subject, {});
+  });
+
+  it("removes the authenticator, which needs a session that passed it", async () => {
+    mfa.unenroll.mockResolvedValueOnce({ data: {}, error: null });
+    await removeTotp(client, "f-1", subject);
+    expect(mfa.unenroll).toHaveBeenCalledWith({ factorId: "f-1" });
+    expect(recordAuthEvent).toHaveBeenCalledWith("mfa_removed", subject, {});
+
+    mfa.unenroll.mockResolvedValueOnce({ data: null, error: new Error("AAL2 required") });
+    await expect(removeTotp(client, "f-1", subject)).rejects.toMatchObject({
+      code: "MFA_REQUIRED",
+      message: "Verify with your authenticator app before removing it.",
+    });
+    expect(recordAuthEvent).toHaveBeenCalledTimes(1);
   });
 });
