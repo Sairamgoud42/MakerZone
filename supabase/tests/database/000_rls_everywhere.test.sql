@@ -22,7 +22,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- Customer portal sign-in (10.8): through customer_login_start() / customer_session().
   ('public.customer_login_codes'), ('public.customer_sessions'),
   -- Patient numbers given out (11.4): through register_patient().
-  ('public.clinic_patient_counters');
+  ('public.clinic_patient_counters'),
+  -- Logged calls and contacts (11.6): through customer_communications() / log_customer_contact().
+  ('public.customer_contacts');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

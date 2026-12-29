@@ -813,6 +813,70 @@ export type Database = {
           },
         ];
       };
+      customer_contacts: {
+        Row: {
+          author_name: string | null;
+          channel: string;
+          contacted_at: string;
+          created_at: string;
+          created_by: string | null;
+          customer_id: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          direction: string;
+          id: string;
+          note: string | null;
+          outcome: string | null;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_name?: string | null;
+          channel: string;
+          contacted_at?: string;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          direction?: string;
+          id?: string;
+          note?: string | null;
+          outcome?: string | null;
+          tenant_id: string;
+        };
+        Update: {
+          author_name?: string | null;
+          channel?: string;
+          contacted_at?: string;
+          created_at?: string;
+          created_by?: string | null;
+          customer_id?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          direction?: string;
+          id?: string;
+          note?: string | null;
+          outcome?: string | null;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_contacts_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_contacts_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_group_members: {
         Row: {
           created_at: string;
@@ -2855,6 +2919,7 @@ export type Database = {
           charged_period: string | null;
           charged_to: string | null;
           created_at: string;
+          customer_id: string | null;
           dedupe_key: string | null;
           event_key: string;
           id: string;
@@ -2880,6 +2945,7 @@ export type Database = {
           charged_period?: string | null;
           charged_to?: string | null;
           created_at?: string;
+          customer_id?: string | null;
           dedupe_key?: string | null;
           event_key: string;
           id?: string;
@@ -2904,6 +2970,7 @@ export type Database = {
           charged_period?: string | null;
           charged_to?: string | null;
           created_at?: string;
+          customer_id?: string | null;
           dedupe_key?: string | null;
           event_key?: string;
           id?: string;
@@ -5687,6 +5754,16 @@ export type Database = {
         };
         Returns: Json;
       };
+      customer_communications: {
+        Args: {
+          p_before_at?: string;
+          p_before_id?: string;
+          p_customer_id: string;
+          p_limit?: number;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       customer_login_start: {
         Args: { p_phone: string; p_tenant_id: string };
         Returns: Json;
@@ -5734,6 +5811,10 @@ export type Database = {
       };
       delete_commission_rule: { Args: { p_rule_id: string }; Returns: undefined };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
+      delete_customer_contact: {
+        Args: { p_contact_id: string; p_customer_id: string; p_tenant_id: string };
+        Returns: undefined;
+      };
       delete_customer_group: { Args: { p_group_id: string; p_tenant_id: string }; Returns: undefined };
       delete_customer_note: {
         Args: { p_customer_id: string; p_note_id: string; p_tenant_id: string };
@@ -5812,6 +5893,10 @@ export type Database = {
       list_notification_templates: { Args: { p_tenant_id: string }; Returns: Json };
       list_roles: { Args: { p_tenant_id: string }; Returns: Json };
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
+      log_customer_contact: {
+        Args: { p_contact: Json; p_customer_id: string; p_tenant_id: string };
+        Returns: string;
+      };
       mark_provider_cancel_requested: {
         Args: { p_provider_subscription_id: string; p_subscription_id: string };
         Returns: undefined;
