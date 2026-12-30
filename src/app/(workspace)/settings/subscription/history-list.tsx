@@ -1,3 +1,6 @@
+import { History } from "lucide-react";
+
+import { EmptyState } from "@/components/shared/empty-state";
 import { formatMoney } from "@/modules/core";
 import type { HistoryActor, HistoryEntry, HistoryMoment } from "@/modules/subscriptions";
 
@@ -117,12 +120,12 @@ export function describeEntry(entry: HistoryEntry, date: (iso: string) => string
  */
 export function HistoryList({ moments, timezone }: { moments: HistoryMoment[]; timezone: string }) {
   if (moments.length === 0) {
-    return <p className="text-sm text-muted-foreground">No changes yet.</p>;
+    return <EmptyState icon={History}>No changes yet.</EmptyState>;
   }
   const { date, dateTime } = formatters(timezone);
   const day = (iso: string) => date.format(new Date(iso));
   return (
-    <ol className="flex flex-col divide-y rounded-lg border">
+    <ol className="flex flex-col divide-y rounded-xl border bg-card">
       {moments.map((moment) => (
         <li key={moment.at} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:gap-6">
           <div className="flex shrink-0 flex-col text-sm sm:w-48">

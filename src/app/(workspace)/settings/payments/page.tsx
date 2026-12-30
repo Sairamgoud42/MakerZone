@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { AppError } from "@/lib/errors";
 import { getPaymentAccount } from "@/modules/core/server";
 import { requireAccess } from "@/modules/tenants/server";
@@ -32,35 +35,29 @@ async function PaymentsSettingsPage() {
     ctx.permissions.has("business_admin.settings.manage") && ctx.tenant.status === "active";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Razorpay</h2>
-        </CardTitle>
-        <CardDescription>
-          Customers who book online can pay a deposit, straight into your own Razorpay account. Turn
-          deposits on in Booking rules once the account is connected.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <div className="max-w-3xl">
+      <SectionCard
+        title="Razorpay"
+        description="Customers who book online can pay a deposit, straight into your own Razorpay account. Turn deposits on in Booking rules once the account is connected."
+      >
         <PaymentAccountForm
           account={account}
           canManage={canManage}
           onConnect={connectPaymentAccountAction}
           onDisconnect={disconnectPaymentAccountAction}
         />
-      </CardContent>
-    </Card>
+      </SectionCard>
+    </div>
   );
 }
 
 export default function Page() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Online payments</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Online payments" />
+      <Suspense fallback={<CardSkeleton />}>
         <PaymentsSettingsPage />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

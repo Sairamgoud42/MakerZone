@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { PageHeader } from "@/components/shared/page-header";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
 import { listRoles } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../../_lib/require-workspace";
@@ -19,13 +22,16 @@ async function EditRole({ params }: PageProps<"/settings/roles/[id]">) {
   if (!role || role.isSystem) notFound();
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">{role.name}</h1>
-      <p className="max-w-2xl text-sm text-muted-foreground">
-        {role.memberCount === 0
-          ? "Nobody holds this role yet."
-          : `${role.memberCount} ${role.memberCount === 1 ? "person holds" : "people hold"} this role. Changes apply to them straight away.`}
-      </p>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={role.name}
+        breadcrumbs={[{ label: "Roles", href: "/settings/roles" }]}
+        description={
+          role.memberCount === 0
+            ? "Nobody holds this role yet."
+            : `${role.memberCount} ${role.memberCount === 1 ? "person holds" : "people hold"} this role. Changes apply to them straight away.`
+        }
+      />
       <RoleForm
         roleId={role.id}
         initial={{
@@ -42,10 +48,10 @@ async function EditRole({ params }: PageProps<"/settings/roles/[id]">) {
 
 export default function EditRolePage(props: PageProps<"/settings/roles/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <EditRole {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

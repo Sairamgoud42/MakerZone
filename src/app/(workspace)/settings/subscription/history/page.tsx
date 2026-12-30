@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { Button } from "@/components/ui/button";
 import { getSubscriptionHistory } from "@/modules/subscriptions/server";
 
 import { requireWorkspacePage } from "../../../_lib/require-workspace";
@@ -47,19 +51,16 @@ async function History({
       </p>
       <HistoryList moments={history.moments} timezone={history.timezone} />
       {(before || history.nextBefore) && (
-        <nav aria-label="Pages" className="flex gap-4 text-sm font-medium">
+        <nav aria-label="Pages" className="flex gap-2">
           {before && (
-            <Link href={PATH} className="underline-offset-4 hover:underline">
-              Newest
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href={PATH}>Newest</Link>
+            </Button>
           )}
           {history.nextBefore && (
-            <Link
-              href={`${PATH}?before=${encodeURIComponent(history.nextBefore)}`}
-              className="underline-offset-4 hover:underline"
-            >
-              Older
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`${PATH}?before=${encodeURIComponent(history.nextBefore)}`}>Older</Link>
+            </Button>
           )}
         </nav>
       )}
@@ -71,17 +72,14 @@ export default function SubscriptionHistoryPage(
   props: PageProps<"/settings/subscription/history">,
 ) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link
-        href="/settings/subscription"
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Subscription
-      </Link>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Subscription history</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Subscription history"
+        breadcrumbs={[{ label: "Subscription", href: "/settings/subscription" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <History searchParams={props.searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

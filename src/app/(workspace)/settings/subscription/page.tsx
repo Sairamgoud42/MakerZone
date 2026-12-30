@@ -3,8 +3,21 @@ import { AlertTriangle, CircleCheck, Clock } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { StatusBadge } from "@/components/shared/status-badge";
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { UsageMeter, formatUsage } from "@/components/shared/usage-meter";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { formatMoney } from "@/modules/core";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
 import type {
@@ -70,48 +83,54 @@ function StatusLine({
   if (status === "trialing" && overview.trialEndsAt) {
     const days = daysUntil(overview.trialEndsAt);
     return (
-      <p className="flex items-center gap-2 text-sm">
-        <Clock aria-hidden className="size-4 text-muted-foreground" />
-        Free trial: {days} day{days === 1 ? "" : "s"} left, until {fmt(overview.trialEndsAt)}.
+      <p className="flex items-start gap-2 text-sm">
+        <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <span>
+          Free trial: {days} day{days === 1 ? "" : "s"} left, until {fmt(overview.trialEndsAt)}.
+        </span>
       </p>
     );
   }
   if (status === "active") {
     const end = fmt(overview.currentPeriodEnd);
     return (
-      <p className="flex items-center gap-2 text-sm">
-        <CircleCheck aria-hidden className="size-4 text-success" />
-        Active.{" "}
-        {overview.cancelAtPeriodEnd
-          ? `Ends on ${end}.${
-              provider === "manual"
-                ? canManage
-                  ? " Undo the cancellation to keep it."
-                  : ""
-                : canPay
-                  ? " To keep it, choose a plan below: it starts then."
-                  : ""
-            }`
-          : scheduledChange
-            ? `Until ${end}. Then the ${scheduledChange.planName} plan, ${formatMoney(
-                scheduledChange.total,
-                scheduledChange.currency,
-              )} a ${scheduledChange.billingCycle === "yearly" ? "year" : "month"} with GST.`
-            : provider === "manual"
-              ? `Paid until ${end}.`
-              : `Renews on ${end}.`}
+      <p className="flex items-start gap-2 text-sm">
+        <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+        <span>
+          Active.{" "}
+          {overview.cancelAtPeriodEnd
+            ? `Ends on ${end}.${
+                provider === "manual"
+                  ? canManage
+                    ? " Undo the cancellation to keep it."
+                    : ""
+                  : canPay
+                    ? " To keep it, choose a plan below: it starts then."
+                    : ""
+              }`
+            : scheduledChange
+              ? `Until ${end}. Then the ${scheduledChange.planName} plan, ${formatMoney(
+                  scheduledChange.total,
+                  scheduledChange.currency,
+                )} a ${scheduledChange.billingCycle === "yearly" ? "year" : "month"} with GST.`
+              : provider === "manual"
+                ? `Paid until ${end}.`
+                : `Renews on ${end}.`}
+        </span>
       </p>
     );
   }
   if (status === "past_due") {
     return (
-      <p role="alert" className="flex items-center gap-2 text-sm text-warning">
-        <AlertTriangle aria-hidden className="size-4" />
-        Payment due. The renewal on {fmt(overview.currentPeriodEnd)} didn&apos;t go through, and
-        Razorpay will try again.{" "}
-        {canPay
-          ? "If your card or UPI has changed, choose a plan below and pay again."
-          : "Everything works meanwhile."}
+      <p role="alert" className="flex items-start gap-2 text-sm text-warning">
+        <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <span>
+          Payment due. The renewal on {fmt(overview.currentPeriodEnd)} didn&apos;t go through, and
+          Razorpay will try again.{" "}
+          {canPay
+            ? "If your card or UPI has changed, choose a plan below and pay again."
+            : "Everything works meanwhile."}
+        </span>
       </p>
     );
   }
@@ -122,15 +141,17 @@ function StatusLine({
         ? ` until ${fmt(overview.readOnlyEndsAt)}`
         : "";
   return (
-    <p role="alert" className="flex items-center gap-2 text-sm text-warning">
-      <AlertTriangle aria-hidden className="size-4" />
-      {(status ?? overview.status).replace("_", " ")}
-      {until}.{" "}
-      {status === "read_only"
-        ? "You can look things up, but not make changes until it is renewed."
-        : canPay
-          ? "Choose a plan below and pay to renew."
-          : "Contact MakerZone support to renew."}
+    <p role="alert" className="flex items-start gap-2 text-sm text-warning">
+      <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>
+        {(status ?? overview.status).replace("_", " ")}
+        {until}.{" "}
+        {status === "read_only"
+          ? "You can look things up, but not make changes until it is renewed."
+          : canPay
+            ? "Choose a plan below and pay to renew."
+            : "Contact MakerZone support to renew."}
+      </span>
     </p>
   );
 }
@@ -172,50 +193,42 @@ function Payments({
         Payments
       </h2>
       {payments.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Date
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Amount
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Method
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Paid until
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Invoice
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {payments.map((payment) => (
-                <tr key={payment.id}>
-                  <td className="px-4 py-3">{fmt(payment.paidAt)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {formatMoney(payment.amount, payment.currency)}
-                  </td>
-                  <td className="px-4 py-3">{methodLabel(payment.method)}</td>
-                  <td className="px-4 py-3">{payment.paidUntil ? fmt(payment.paidUntil) : "—"}</td>
-                  <td className="px-4 py-3">
-                    {payment.invoice ? (
-                      <DocumentLink doc={payment.invoice} kind="Invoice" />
-                    ) : payment.amount > 0 ? (
-                      <span className="text-muted-foreground">Being prepared</span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Date</TableHead>
+              <TableHead scope="col" className="text-right">
+                Amount
+              </TableHead>
+              <TableHead scope="col">Method</TableHead>
+              <TableHead scope="col">Paid until</TableHead>
+              <TableHead scope="col">Invoice</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {payments.map((payment) => (
+              <TableRow key={payment.id}>
+                <TableCell className="py-3">{fmt(payment.paidAt)}</TableCell>
+                <TableCell className="py-3 text-right tabular-nums">
+                  {formatMoney(payment.amount, payment.currency)}
+                </TableCell>
+                <TableCell className="py-3">{methodLabel(payment.method)}</TableCell>
+                <TableCell className="py-3">
+                  {payment.paidUntil ? fmt(payment.paidUntil) : "—"}
+                </TableCell>
+                <TableCell className="py-3">
+                  {payment.invoice ? (
+                    <DocumentLink doc={payment.invoice} kind="Invoice" />
+                  ) : payment.amount > 0 ? (
+                    <span className="text-muted-foreground">Being prepared</span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
       {refunds.length > 0 && <Refunds refunds={refunds} />}
       <p className="text-sm text-muted-foreground">
@@ -331,7 +344,7 @@ async function Subscription() {
             ) : (
               <ul className="flex flex-wrap gap-2 text-sm">
                 {overview.planModules.map((key) => (
-                  <li key={key} className="rounded-full border px-3 py-1">
+                  <li key={key} className="rounded-full border bg-muted/40 px-3 py-1">
                     {moduleName(key)}
                   </li>
                 ))}
@@ -365,52 +378,46 @@ async function Subscription() {
         <h2 id="usage" className="font-heading text-lg font-semibold">
           Usage
         </h2>
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  What
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Used
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {overview.limits.map((limit) => (
-                <tr key={limit.metric}>
-                  <td className="px-4 py-3 align-top">
-                    {limit.name}
-                    {limit.type === "period" && (
-                      <span className="block text-xs text-muted-foreground">This month</span>
-                    )}
-                    {limit.overridden && (
-                      <span className="block text-xs text-muted-foreground">
-                        Custom limit for your business
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {limit.hard === null && limit.soft === null ? (
-                      <span className="text-sm">
-                        {formatUsage(limit.used, limit.unit)}{" "}
-                        <span className="text-muted-foreground">· no limit</span>
-                      </span>
-                    ) : (
-                      <UsageMeter
-                        used={limit.used}
-                        soft={limit.soft}
-                        hard={limit.hard}
-                        unit={limit.unit}
-                      />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">What</TableHead>
+              <TableHead scope="col">Used</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {overview.limits.map((limit) => (
+              <TableRow key={limit.metric}>
+                <TableCell className="py-3 align-top">
+                  {limit.name}
+                  {limit.type === "period" && (
+                    <span className="block text-xs text-muted-foreground">This month</span>
+                  )}
+                  {limit.overridden && (
+                    <span className="block text-xs text-muted-foreground">
+                      Custom limit for your business
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell className="py-3">
+                  {limit.hard === null && limit.soft === null ? (
+                    <span className="text-sm">
+                      {formatUsage(limit.used, limit.unit)}{" "}
+                      <span className="text-muted-foreground">· no limit</span>
+                    </span>
+                  ) : (
+                    <UsageMeter
+                      used={limit.used}
+                      soft={limit.soft}
+                      hard={limit.hard}
+                      unit={limit.unit}
+                    />
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </section>
 
       {canPay ? (
@@ -438,12 +445,12 @@ async function Subscription() {
               return (
                 <li
                   key={plan.key}
-                  className={`flex flex-col gap-2 rounded-lg border p-4 ${current ? "border-primary" : ""}`}
+                  className={`flex flex-col gap-2 rounded-xl border bg-card p-4 ${current ? "border-primary" : ""}`}
                   aria-current={current ? "true" : undefined}
                 >
-                  <span className="flex items-baseline justify-between gap-2 font-medium">
+                  <span className="flex items-center justify-between gap-2 font-medium">
                     {plan.name}
-                    {current && <span className="text-xs text-primary">Your plan</span>}
+                    {current && <StatusBadge tone="brand">Your plan</StatusBadge>}
                   </span>
                   {plan.monthlyPrice !== null && (
                     <span className="text-sm tabular-nums">
@@ -482,12 +489,9 @@ async function Subscription() {
           </h2>
           <HistoryList moments={history.moments} timezone={history.timezone} />
           {history.nextBefore && (
-            <Link
-              href="/settings/subscription/history"
-              className="self-start text-sm font-medium underline-offset-4 hover:underline"
-            >
-              See the full history
-            </Link>
+            <Button asChild variant="outline" size="sm" className="self-start">
+              <Link href="/settings/subscription/history">See the full history</Link>
+            </Button>
           )}
         </section>
       )}
@@ -497,11 +501,11 @@ async function Subscription() {
 
 export default function SubscriptionPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Subscription</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Subscription" />
+      <Suspense fallback={<TableSkeleton />}>
         <Subscription />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

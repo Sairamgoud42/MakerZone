@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
-import { Lock } from "lucide-react";
+import { ChevronRight, Lock, Plus } from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
+import { StatusBadge } from "@/components/shared/status-badge";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { CUSTOM_ROLES_MAX, groupPermissions, resourceLabel } from "@/modules/tenants";
 import { listRoles, type Role } from "@/modules/tenants/server";
@@ -23,28 +27,29 @@ function RoleCard({ role, can }: { role: Role; can: Can }) {
   const own = new Set(role.permissions.filter((p) => p.scope === "own").map((p) => p.key));
 
   return (
-    <details className="group rounded-lg border bg-card">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 p-4">
+    <details className="group overflow-hidden rounded-xl border bg-card">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 p-4 outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
         <span className="flex flex-col gap-0.5">
           <span className="flex items-center gap-2 font-medium">
             {role.name}
             {role.isLocked && (
               <Lock aria-label="Cannot be changed" className="size-3.5 text-muted-foreground" />
             )}
-            {!role.isSystem && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal">Custom</span>
-            )}
+            {!role.isSystem && <StatusBadge tone="neutral">Custom</StatusBadge>}
           </span>
           {role.description && (
             <span className="text-sm text-muted-foreground">{role.description}</span>
           )}
         </span>
-        <span className="text-sm text-muted-foreground">
-          {role.memberCount} {role.memberCount === 1 ? "member" : "members"} ·{" "}
-          {role.permissions.length} permissions
-          <span className="ml-2 inline-block transition-transform group-open:rotate-90" aria-hidden>
-            ›
+        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>
+            {role.memberCount} {role.memberCount === 1 ? "member" : "members"} ·{" "}
+            {role.permissions.length} permissions
           </span>
+          <ChevronRight
+            aria-hidden
+            className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          />
         </span>
       </summary>
       <div className="flex flex-col gap-4 border-t p-4">
@@ -83,7 +88,10 @@ function RoleCard({ role, can }: { role: Role; can: Can }) {
                       {actions.map((action) => {
                         const ownOnly = own.has(`${group.module}.${resource}.${action}`);
                         return (
-                          <span key={action} className="rounded border px-1.5 py-0.5 text-xs">
+                          <span
+                            key={action}
+                            className="rounded-md border bg-muted/40 px-1.5 py-0.5 text-xs"
+                          >
                             {action}
                             {ownOnly && <span className="text-muted-foreground"> (own)</span>}
                           </span>
@@ -101,6 +109,32 @@ function RoleCard({ role, can }: { role: Role; can: Can }) {
   );
 }
 
+const loadRoles = cache(async () => {
+  const ctx = await requireWorkspacePage("/settings/roles");
+  return listRoles(ctx.client, ctx.tenant.id);
+});
+
+const customRoles = (roles: Role[]) => roles.filter((r) => !r.isSystem).length;
+
+async function RoleActions() {
+  const ctx = await requireWorkspacePage("/settings/roles");
+  if (
+    !ctx.permissions.has("business_admin.role.view") ||
+    !ctx.permissions.has("business_admin.role.create")
+  ) {
+    return null;
+  }
+  if (customRoles(await loadRoles()) >= CUSTOM_ROLES_MAX) return null;
+  return (
+    <Button asChild>
+      <Link href="/settings/roles/new">
+        <Plus aria-hidden />
+        New role
+      </Link>
+    </Button>
+  );
+}
+
 async function Roles() {
   const ctx = await requireWorkspacePage("/settings/roles");
   if (!ctx.permissions.has("business_admin.role.view")) {
@@ -110,13 +144,12 @@ async function Roles() {
       </p>
     );
   }
-  const roles = await listRoles(ctx.client, ctx.tenant.id);
+  const roles = await loadRoles();
   const can: Can = {
     create: ctx.permissions.has("business_admin.role.create"),
     update: ctx.permissions.has("business_admin.role.update"),
     delete: ctx.permissions.has("business_admin.role.delete"),
   };
-  const custom = roles.filter((r) => !r.isSystem).length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -130,18 +163,10 @@ async function Roles() {
         role of your own and change that. A business can have up to {CUSTOM_ROLES_MAX} roles of its
         own.
       </p>
-      {can.create && (
-        <div>
-          {custom < CUSTOM_ROLES_MAX ? (
-            <Button asChild>
-              <Link href="/settings/roles/new">New role</Link>
-            </Button>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              You have {CUSTOM_ROLES_MAX} roles of your own, the most a business can have.
-            </p>
-          )}
-        </div>
+      {can.create && customRoles(roles) >= CUSTOM_ROLES_MAX && (
+        <p className="text-sm text-muted-foreground">
+          You have {CUSTOM_ROLES_MAX} roles of your own, the most a business can have.
+        </p>
       )}
       <div className="flex flex-col gap-3">
         {roles.map((role) => (
@@ -154,11 +179,18 @@ async function Roles() {
 
 export default function RolesPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Roles</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Roles"
+        actions={
+          <Suspense>
+            <RoleActions />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Roles />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

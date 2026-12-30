@@ -11,6 +11,7 @@ import { FormField } from "@/components/forms/form-field";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { brandStyle, isHexColour } from "@/lib/theme/brand";
 import { THEMES } from "@/modules/tenants";
 import type { Branding } from "@/modules/tenants/server";
@@ -125,13 +126,12 @@ export function BrandingSettingsForm({
       />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="invoiceFooter">Invoice footer (optional)</Label>
-        <textarea
+        <Textarea
           id="invoiceFooter"
           rows={3}
           disabled={disabled}
           aria-invalid={errors.invoiceFooter ? true : undefined}
           aria-describedby="invoiceFooter-message"
-          className="rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30"
           {...form.register("invoiceFooter")}
         />
         <p

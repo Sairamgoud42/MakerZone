@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { formatUsage } from "@/components/shared/usage-meter";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { apiFetch, isApiError } from "@/lib/query";
 import { formatMoney } from "@/modules/core";
@@ -193,7 +194,7 @@ export function PayForPlan({
           {(["monthly", "yearly"] as const).map((value) => (
             <label
               key={value}
-              className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm has-checked:border-primary has-checked:bg-primary/5"
+              className="flex cursor-pointer items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-sm has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
             >
               <input
                 type="radio"
@@ -217,7 +218,7 @@ export function PayForPlan({
             return (
               <label
                 key={plan.key}
-                className="flex cursor-pointer flex-col gap-2 rounded-lg border p-4 has-checked:border-primary has-checked:bg-primary/5 has-disabled:cursor-not-allowed has-disabled:opacity-60"
+                className="flex cursor-pointer flex-col gap-2 rounded-xl border bg-card p-4 has-checked:border-primary has-checked:bg-primary/5 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-60"
               >
                 <span className="flex items-center gap-2 font-medium">
                   <input
@@ -231,7 +232,9 @@ export function PayForPlan({
                   />
                   {plan.name}
                   {plan.key === currentPlanKey && (
-                    <span className="ml-auto text-xs font-normal text-primary">Your plan</span>
+                    <StatusBadge tone="brand" className="ml-auto">
+                      Your plan
+                    </StatusBadge>
                   )}
                 </span>
                 <span className="text-sm tabular-nums">
@@ -256,7 +259,7 @@ export function PayForPlan({
         </div>
       </fieldset>
 
-      <section aria-label="Price" className="flex flex-col gap-3 rounded-lg border p-4">
+      <section aria-label="Price" className="flex flex-col gap-3 rounded-xl border bg-card p-4">
         {quote.isPending ? (
           <p className="text-sm text-muted-foreground">Working out the price…</p>
         ) : quote.isError ? (

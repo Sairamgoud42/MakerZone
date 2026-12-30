@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/shared/page-header";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { SectionCard } from "@/components/shared/section-card";
 import { isAppError } from "@/lib/errors";
 import { getBranch, getBusinessSettings } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../../_lib/require-workspace";
+import { BranchBadge } from "../branch-badge";
 import { BranchForm } from "../branch-form";
 import { BranchStatus } from "./branch-status";
 
@@ -39,19 +42,18 @@ async function BranchDetails({ params, searchParams }: PageProps<"/settings/bran
 
   return (
     <>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">{branch.name}</h1>
+      <PageHeader
+        title={branch.name}
+        breadcrumbs={[{ label: "Branches", href: "/settings/branches" }]}
+        actions={<BranchBadge active={branch.isActive} isDefault={branch.isDefault} />}
+      />
       {created && (
         <p role="status" className="text-sm text-success">
           Branch added. Assign team members to it from Users.
         </p>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Status</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="flex max-w-3xl flex-col gap-6">
+        <SectionCard title="Status">
           <BranchStatus
             id={branch.id}
             name={branch.name}
@@ -64,15 +66,8 @@ async function BranchDetails({ params, searchParams }: PageProps<"/settings/bran
               active && businessWide && ctx.permissions.has("business_admin.branch.delete")
             }
           />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Details</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+        </SectionCard>
+        <SectionCard title="Details">
           {!canEdit && (
             <p className="mb-4 text-sm text-muted-foreground">
               {active
@@ -81,24 +76,18 @@ async function BranchDetails({ params, searchParams }: PageProps<"/settings/bran
             </p>
           )}
           <BranchForm branch={branch} businessTimezone={settings.timezone} disabled={!canEdit} />
-        </CardContent>
-      </Card>
+        </SectionCard>
+      </div>
     </>
   );
 }
 
 export default function BranchPage(props: PageProps<"/settings/branches/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link
-        href="/settings/branches"
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Branches
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <BranchDetails {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

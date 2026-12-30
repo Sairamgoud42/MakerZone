@@ -1,5 +1,6 @@
 "use client";
 
+import { Percent } from "lucide-react";
 import { useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -8,6 +9,8 @@ import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
 import { SelectField } from "@/components/forms/select-field";
+import { EmptyState } from "@/components/shared/empty-state";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   TAX_RATE_KINDS,
@@ -114,9 +117,9 @@ function RateRow({ rate, canEdit }: { rate: TaxRate; canEdit: boolean }) {
       <span className="flex-1 font-medium">
         {rate.name}
         {!rate.isActive && (
-          <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+          <StatusBadge tone="neutral" className="ml-2">
             Inactive
-          </span>
+          </StatusBadge>
         )}
       </span>
       <span className="text-sm text-muted-foreground">{describeTaxRate(rate)}</span>
@@ -144,17 +147,19 @@ export function TaxRates({ rates, canEdit }: { rates: TaxRate[]; canEdit: boolea
   return (
     <div className="flex flex-col gap-4">
       {rates.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-lg border p-4 text-sm">
-          <p className="text-muted-foreground">
-            No tax rates yet. Start with the standard GST rates (5%, 18%, 40%, nil rated and
-            exempt), or add your own.
-          </p>
-          {canEdit && (
-            <Button size="sm" variant="outline" disabled={pending} onClick={addStandard}>
-              Add the standard GST rates
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          icon={Percent}
+          action={
+            canEdit && (
+              <Button size="sm" variant="outline" disabled={pending} onClick={addStandard}>
+                Add the standard GST rates
+              </Button>
+            )
+          }
+        >
+          No tax rates yet. Start with the standard GST rates (5%, 18%, 40%, nil rated and exempt),
+          or add your own.
+        </EmptyState>
       ) : (
         <ul className="flex flex-col divide-y rounded-lg border">
           {rates.map((r) => (

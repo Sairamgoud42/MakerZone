@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { limitFor } from "@/modules/tenants";
@@ -39,8 +41,8 @@ async function NewBranch() {
 
   const { settings } = await getBusinessSettings(ctx.client, ctx.tenant.id);
   return (
-    <Card>
-      <CardContent className="pt-6">
+    <Card className="max-w-3xl">
+      <CardContent>
         <BranchForm branch={null} businessTimezone={settings.timezone} />
       </CardContent>
     </Card>
@@ -49,17 +51,14 @@ async function NewBranch() {
 
 export default function NewBranchPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link
-        href="/settings/branches"
-        className="text-sm text-muted-foreground hover:text-foreground"
-      >
-        ← Branches
-      </Link>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Add a branch</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Add a branch"
+        breadcrumbs={[{ label: "Branches", href: "/settings/branches" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <NewBranch />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }
