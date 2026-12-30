@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { BrandMark } from "@/components/shared/brand-mark";
+
 import { Sidebar } from "./sidebar";
 
 /**
@@ -41,15 +43,9 @@ export function AppShell({
         {mobileNav}
         <Link
           href={home}
-          className="flex shrink-0 items-center gap-2 rounded-lg px-1 font-heading text-base font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="shrink-0 rounded-lg px-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span
-            aria-hidden
-            className="flex size-7 items-center justify-center rounded-lg bg-primary text-sm text-primary-foreground"
-          >
-            M
-          </span>
-          <span>{brand}</span>
+          <BrandMark>{brand}</BrandMark>
         </Link>
         {start}
         <div className="ml-auto flex items-center gap-1.5">{end}</div>

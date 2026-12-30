@@ -10,14 +10,19 @@
  * booking (./deposit-payment).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { ChoiceCard } from "@/components/shared/choice-card";
 import { Turnstile } from "@/components/shared/turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { apiFetch, isApiError } from "@/lib/query";
+import { cn } from "@/lib/utils";
 import {
   addDays,
   dayLabel,
@@ -36,10 +41,8 @@ import { addressLines, formatMoney } from "@/modules/core";
 
 import { DepositPayment } from "./deposit-payment";
 
-const SELECT = "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm";
-const TEXTAREA =
-  "rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
-const LEGEND = "mb-2 text-sm font-medium";
+const PANEL = "rounded-xl border bg-card p-4 shadow-xs sm:p-5";
+const LEGEND = "mb-3 font-heading text-base font-medium";
 
 /** What to tell the customer: the fields' own messages for a validation failure. */
 function problem(error: Error): string {
@@ -181,9 +184,19 @@ export function BookingPortal({
       <section
         aria-labelledby="booking-done"
         data-testid="booking-confirmation"
-        className="flex flex-col gap-3 rounded-xl border p-6"
+        className={cn(PANEL, "flex flex-col gap-3")}
       >
-        <h2 id="booking-done" className="font-heading text-xl font-semibold">
+        <h2
+          id="booking-done"
+          className="flex items-center gap-2 font-heading text-xl font-semibold"
+        >
+          {kept ? (
+            <CircleCheck aria-hidden className="size-5 shrink-0 text-success" />
+          ) : deposit.status === "pending" ? (
+            <Clock aria-hidden className="size-5 shrink-0 text-warning" />
+          ) : (
+            <CircleX aria-hidden className="size-5 shrink-0 text-destructive" />
+          )}
           {kept
             ? "Booking requested"
             : deposit.status === "pending"
@@ -255,18 +268,18 @@ export function BookingPortal({
         {business.branches.length > 1 && (
           <>
             <Label htmlFor="portal-branch">Branch</Label>
-            <select
+            <NativeSelect
               id="portal-branch"
               value={branch.id}
               onChange={(e) => chooseBranch(e.target.value)}
-              className={SELECT}
+              className="w-full"
             >
               {business.branches.map((b) => (
-                <option key={b.id} value={b.id}>
+                <NativeSelectOption key={b.id} value={b.id}>
                   {b.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </>
         )}
         <p className="text-sm text-muted-foreground">
@@ -280,64 +293,62 @@ export function BookingPortal({
         </p>
       </div>
 
-      <fieldset className="flex flex-col gap-4">
-        <legend className={LEGEND}>Service</legend>
-        {byCategory(branch.services).map(([category, services]) => (
-          <div key={category ?? ""} className="flex flex-col gap-2">
-            {category && (
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                {category}
-              </p>
-            )}
-            {services.map((s) => (
-              <label
-                key={s.id}
-                className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-checked:border-primary has-checked:bg-primary/5"
-              >
-                <input
+      <div className={PANEL}>
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className={LEGEND}>Service</legend>
+          {byCategory(branch.services).map(([category, services]) => (
+            <div key={category ?? ""} className="flex flex-col gap-2">
+              {category && (
+                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {category}
+                </p>
+              )}
+              {services.map((s) => (
+                <ChoiceCard
+                  key={s.id}
                   type="radio"
                   name="service"
                   value={s.id}
                   checked={s.id === serviceId}
                   onChange={() => chooseService(s.id)}
-                  className="mt-1 accent-primary"
-                />
-                <span className="flex flex-1 flex-col gap-0.5">
-                  <span className="font-medium">{s.name}</span>
-                  {s.description && (
-                    <span className="text-sm text-muted-foreground">{s.description}</span>
-                  )}
-                </span>
-                <span className="text-sm whitespace-nowrap text-muted-foreground">
-                  {s.durationMin} min · {formatMoney(s.price, business.currency)}
-                </span>
-              </label>
-            ))}
-          </div>
-        ))}
-      </fieldset>
+                >
+                  <span className="flex flex-1 flex-col gap-0.5">
+                    <span className="font-medium">{s.name}</span>
+                    {s.description && (
+                      <span className="text-sm text-muted-foreground">{s.description}</span>
+                    )}
+                  </span>
+                  <span className="text-sm whitespace-nowrap text-muted-foreground">
+                    {s.durationMin} min · {formatMoney(s.price, business.currency)}
+                  </span>
+                </ChoiceCard>
+              ))}
+            </div>
+          ))}
+        </fieldset>
+      </div>
 
       {service && (
-        <>
+        <div className={cn(PANEL, "flex flex-col gap-5")}>
           {service.staff.length > 0 && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="portal-staff">Staff member</Label>
-              <select
+              <NativeSelect
                 id="portal-staff"
                 value={staffId}
                 onChange={(e) => {
                   setStaffId(e.target.value);
                   setStartAt("");
                 }}
-                className={SELECT}
+                className="w-full"
               >
-                <option value="">Anyone available</option>
+                <NativeSelectOption value="">Anyone available</NativeSelectOption>
                 {service.staff.map((s) => (
-                  <option key={s.id} value={s.id}>
+                  <NativeSelectOption key={s.id} value={s.id}>
                     {s.name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           )}
 
@@ -376,14 +387,19 @@ export function BookingPortal({
           </div>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className={LEGEND}>
+            <legend className="mb-2 text-sm font-medium">
               Time{" "}
               <span className="font-normal text-muted-foreground">
                 · {dayLabel(day)} ({branch.timeZone})
               </span>
             </legend>
             {slots.isPending ? (
-              <p className="text-sm text-muted-foreground">Finding free times…</p>
+              <div role="status" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                <span className="sr-only">Finding free times…</span>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <Skeleton key={i} className="h-9" />
+                ))}
+              </div>
             ) : slots.isError ? (
               <p role="alert" className="text-sm text-destructive">
                 {problem(slots.error)}
@@ -409,60 +425,61 @@ export function BookingPortal({
               </div>
             )}
           </fieldset>
-        </>
+        </div>
       )}
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className={LEGEND}>Your details</legend>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="portal-name">Your name</Label>
-          <Input
-            id="portal-name"
-            autoComplete="name"
-            required
-            maxLength={200}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="h-9"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="portal-phone">Phone number</Label>
-          <Input
-            id="portal-phone"
-            type="tel"
-            autoComplete="tel"
-            required
-            maxLength={30}
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="h-9"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="portal-email">Email (optional)</Label>
-          <Input
-            id="portal-email"
-            type="email"
-            autoComplete="email"
-            maxLength={254}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="h-9"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="portal-notes">Anything we should know? (optional)</Label>
-          <textarea
-            id="portal-notes"
-            rows={2}
-            maxLength={500}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className={TEXTAREA}
-          />
-        </div>
-      </fieldset>
+      <div className={PANEL}>
+        <fieldset className="flex min-w-0 flex-col gap-4">
+          <legend className={LEGEND}>Your details</legend>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="portal-name">Your name</Label>
+            <Input
+              id="portal-name"
+              autoComplete="name"
+              required
+              maxLength={200}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="h-9"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="portal-phone">Phone number</Label>
+            <Input
+              id="portal-phone"
+              type="tel"
+              autoComplete="tel"
+              required
+              maxLength={30}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="h-9"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="portal-email">Email (optional)</Label>
+            <Input
+              id="portal-email"
+              type="email"
+              autoComplete="email"
+              maxLength={254}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-9"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="portal-notes">Anything we should know? (optional)</Label>
+            <Textarea
+              id="portal-notes"
+              rows={2}
+              maxLength={500}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
+        </fieldset>
+      </div>
 
       {siteKey && (
         <Turnstile
@@ -474,7 +491,7 @@ export function BookingPortal({
       )}
 
       {service && slot && (
-        <p className="text-sm" data-testid="booking-summary">
+        <p className="font-medium" data-testid="booking-summary">
           {service.name} · {dayLabel(day)} at {formatSlotTime(slot.localStart)} ·{" "}
           {formatMoney(service.price, business.currency)}
         </p>
@@ -498,7 +515,7 @@ export function BookingPortal({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="self-start" disabled={!ready || book.isPending}>
+      <Button type="submit" size="lg" className="sm:self-start" disabled={!ready || book.isPending}>
         {book.isPending
           ? "Sending…"
           : depositDue !== null

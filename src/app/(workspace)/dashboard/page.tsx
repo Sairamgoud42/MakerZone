@@ -185,13 +185,13 @@ function FiguresOffer({ ctx }: { ctx: RequestContext }) {
     <p className="text-sm text-muted-foreground">
       Sales, appointments and new customers at a glance come with Reports &amp; Analytics.{" "}
       {entitled ? (
-        <Link href="/settings/modules" className="text-primary underline-offset-4 hover:underline">
+        <Link href="/settings/modules" className="text-link underline-offset-4 hover:underline">
           Turn it on
         </Link>
       ) : (
         <Link
           href="/settings/subscription"
-          className="text-primary underline-offset-4 hover:underline"
+          className="text-link underline-offset-4 hover:underline"
         >
           See plans
         </Link>

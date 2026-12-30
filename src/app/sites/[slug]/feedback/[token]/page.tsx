@@ -4,17 +4,17 @@
 // be changed until the link expires.
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Card, CardContent } from "@/components/ui/card";
 import { isAppError } from "@/lib/errors";
 import { requestMetaFromHeaders } from "@/lib/http/request-meta";
-import { brandStyle } from "@/lib/theme/brand";
 import { feedbackTokenSchema, type FeedbackRequest } from "@/modules/crm";
 import { getFeedbackRequest } from "@/modules/crm/server";
 import { findSiteBySlug } from "@/modules/tenants/server";
 
+import { SiteShell, SiteSkeleton } from "../../_components/site-shell";
 import { FeedbackForm } from "./feedback-form";
 
 export const metadata: Metadata = { title: "Your feedback", robots: { index: false } };
@@ -34,36 +34,31 @@ async function Feedback({ params }: { params: Promise<{ slug: string; token: str
   }
 
   return (
-    <main
-      style={brandStyle(site.primaryColour)}
-      className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12"
-    >
-      <header className="flex flex-col gap-1">
-        <Link href="/" className="text-sm text-muted-foreground hover:underline">
-          {site.displayName}
-        </Link>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">How was your visit?</h1>
-      </header>
-      {request ? (
-        <>
-          <p className="text-sm">
-            {request.services ?? "Your visit"} at {request.branchName}, {request.date}.
-          </p>
-          <FeedbackForm token={token} initial={request} />
-        </>
-      ) : (
-        <p role="alert" className="text-sm">
-          This feedback link isn&apos;t right, or the visit is no longer on record. If you copied
-          it, check that nothing is missing.
-        </p>
-      )}
-    </main>
+    <SiteShell site={site} title="How was your visit?" narrow>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          {request ? (
+            <>
+              <p className="font-medium">
+                {request.services ?? "Your visit"} at {request.branchName}, {request.date}.
+              </p>
+              <FeedbackForm token={token} initial={request} />
+            </>
+          ) : (
+            <p role="alert" className="text-sm">
+              This feedback link isn&apos;t right, or the visit is no longer on record. If you
+              copied it, check that nothing is missing.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </SiteShell>
   );
 }
 
 export default function FeedbackPage({ params }: PageProps<"/sites/[slug]/feedback/[token]">) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<SiteSkeleton />}>
       <Feedback params={params} />
     </Suspense>
   );

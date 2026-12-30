@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -39,7 +40,10 @@ export function ForgotPasswordForm() {
     // Same message whether or not the email is registered.
     return (
       <div role="status" className="flex flex-col gap-3 text-sm">
-        <p className="font-medium">Check your email</p>
+        <p className="flex items-center gap-2 font-medium">
+          <MailCheck aria-hidden className="size-5 text-success" />
+          Check your email
+        </p>
         <p className="text-muted-foreground">
           If an account exists for that address, we sent a link to reset the password. The link
           works once.

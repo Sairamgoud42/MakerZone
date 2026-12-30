@@ -34,3 +34,19 @@ export function CardSkeleton({ cards = 2 }: { cards?: number }) {
     </div>
   );
 }
+
+/** A short form inside a card that is already there. */
+export function FormSkeleton({ fields, label = "Loading…" }: { fields: number; label?: string }) {
+  return (
+    <div role="status" className="flex flex-col gap-4">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: fields }, (_, i) => (
+        <div key={i} className="flex flex-col gap-1.5">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      ))}
+      <Skeleton className="h-8 w-full" />
+    </div>
+  );
+}

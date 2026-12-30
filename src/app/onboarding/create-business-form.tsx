@@ -8,8 +8,9 @@ import type { z } from "zod";
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
+import { SelectField } from "@/components/forms/select-field";
+import { ChoiceCard } from "@/components/shared/choice-card";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { isModuleKey, moduleRegistry } from "@/modules/registry";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LABELS, provisionTenantSchema } from "@/modules/tenants";
 import type { TrialPlan } from "@/modules/tenants/server";
@@ -91,34 +92,16 @@ export function CreateBusinessForm({
         error={errors.slug?.message}
         {...form.register("slug")}
       />
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="businessType">Type of business</Label>
-        <select
-          id="businessType"
-          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
-          {...form.register("businessType")}
-        >
-          {BUSINESS_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {BUSINESS_TYPE_LABELS[type]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        label="Type of business"
+        options={BUSINESS_TYPES.map((type) => ({ value: type, label: BUSINESS_TYPE_LABELS[type] }))}
+        {...form.register("businessType")}
+      />
       {plans.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium">Plan</legend>
           {plans.map((plan) => (
-            <label
-              key={plan.key}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary"
-            >
-              <input
-                type="radio"
-                value={plan.key}
-                className="mt-1 size-4 accent-primary"
-                {...form.register("planKey")}
-              />
+            <ChoiceCard key={plan.key} type="radio" value={plan.key} {...form.register("planKey")}>
               <span className="flex flex-1 flex-col gap-0.5">
                 <span className="flex flex-wrap justify-between gap-2 text-sm font-medium">
                   <span>{plan.name}</span>
@@ -134,7 +117,7 @@ export function CreateBusinessForm({
                 )}
                 <span className="text-xs text-muted-foreground">Includes: {planModules(plan)}</span>
               </span>
-            </label>
+            </ChoiceCard>
           ))}
           <p className="text-sm text-muted-foreground">
             {plans[0]?.trialDays ?? 14}-day free trial on any plan. You can change plans later.
@@ -144,7 +127,7 @@ export function CreateBusinessForm({
           )}
         </fieldset>
       )}
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" size="lg" disabled={pending}>
         {pending ? "Setting up…" : "Start my free trial"}
       </Button>
     </form>

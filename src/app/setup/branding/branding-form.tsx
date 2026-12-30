@@ -6,8 +6,8 @@ import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
+import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { brandStyle, isHexColour } from "@/lib/theme/brand";
 import { ColourField } from "@/app/_components/colour-field";
 import { THEMES } from "@/modules/tenants";
@@ -24,9 +24,6 @@ interface BrandingValues {
 }
 
 const THEME_LABEL = { system: "Match the device", light: "Light", dark: "Dark" } as const;
-
-const SELECT =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 function BrandColour({
   form,
@@ -89,16 +86,11 @@ export function BrandingForm({
         <BrandColour form={form} name="primaryColour" label="Main colour" />
         <BrandColour form={form} name="secondaryColour" label="Accent colour" />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="theme">Theme for your customers</Label>
-        <select id="theme" className={SELECT} {...form.register("theme")}>
-          {THEMES.map((theme) => (
-            <option key={theme} value={theme}>
-              {THEME_LABEL[theme]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        label="Theme for your customers"
+        options={THEMES.map((theme) => ({ value: theme, label: THEME_LABEL[theme] }))}
+        {...form.register("theme")}
+      />
 
       <div
         className="flex items-center justify-between gap-3 rounded-lg border p-4"

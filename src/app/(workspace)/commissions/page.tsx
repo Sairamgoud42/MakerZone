@@ -31,7 +31,7 @@ export const metadata: Metadata = { title: "Commissions" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
-const LINK = "text-primary underline-offset-4 hover:underline";
+const LINK = "text-link underline-offset-4 hover:underline";
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (

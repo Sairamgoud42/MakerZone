@@ -6,9 +6,13 @@
  * cancellable online until the booking rules' cut-off.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarCheck, CircleCheck, CircleX, Clock, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { Turnstile } from "@/components/shared/turnstile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +37,8 @@ function problem(error: Error): string {
   }
   return error.message;
 }
+
+const FORM = "flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs sm:p-6";
 
 /** Phone number, then the code. */
 export function CustomerSignIn({ siteKey }: { siteKey?: string }) {
@@ -64,7 +70,7 @@ export function CustomerSignIn({ siteKey }: { siteKey?: string }) {
   if (!sent) {
     return (
       <form
-        className="flex flex-col gap-4"
+        className={FORM}
         onSubmit={(e) => {
           e.preventDefault();
           send.mutate();
@@ -112,7 +118,7 @@ export function CustomerSignIn({ siteKey }: { siteKey?: string }) {
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={FORM}
       onSubmit={(e) => {
         e.preventDefault();
         verify.mutate();
@@ -165,6 +171,16 @@ const STATUS_TEXT: Partial<Record<string, string>> = {
   no_show: "Missed",
 };
 
+const STATUS_LOOK: Partial<Record<string, { tone: StatusTone; icon: LucideIcon }>> = {
+  booked: { tone: "warning", icon: Clock },
+  confirmed: { tone: "info", icon: CalendarCheck },
+  checked_in: { tone: "info", icon: CalendarCheck },
+  in_progress: { tone: "info", icon: CalendarCheck },
+  completed: { tone: "success", icon: CircleCheck },
+  cancelled: { tone: "neutral", icon: CircleX },
+  no_show: { tone: "danger", icon: CircleX },
+};
+
 function depositLine(booking: CustomerBooking): string | null {
   const d = booking.deposit;
   if (!d) return null;
@@ -208,12 +224,20 @@ function BookingCard({ booking, upcoming }: { booking: CustomerBooking; upcoming
   const deposit = depositLine(booking);
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border p-4" data-testid="my-booking">
+    <li
+      className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs"
+      data-testid="my-booking"
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-medium">{booking.services || "Appointment"}</p>
-        <p className="text-sm text-muted-foreground" data-testid="my-booking-status">
-          {status ?? booking.status}
-        </p>
+        <span data-testid="my-booking-status">
+          <StatusBadge
+            {...(STATUS_LOOK[booking.status] ?? { tone: "neutral" })}
+            className="h-auto text-left whitespace-normal"
+          >
+            {status ?? booking.status}
+          </StatusBadge>
+        </span>
       </div>
       <p className="text-sm">
         {formatBookingDate(date)} at {formatSlotTime(booking.localStart)}
@@ -243,7 +267,10 @@ function BookingCard({ booking, upcoming }: { booking: CustomerBooking; upcoming
         </Button>
       )}
       {upcoming && booking.cancel.allowed && confirming && (
-        <div className="flex flex-col gap-2" data-testid="cancel-confirm">
+        <div
+          className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-3"
+          data-testid="cancel-confirm"
+        >
           <p className="text-sm">{cancelNote(booking)}</p>
           {cancel.error && (
             <p role="alert" className="text-sm text-destructive">
@@ -299,7 +326,7 @@ export function MyBookings({ name }: { name: string }) {
         </Button>
       </div>
       {bookings.isPending ? (
-        <p className="text-muted-foreground">Loading your bookings…</p>
+        <CardSkeleton />
       ) : bookings.error ? (
         <p role="alert" className="text-destructive">
           {problem(bookings.error)}
@@ -309,9 +336,9 @@ export function MyBookings({ name }: { name: string }) {
           <section className="flex flex-col gap-3">
             <h2 className="font-heading text-lg font-semibold">Upcoming</h2>
             {upcoming.length === 0 ? (
-              <p className="text-muted-foreground" data-testid="no-upcoming">
-                No upcoming bookings.
-              </p>
+              <EmptyState icon={CalendarCheck}>
+                <span data-testid="no-upcoming">No upcoming bookings.</span>
+              </EmptyState>
             ) : (
               <ul className="flex flex-col gap-3">
                 {upcoming.map((b) => (

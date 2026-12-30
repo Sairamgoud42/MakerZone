@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { FormSkeleton } from "@/components/shared/loading-state";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { safeNextPath } from "@/lib/http";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -26,12 +28,9 @@ async function CodeStep({ searchParams }: PageProps<"/login/mfa">) {
     <div className="flex flex-col gap-4">
       <LoginCodeForm factorId={status.verifiedFactorId} next={target} />
       <form action={signOutFormAction}>
-        <button
-          type="submit"
-          className="text-sm text-muted-foreground underline underline-offset-4"
-        >
+        <Button type="submit" variant="ghost" className="w-full text-muted-foreground">
           Not you? Sign out
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -49,7 +48,7 @@ export default function LoginCodePage(props: PageProps<"/login/mfa">) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <Suspense fallback={null}>
+        <Suspense fallback={<FormSkeleton fields={1} />}>
           <CodeStep {...props} />
         </Suspense>
       </CardContent>

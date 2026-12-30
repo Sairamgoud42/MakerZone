@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { wizardStepBySlug, type WizardStepSlug } from "@/modules/tenants";
 
@@ -28,5 +29,5 @@ export function StepShell({
 }
 
 export function StepLoading() {
-  return <p className="text-sm text-muted-foreground">Loading…</p>;
+  return <CardSkeleton cards={1} />;
 }

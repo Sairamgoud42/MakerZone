@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 
 import { FormError } from "@/components/forms/form-error";
+import { ChoiceCard } from "@/components/shared/choice-card";
 import { Button } from "@/components/ui/button";
 import { moduleRegistry, type ModuleKey } from "@/modules/registry";
 import { withRequiredModules } from "@/modules/tenants";
@@ -57,21 +58,14 @@ export function ModulesForm({
         {options.map((option) => {
           const neededBy = required.get(option.key);
           const checked = chosen.includes(option.key) || Boolean(neededBy);
-          const id = `module-${option.key}`;
           return (
-            <label
+            <ChoiceCard
               key={option.key}
-              htmlFor={id}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-[:checked]:border-primary"
+              type="checkbox"
+              checked={checked}
+              disabled={Boolean(neededBy)}
+              onChange={(event) => toggle(option.key, event.target.checked)}
             >
-              <input
-                id={id}
-                type="checkbox"
-                className="mt-1 size-4 accent-primary"
-                checked={checked}
-                disabled={Boolean(neededBy)}
-                onChange={(event) => toggle(option.key, event.target.checked)}
-              />
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">{option.name}</span>
                 {option.blurb && (
@@ -83,7 +77,7 @@ export function ModulesForm({
                   </span>
                 )}
               </span>
-            </label>
+            </ChoiceCard>
           );
         })}
       </fieldset>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
 import { nextWizardStep } from "@/modules/tenants";
 
 import { requireSetupPage } from "./_lib/require-setup";
@@ -17,7 +18,7 @@ async function Resume(): Promise<never> {
 
 export default function SetupPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<CardSkeleton cards={1} />}>
       <Resume />
     </Suspense>
   );
