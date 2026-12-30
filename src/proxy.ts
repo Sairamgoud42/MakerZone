@@ -5,8 +5,10 @@
 //       admin.<platform> → the Super Admin portal, rewritten to /super-admin/…
 //         (sign-in pages and APIs are served as they are) (Task 4.1)
 //       help.<platform> → the help centre, rewritten to /help/… (Task 12.3)
-//       a business host (<slug>.<platform> or its verified custom domain)
-//         → its public site, rewritten to /sites/<slug>/…
+//       a business host (<slug>.<platform> or its working custom domain)
+//         → its public site, rewritten to /sites/<slug>/…; page visits go to
+//         its main address first when it has made a custom domain the main
+//         one (Task 12.4)
 //       anything else → 404; a host never falls back to a business
 //  3. refreshes the Supabase session cookies on platform hosts (Task 3.2)
 // Authorization does NOT happen here: every route and action checks access
@@ -14,6 +16,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { HOST_KIND_HEADER, SITE_TENANT_HEADER } from "@/lib/http/host-headers";
+import { PRIMARY_REDIRECT_CACHE, primaryHostRedirect } from "@/lib/http/primary-host";
 import { REQUEST_ID_HEADER, resolveRequestId } from "@/lib/http/request-id";
 import { refreshSession } from "@/lib/supabase/session";
 import { resolveHost } from "@/modules/tenants/server";
@@ -60,6 +63,23 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set(HOST_KIND_HEADER, host.kind);
 
   if (host.kind === "tenant") {
+    const redirectTo = primaryHostRedirect(
+      {
+        method: request.method,
+        protocol: request.nextUrl.protocol,
+        hostname: host.hostname,
+        port: /:(\d+)$/.exec(request.headers.get("host") ?? "")?.[1] ?? "",
+        pathname,
+        search: request.nextUrl.search,
+      },
+      host.site.primaryHostname,
+    );
+    if (redirectTo) {
+      const response = NextResponse.redirect(redirectTo, 301);
+      response.headers.set("cache-control", PRIMARY_REDIRECT_CACHE);
+      response.headers.set(REQUEST_ID_HEADER, requestId);
+      return response;
+    }
     requestHeaders.set(SITE_TENANT_HEADER, host.site.tenantId);
     const url = request.nextUrl.clone();
     if (!pathname.startsWith("/api/")) {

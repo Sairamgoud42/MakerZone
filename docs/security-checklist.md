@@ -26,6 +26,7 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 | [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                         |
 | [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                     |
 | [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                             |
+| [Custom domains](#custom-domains)                       | Done       | TXT proof, first business to verify wins, re-checked every 6 hours; only working domains are served; the hosting token stays server-side.     |
 | [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                            |
 | [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                                 |
 | [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                                |
@@ -195,6 +196,19 @@ Roles are permission-based (`004_rbac`), and a new member gets only what their r
 
 **The help centre** (Task 12.3) is public on purpose, so it holds no business data. Its tables are service-only. Signed-out visitors read through security-definer functions that return only published content; a draft is a 404. Searches are bounded (2–100 characters, at most 100 results) and `LIKE` wildcards are escaped. Writing needs a platform admin with MFA (aal2), and every change is audited (pgTAP `095_help_centre`, `tests/integration/help-centre.test.ts`).
 
+## Custom domains
+
+Task 12.4 lets a business serve its site on its own domain. What keeps that safe:
+
+- **Proof of control:** a business proves a domain with a TXT record `_makerzone-verify.<domain>` holding a random 128-bit token the database made. Until then the domain serves nothing and holds nothing: another business may add the same name, and whichever verifies first gets it (the unique index covers verified domains only). A verified domain can't be added by anyone else. Someone who owns a domain another business still has asks support, who remove it with a reason (audited; the business is told).
+- **Takeover:** working domains are re-checked every 6 hours: the TXT record must still be there, the hosting provider must still have the domain, its DNS must point here, and HTTPS must work. After 4 failed checks in a row the domain stops serving and stops being the main address. Removed domains are taken off the hosting provider at once (the job retries), so a domain nobody uses any more doesn't stay attached to the project.
+- **Host header:** the proxy maps a Host header to a business only through `public_site_by_hostname`, which returns working (`active`, verified) domains of active businesses. Anything else is 404, and the context headers clients send are dropped. The redirect to a business's main address goes to the hostname the database has for that business, never one from the request, so it can't be used as an open redirect.
+- **Names refused:** MakerZone's own addresses (`<platform>` and its subdomains), the hosting provider's (`*.vercel.app`, `*.vercel-dns.com`) and names that aren't public (`.localhost`, `.local`, `.internal`, `.invalid`, `.example`, `.test`, `.onion`). The database checks the name's form again.
+- **HTTPS probe:** a plain `GET https://<domain>/api/health`, without credentials, redirects not followed, 8-second timeout, reduced to yes or no. With Vercel it only runs after Vercel reports the domain's DNS points at it, so a business can't aim it at another address.
+- **Hosting token:** `DOMAINS_VERCEL_TOKEN` is server-only (env schema) and only sent to `api.vercel.com`. Vercel's error text is logged, not shown to businesses.
+- **Who:** only `business_admin.settings.manage` (owners and admins) changes a business's domains, checked by the guard and again in the database; the job's functions (`claim_domain_checks`, `record_domain_check`) are service-role only, and `/api/internal/domains/check` needs `CRON_SECRET`. Every change is audited.
+- **CAPTCHA:** the booking portal's Turnstile widget only works on the hostnames added to it, so each business's domain must be added there too (see the [deploy runbook](runbooks/deploy.md)).
+
 ## Webhook security
 
 - **Razorpay** (`POST /api/webhooks/razorpay`, task 9.1):
@@ -263,4 +277,5 @@ These need the project owner's accounts, so they are done in dashboards, not in 
    - Dependabot alerts and security updates
    - branch protection requiring CI (needs Pro or a public repo)
 4. **Domains:** HSTS includes subdomains, so every subdomain of the platform domain must serve HTTPS. Vercel does this for the domains it hosts.
-5. **Test one key rotation** ([key rotation runbook](runbooks/key-rotation.md)) before go-live.
+5. **Custom domains:** set the Vercel domain variables, and add businesses' domains to the Turnstile widget ([deploy runbook](runbooks/deploy.md)).
+6. **Test one key rotation** ([key rotation runbook](runbooks/key-rotation.md)) before go-live.

@@ -27,8 +27,8 @@ async function DomainStep() {
           </span>
         </p>
         <p className="text-sm text-muted-foreground">
-          Using your own domain (like book.yourbusiness.com) will be available on higher plans
-          later. The address above keeps working either way.
+          On plans that include it, you can also use your own domain (like book.yourbusiness.com)
+          from Settings, Domains. The address above keeps working either way.
         </p>
         <StepButtons step="domain" continueLabel="Looks good" />
       </div>

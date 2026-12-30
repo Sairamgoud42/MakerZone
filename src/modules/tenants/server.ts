@@ -89,3 +89,20 @@ export {
   requireAccess,
   type RequestContext,
 } from "./services/request-context";
+export {
+  addCustomDomain,
+  adminListDomains,
+  adminRemoveDomain,
+  adminRequestDomainCheck,
+  listCustomDomains,
+  removeCustomDomain,
+  requestDomainCheck,
+  setPrimaryDomain,
+} from "./services/domains";
+export {
+  checkDomainNow,
+  checkDomainSoon,
+  runDomainChecks,
+  type DomainCheckDeps,
+  type DomainCheckRun,
+} from "./services/domain-checks";

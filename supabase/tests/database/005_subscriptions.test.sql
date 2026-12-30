@@ -26,7 +26,7 @@ select is(
 );
 
 -- ── Usage metrics (from the registry) ──────────────────────────────────────
-select is((select count(*)::int from platform.usage_metrics), 13, 'the 13 §8.B usage metrics are synced');
+select is((select count(*)::int from platform.usage_metrics), 14, 'the 14 usage metrics are synced (§8.B and custom domains)');
 select throws_ok(
   $$ insert into platform.usage_metrics (key, name, type, unit, module_key)
      values ('things', 'Things', 'period', 'count', 'core') $$,

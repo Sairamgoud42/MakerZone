@@ -21,6 +21,7 @@ const BASE = "/super-admin";
 const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/tenants", label: "Businesses" },
+  { href: "/domains", label: "Domains" },
   { href: "/support", label: "Support" },
   { href: "/help", label: "Help centre" },
   { href: "/payments", label: "Payments" },

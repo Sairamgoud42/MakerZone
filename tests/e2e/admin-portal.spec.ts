@@ -22,6 +22,10 @@ test.describe("admin portal", () => {
         await request.post("/api/v1/admin/help/categories", { data: { slug: "x-y", name: "X" } })
       ).status(),
     ).toBe(401);
+    expect((await request.get("/api/v1/admin/domains")).status()).toBe(401);
+    const domain = "/api/v1/admin/domains/6f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b12";
+    expect((await request.post(`${domain}/check`)).status()).toBe(401);
+    expect((await request.delete(domain, { data: { reason: "Not theirs" } })).status()).toBe(401);
     const subscription = "/api/v1/admin/tenants/6f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b11/subscription";
     expect((await request.get(subscription)).status()).toBe(401);
     expect(
