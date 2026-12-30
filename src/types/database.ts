@@ -5944,14 +5944,8 @@ export type Database = {
         Args: { p_reason: string; p_status: string; p_tenant_id: string };
         Returns: undefined;
       };
-      admin_support_agents: {
-        Args: Record<PropertyKey, never>;
-        Returns: Json;
-      };
-      admin_support_ticket: {
-        Args: { p_ticket_id: string };
-        Returns: Json;
-      };
+      admin_support_agents: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_support_ticket: { Args: { p_ticket_id: string }; Returns: Json };
       admin_update_module: { Args: { p_changes: Json; p_key: string }; Returns: Json };
       admin_update_platform_user: {
         Args: { p_is_active: boolean; p_reason: string; p_role: string; p_user_id: string };
