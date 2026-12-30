@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { Lock } from "lucide-react";
+import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -35,6 +36,7 @@ const join = (names: string[]) =>
 export function ModuleCard({ module, canManage }: { module: ModuleCardData; canManage: boolean }) {
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
+  const switchButton = useRef<HTMLButtonElement>(null);
   const on = module.state === "on";
 
   const run = (enabled: boolean) =>
@@ -53,7 +55,7 @@ export function ModuleCard({ module, canManage }: { module: ModuleCardData; canM
     });
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+    <li className="flex flex-col gap-3 rounded-xl border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2 font-medium">
@@ -77,6 +79,7 @@ export function ModuleCard({ module, canManage }: { module: ModuleCardData; canM
         </div>
         {canManage && module.state !== "not_in_plan" && (
           <Button
+            ref={switchButton}
             variant={on ? "outline" : "default"}
             size="sm"
             disabled={pending || (on && module.neededBy.length > 0)}
@@ -91,12 +94,14 @@ export function ModuleCard({ module, canManage }: { module: ModuleCardData; canM
           </Button>
         )}
         {module.state === "not_in_plan" && (
-          <span className="shrink-0 text-sm text-muted-foreground">Not in your plan</span>
+          <StatusBadge tone="neutral" icon={Lock} className="shrink-0">
+            Not in your plan
+          </StatusBadge>
         )}
       </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={() => switchButton.current?.focus()}>
           <DialogHeader>
             <DialogTitle>Turn off {module.name}?</DialogTitle>
             <DialogDescription>

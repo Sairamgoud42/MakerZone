@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { listRoles } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../../_lib/require-workspace";
@@ -49,11 +52,11 @@ async function NewRole({ searchParams }: PageProps<"/settings/roles/new">) {
 
 export default function NewRolePage(props: PageProps<"/settings/roles/new">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">New role</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="New role" breadcrumbs={[{ label: "Roles", href: "/settings/roles" }]} />
+      <Suspense fallback={<CardSkeleton />}>
         <NewRole {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

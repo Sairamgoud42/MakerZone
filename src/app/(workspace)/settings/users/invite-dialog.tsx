@@ -1,5 +1,6 @@
 "use client";
 
+import { UserPlus } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -79,7 +80,10 @@ export function InviteDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm">Invite someone</Button>
+        <Button>
+          <UserPlus aria-hidden />
+          Invite someone
+        </Button>
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">

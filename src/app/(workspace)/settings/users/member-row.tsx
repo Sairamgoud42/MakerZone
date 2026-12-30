@@ -1,8 +1,10 @@
 "use client";
 
+import { ShieldCheck } from "lucide-react";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,6 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 import { setMemberStatusAction } from "./actions";
 
@@ -64,24 +67,32 @@ export function MemberRow({
     });
 
   return (
-    <tr className={suspended ? "text-muted-foreground" : undefined}>
-      <td className="px-4 py-2">
+    <TableRow className={suspended ? "text-muted-foreground" : undefined}>
+      <TableCell>
         <span className="font-medium">{member.name}</span>
         {member.isSelf && <span className="text-muted-foreground"> (you)</span>}
         {member.email && (
           <span className="block text-xs text-muted-foreground">{member.email}</span>
         )}
-      </td>
-      <td className="px-4 py-2">{member.isOwner ? "Owner" : member.roles}</td>
-      <td className="px-4 py-2">{member.branches}</td>
-      <td className="px-4 py-2">{member.lastSignIn}</td>
-      <td className="px-4 py-2">{member.twoStep === null ? "—" : member.twoStep ? "On" : "Off"}</td>
-      <td className="px-4 py-2 text-right">
+      </TableCell>
+      <TableCell className="min-w-28">{member.isOwner ? "Owner" : member.roles}</TableCell>
+      <TableCell className="min-w-32">{member.branches}</TableCell>
+      <TableCell>{member.lastSignIn}</TableCell>
+      <TableCell>
+        {member.twoStep === null ? (
+          "—"
+        ) : member.twoStep ? (
+          <StatusBadge tone="success" icon={ShieldCheck}>
+            On
+          </StatusBadge>
+        ) : (
+          <StatusBadge tone="neutral">Off</StatusBadge>
+        )}
+      </TableCell>
+      <TableCell className="text-right">
         <div className="flex items-center justify-end gap-3">
           {editAccess}
-          {suspended && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Deactivated</span>
-          )}
+          {suspended && <StatusBadge tone="neutral">Deactivated</StatusBadge>}
           {canChangeStatus &&
             (suspended ? (
               <Button
@@ -124,7 +135,7 @@ export function MemberRow({
               </Dialog>
             ))}
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

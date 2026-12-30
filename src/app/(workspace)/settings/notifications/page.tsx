@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import {
   getNotificationSettings,
   listMyNotificationPreferences,
@@ -32,86 +35,75 @@ async function Settings() {
   const canEditTemplates = active && ctx.permissions.has("notifications.template.update");
 
   return (
-    <>
+    <div className="flex max-w-3xl flex-col gap-6">
       {channels && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Messages to customers</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
+        <SectionCard
+          title="Messages to customers"
+          description={
+            <>
               Appointment reminders and booking messages go on the channels turned on here: by
               email, and by one phone message, WhatsApp when the customer agreed to it and SMS
               otherwise. Customers can say no to any of them on their profile.
-            </p>
-            <ChannelSettings
-              tenantId={ctx.tenant.id}
-              initial={channels.map(({ channel, enabled, remindersReady, available, usage }) => ({
-                channel,
-                enabled,
-                remindersReady,
-                available,
-                usage,
-              }))}
-              canEdit={canEdit}
-            />
-          </CardContent>
-        </Card>
+            </>
+          }
+        >
+          <ChannelSettings
+            tenantId={ctx.tenant.id}
+            initial={channels.map(({ channel, enabled, remindersReady, available, usage }) => ({
+              channel,
+              enabled,
+              remindersReady,
+              available,
+              usage,
+            }))}
+            canEdit={canEdit}
+          />
+        </SectionCard>
       )}
       {templates && templates.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Emails to customers</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
+        <SectionCard
+          title="Emails to customers"
+          description={
+            <>
               Write these in your own words, or keep the default text. The {"{{variables}}"} are
               filled in for each customer. SMS and WhatsApp texts are fixed: they are registered
               with the carriers and Meta.
-            </p>
-            <TemplateEditor
-              tenantId={ctx.tenant.id}
-              businessName={ctx.tenant.displayName}
-              initial={templates}
-              canEdit={canEditTemplates}
-            />
-          </CardContent>
-        </Card>
+            </>
+          }
+        >
+          <TemplateEditor
+            tenantId={ctx.tenant.id}
+            businessName={ctx.tenant.displayName}
+            initial={templates}
+            canEdit={canEditTemplates}
+          />
+        </SectionCard>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Your notifications</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
+      <SectionCard
+        title="Your notifications"
+        description={
+          <>
             What you get from {ctx.tenant.displayName}. Messages about the account, its plan and
             payments due always come.
-          </p>
-          <MyPreferences tenantId={ctx.tenant.id} initial={preferences} />
-        </CardContent>
-      </Card>
-    </>
+          </>
+        }
+      >
+        <MyPreferences tenantId={ctx.tenant.id} initial={preferences} />
+      </SectionCard>
+    </div>
   );
 }
 
 export default function NotificationSettingsPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Notifications</h1>
-        <p className="text-sm text-muted-foreground">
-          How the business reaches its customers, and what you hear about.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Notifications"
+        description="How the business reaches its customers, and what you hear about."
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Settings />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

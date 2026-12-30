@@ -1,25 +1,54 @@
 import type { Metadata } from "next";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { UpgradeYourPlan } from "@/components/shared/upgrade-link";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { limitFor } from "@/modules/tenants";
-import { listBranches } from "@/modules/tenants/server";
+import { listBranches, type RequestContext } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { BranchBadge } from "./branch-badge";
 
 export const metadata: Metadata = { title: "Branches" };
 
-function BranchStatus({ active, isDefault }: { active: boolean; isDefault: boolean }) {
-  if (isDefault) {
-    return <StatusBadge tone="brand">Default</StatusBadge>;
-  }
-  return active ? (
-    <StatusBadge tone="success">Active</StatusBadge>
-  ) : (
-    <StatusBadge tone="neutral">Inactive</StatusBadge>
+function canAddBranch(ctx: RequestContext): boolean {
+  return (
+    ctx.tenant.status === "active" &&
+    ctx.permissions.has("business_admin.branch.create") &&
+    ctx.membership.allBranches
+  );
+}
+
+function branchUsage(ctx: RequestContext) {
+  const used = ctx.usage.branches ?? 0;
+  const { hard } = limitFor(ctx, "branches");
+  return { used, hard, atLimit: hard !== null && used >= hard };
+}
+
+async function BranchActions() {
+  const ctx = await requireWorkspacePage("/settings/branches");
+  if (!ctx.permissions.has("business_admin.branch.view")) return null;
+  if (!canAddBranch(ctx) || branchUsage(ctx).atLimit) return null;
+  return (
+    <Button asChild>
+      <Link href="/settings/branches/new">
+        <Plus aria-hidden />
+        Add branch
+      </Link>
+    </Button>
   );
 }
 
@@ -38,14 +67,7 @@ async function Branches({
   }
   const showAll = (await searchParams).show === "all";
   const branches = await listBranches(ctx.client, ctx.tenant.id, { includeInactive: showAll });
-
-  const used = ctx.usage.branches ?? 0;
-  const { hard } = limitFor(ctx, "branches");
-  const atLimit = hard !== null && used >= hard;
-  const canCreate =
-    ctx.tenant.status === "active" &&
-    ctx.permissions.has("business_admin.branch.create") &&
-    ctx.membership.allBranches;
+  const { used, hard, atLimit } = branchUsage(ctx);
 
   return (
     <div className="flex flex-col gap-4">
@@ -53,85 +75,76 @@ async function Branches({
         <p className="text-sm text-muted-foreground">
           {used} active {used === 1 ? "branch" : "branches"}
           {hard !== null && <> of {hard} on your plan</>}
+          {canAddBranch(ctx) && atLimit && (
+            <>
+              {". "}
+              Branch limit reached.{" "}
+              <UpgradeYourPlan
+                canSeePlan={ctx.permissions.has("business_admin.subscription.view")}
+              />{" "}
+              to add more.
+            </>
+          )}
         </p>
-        <div className="flex items-center gap-3">
-          <Link
-            href={showAll ? "/settings/branches" : "/settings/branches?show=all"}
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
+        <Button asChild variant="outline" size="sm">
+          <Link href={showAll ? "/settings/branches" : "/settings/branches?show=all"}>
             {showAll ? "Hide inactive" : "Show inactive"}
           </Link>
-          {canCreate &&
-            (atLimit ? (
-              <span className="text-sm text-muted-foreground">
-                Branch limit reached.{" "}
-                <UpgradeYourPlan
-                  canSeePlan={ctx.permissions.has("business_admin.subscription.view")}
-                />{" "}
-                to add more.
-              </span>
-            ) : (
-              <Button asChild size="sm">
-                <Link href="/settings/branches/new">Add branch</Link>
-              </Button>
-            ))}
-        </div>
+        </Button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-muted-foreground">
-            <tr>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Branch
-              </th>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Code
-              </th>
-              <th scope="col" className="px-4 py-2 font-medium">
-                City
-              </th>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Phone
-              </th>
-              <th scope="col" className="px-4 py-2 font-medium">
-                Status
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {branches.map((branch) => (
-              <tr key={branch.id} className={branch.isActive ? undefined : "text-muted-foreground"}>
-                <td className="px-4 py-2">
-                  <Link
-                    href={`/settings/branches/${branch.id}`}
-                    className="font-medium underline-offset-4 hover:underline"
-                  >
-                    {branch.name}
-                  </Link>
-                </td>
-                <td className="px-4 py-2 font-mono text-xs">{branch.code}</td>
-                <td className="px-4 py-2">{branch.address.city ?? "—"}</td>
-                <td className="px-4 py-2">{branch.phone ?? "—"}</td>
-                <td className="px-4 py-2">
-                  <BranchStatus active={branch.isActive} isDefault={branch.isDefault} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">Branch</TableHead>
+            <TableHead scope="col">Code</TableHead>
+            <TableHead scope="col">City</TableHead>
+            <TableHead scope="col">Phone</TableHead>
+            <TableHead scope="col">Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {branches.map((branch) => (
+            <TableRow
+              key={branch.id}
+              className={branch.isActive ? undefined : "text-muted-foreground"}
+            >
+              <TableCell>
+                <Link
+                  href={`/settings/branches/${branch.id}`}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
+                  {branch.name}
+                </Link>
+              </TableCell>
+              <TableCell className="font-mono text-xs">{branch.code}</TableCell>
+              <TableCell>{branch.address.city ?? "—"}</TableCell>
+              <TableCell>{branch.phone ?? "—"}</TableCell>
+              <TableCell>
+                <BranchBadge active={branch.isActive} isDefault={branch.isDefault} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }
 
 export default function BranchesPage({ searchParams }: PageProps<"/settings/branches">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Branches</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Branches"
+        actions={
+          <Suspense>
+            <BranchActions />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<TableSkeleton />}>
         <Branches searchParams={searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

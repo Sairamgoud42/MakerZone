@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useId, useMemo, useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   OWN_SCOPE_PERMISSIONS,
   ROLE_DESCRIPTION_MAX_LENGTH,
@@ -110,42 +112,47 @@ export function RoleForm({
       }}
       className="flex max-w-3xl flex-col gap-6"
     >
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-name`}>Name</Label>
-        <Input
-          id={`${id}-name`}
-          value={name}
-          maxLength={ROLE_NAME_MAX_LENGTH}
-          placeholder="Front desk"
-          aria-invalid={problems.name ? true : undefined}
-          aria-describedby={problems.name ? `${id}-name-problem` : undefined}
-          onChange={(e) => setName(e.target.value)}
-          className="w-80"
-        />
-        {problems.name && (
-          <p id={`${id}-name-problem`} className="text-sm text-destructive">
-            {problems.name}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-description`}>Description (optional)</Label>
-        <textarea
-          id={`${id}-description`}
-          value={description}
-          maxLength={ROLE_DESCRIPTION_MAX_LENGTH}
-          rows={2}
-          placeholder="What people with this role do"
-          aria-invalid={problems.description ? true : undefined}
-          onChange={(e) => setDescription(e.target.value)}
-          className="rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
-        />
-        {problems.description && <p className="text-sm text-destructive">{problems.description}</p>}
-      </div>
+      <Card>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-name`}>Name</Label>
+            <Input
+              id={`${id}-name`}
+              value={name}
+              maxLength={ROLE_NAME_MAX_LENGTH}
+              placeholder="Front desk"
+              aria-invalid={problems.name ? true : undefined}
+              aria-describedby={problems.name ? `${id}-name-problem` : undefined}
+              onChange={(e) => setName(e.target.value)}
+              className="max-w-80"
+            />
+            {problems.name && (
+              <p id={`${id}-name-problem`} className="text-sm text-destructive">
+                {problems.name}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-description`}>Description (optional)</Label>
+            <Textarea
+              id={`${id}-description`}
+              value={description}
+              maxLength={ROLE_DESCRIPTION_MAX_LENGTH}
+              rows={2}
+              placeholder="What people with this role do"
+              aria-invalid={problems.description ? true : undefined}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+            {problems.description && (
+              <p className="text-sm text-destructive">{problems.description}</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 className="font-medium">Permissions</h2>
+          <h2 className="font-heading text-lg font-semibold">Permissions</h2>
           <p className="text-sm text-muted-foreground">
             {chosen.size} chosen. You can give only permissions you hold yourself.
           </p>
@@ -158,36 +165,41 @@ export function RoleForm({
             actions.map((action) => `${group.module}.${resource}.${action}`),
           );
           return (
-            <fieldset key={group.module} className="flex flex-col gap-2 rounded-lg border p-4">
-              <legend className="px-1 text-sm font-medium">{group.moduleName}</legend>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    change((next) => {
-                      for (const key of keys)
-                        if (holds.has(key) && !next.has(key)) next.set(key, "all");
-                    })
-                  }
-                >
-                  Choose all<span className="sr-only"> of {group.moduleName}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    change((next) => {
-                      for (const key of keys) next.delete(key);
-                    })
-                  }
-                >
-                  Clear<span className="sr-only"> {group.moduleName}</span>
-                </Button>
+            <fieldset key={group.module} className="overflow-hidden rounded-xl border bg-card">
+              <legend className="sr-only">{group.moduleName}</legend>
+              <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2">
+                <span aria-hidden className="mr-auto text-sm font-medium">
+                  {group.moduleName}
+                </span>
+                <span className="flex shrink-0 gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      change((next) => {
+                        for (const key of keys)
+                          if (holds.has(key) && !next.has(key)) next.set(key, "all");
+                      })
+                    }
+                  >
+                    Choose all<span className="sr-only"> of {group.moduleName}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      change((next) => {
+                        for (const key of keys) next.delete(key);
+                      })
+                    }
+                  >
+                    Clear<span className="sr-only"> {group.moduleName}</span>
+                  </Button>
+                </span>
               </div>
-              <ul className="flex flex-col gap-2 text-sm">
+              <ul className="flex flex-col divide-y text-sm">
                 {group.resources.map(({ resource, actions }) => {
                   const label = resourceLabel(resource);
                   const ownKeys = actions
@@ -197,8 +209,11 @@ export function RoleForm({
                   const onlyOwn =
                     ownChosen.length > 0 && ownChosen.every((k) => chosen.get(k) === "own");
                   return (
-                    <li key={resource} className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                      <span className="w-40 shrink-0 text-muted-foreground">{label}</span>
+                    <li
+                      key={resource}
+                      className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5"
+                    >
+                      <span className="w-full shrink-0 text-muted-foreground sm:w-40">{label}</span>
                       {actions.map((action) => {
                         const key = `${group.module}.${resource}.${action}`;
                         const on = chosen.has(key);

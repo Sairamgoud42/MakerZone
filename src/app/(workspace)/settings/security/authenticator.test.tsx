@@ -2,7 +2,7 @@
  * Two-step sign-in controls (Task 11.9) in a browser-like DOM; the server
  * actions are mocked.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -76,18 +76,19 @@ describe("Authenticator", () => {
   });
 
   it("turns it off after asking", async () => {
-    const confirm = vi.spyOn(window, "confirm");
     render(<Authenticator factorId={FACTOR} />);
     expect(screen.getByText(/On\./)).toBeTruthy();
-    confirm.mockReturnValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "Turn off two-step sign-in" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Turn off two-step sign-in?" });
+    expect(dialog.textContent).toContain("Your password alone will be enough to sign in.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(removeAuthenticatorAction).not.toHaveBeenCalled();
 
-    confirm.mockReturnValueOnce(true);
     vi.mocked(removeAuthenticatorAction).mockResolvedValueOnce({ ok: true, data: undefined });
     fireEvent.click(screen.getByRole("button", { name: "Turn off two-step sign-in" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Two-step sign-in is off."));
     expect(removeAuthenticatorAction).toHaveBeenCalledWith(FACTOR);
-    confirm.mockRestore();
   });
 });

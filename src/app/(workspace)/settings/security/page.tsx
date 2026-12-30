@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import { TriangleAlert } from "lucide-react";
 import { Suspense } from "react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import {
   getMfaStatus,
@@ -41,7 +45,12 @@ function Activity({ items, timeZone }: { items: SignInActivity[]; timeZone: stri
     <ul aria-label="Sign-in activity" className="flex flex-col divide-y text-sm">
       {items.map((item, i) => (
         <li key={`${item.occurredAt}-${i}`} className="flex flex-wrap justify-between gap-2 py-2">
-          <span className={WARNING.has(item.event) ? "text-destructive" : undefined}>
+          <span
+            className={
+              WARNING.has(item.event) ? "flex items-center gap-1.5 text-destructive" : undefined
+            }
+          >
+            {WARNING.has(item.event) && <TriangleAlert aria-hidden className="size-4 shrink-0" />}
             {EVENT_LABEL[item.event]}
           </span>
           <span className="text-muted-foreground">
@@ -65,43 +74,33 @@ async function Security() {
   ]);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Two-step sign-in</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Authenticator factorId={status.verifiedFactorId} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Recent sign-in activity</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
+    <div className="flex max-w-3xl flex-col gap-6">
+      <SectionCard title="Two-step sign-in">
+        <Authenticator factorId={status.verifiedFactorId} />
+      </SectionCard>
+      <SectionCard
+        title="Recent sign-in activity"
+        description={
+          <>
             Sign-ins and attempts on your account in the last 30 days. After 5 wrong passwords in 15
             minutes, signing in pauses for 15 minutes. Something you don&apos;t recognise? Change
             your password and turn on two-step sign-in.
-          </p>
-          <Activity items={activity} timeZone={timeZone} />
-        </CardContent>
-      </Card>
+          </>
+        }
+      >
+        <Activity items={activity} timeZone={timeZone} />
+      </SectionCard>
     </div>
   );
 }
 
 export default function SecurityPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Security</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Security" />
+      <Suspense fallback={<CardSkeleton />}>
         <Security />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

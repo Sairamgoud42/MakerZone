@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { MAX_DOCUMENT_NUMBER, formatDocumentNumber, type DocumentType } from "@/modules/core";
 import type { BranchNumbering } from "@/modules/core/server";
@@ -68,11 +69,13 @@ export function SeriesRow({
   return (
     <li className="flex flex-col gap-3 px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col">
           <span className="font-medium">
             {branch.branchName}
             {branch.isDefault && (
-              <span className="ml-2 text-xs font-normal text-muted-foreground">Default</span>
+              <StatusBadge tone="brand" className="ml-2">
+                Default
+              </StatusBadge>
             )}
           </span>
           <span className="text-xs text-muted-foreground">
@@ -92,7 +95,11 @@ export function SeriesRow({
       </div>
 
       {editing && (
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-lg border p-3">
+        <form
+          onSubmit={onSubmit}
+          noValidate
+          className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4"
+        >
           <FormError message={errors.root?.server?.message} />
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField

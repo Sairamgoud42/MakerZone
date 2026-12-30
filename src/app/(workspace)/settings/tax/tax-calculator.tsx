@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 
@@ -7,6 +8,8 @@ import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { GST_STATES, describeTaxRate, formatMoney } from "@/modules/core";
 import type { TaxRate, TaxResult } from "@/modules/core/server";
 
@@ -42,8 +45,6 @@ const EMPTY_LINE: LineValues = {
   taxRateId: "",
   priceIncludesTax: "",
 };
-
-const CELL = "h-8 w-full rounded-md border border-input bg-transparent px-2 text-sm";
 
 /** Try the GST engine on a few lines: nothing is saved. */
 export function TaxCalculator({
@@ -134,9 +135,9 @@ export function TaxCalculator({
         <table className="w-full min-w-[36rem] text-sm">
           <thead className="text-left text-muted-foreground">
             <tr>
-              <th className="pb-1 font-medium">Price</th>
-              <th className="pb-1 font-medium">Qty</th>
-              <th className="pb-1 font-medium">Discount</th>
+              <th className="w-24 pb-1 font-medium">Price</th>
+              <th className="w-16 pb-1 font-medium">Qty</th>
+              <th className="w-24 pb-1 font-medium">Discount</th>
               <th className="pb-1 font-medium">Tax rate</th>
               <th className="pb-1 font-medium">Price includes tax</th>
               <th />
@@ -146,53 +147,53 @@ export function TaxCalculator({
             {fields.map((field, i) => (
               <tr key={field.id}>
                 <td className="py-1 pr-2">
-                  <input
+                  <Input
                     aria-label={`Line ${i + 1} price`}
                     inputMode="decimal"
-                    className={CELL}
+
                     {...form.register(`lines.${i}.unitPrice`)}
                   />
                 </td>
                 <td className="py-1 pr-2">
-                  <input
+                  <Input
                     aria-label={`Line ${i + 1} quantity`}
                     inputMode="decimal"
-                    className={CELL}
+
                     {...form.register(`lines.${i}.qty`)}
                   />
                 </td>
                 <td className="py-1 pr-2">
-                  <input
+                  <Input
                     aria-label={`Line ${i + 1} discount`}
                     inputMode="decimal"
-                    className={CELL}
+
                     {...form.register(`lines.${i}.discount`)}
                   />
                 </td>
                 <td className="py-1 pr-2">
-                  <select
+                  <NativeSelect
                     aria-label={`Line ${i + 1} tax rate`}
-                    className={CELL}
+                    className="w-full"
                     {...form.register(`lines.${i}.taxRateId`)}
                   >
-                    <option value="">No tax</option>
+                    <NativeSelectOption value="">No tax</NativeSelectOption>
                     {rates.map((r) => (
-                      <option key={r.id} value={r.id}>
+                      <NativeSelectOption key={r.id} value={r.id}>
                         {r.name} ({describeTaxRate(r)})
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </td>
                 <td className="py-1 pr-2">
-                  <select
+                  <NativeSelect
                     aria-label={`Line ${i + 1} price includes tax`}
-                    className={CELL}
+                    className="w-full"
                     {...form.register(`lines.${i}.priceIncludesTax`)}
                   >
-                    <option value="">Business default</option>
-                    <option value="yes">Yes</option>
-                    <option value="no">No</option>
-                  </select>
+                    <NativeSelectOption value="">Business default</NativeSelectOption>
+                    <NativeSelectOption value="yes">Yes</NativeSelectOption>
+                    <NativeSelectOption value="no">No</NativeSelectOption>
+                  </NativeSelect>
                 </td>
                 <td className="py-1">
                   {fields.length > 1 && (
@@ -203,7 +204,7 @@ export function TaxCalculator({
                       aria-label={`Remove line ${i + 1}`}
                       onClick={() => remove(i)}
                     >
-                      ×
+                      <X aria-hidden />
                     </Button>
                   )}
                 </td>
@@ -214,21 +215,21 @@ export function TaxCalculator({
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted-foreground">Bill discount</span>
-        <input
+        <Input
           aria-label="Bill discount"
           inputMode="decimal"
           placeholder="None"
-          className="h-8 w-24 rounded-md border border-input bg-transparent px-2"
+          className="w-24"
           {...form.register("billDiscount")}
         />
-        <select
+        <NativeSelect
           aria-label="Bill discount as"
-          className="h-8 rounded-md border border-input bg-transparent px-2"
+
           {...form.register("billDiscountKind")}
         >
-          <option value="percent">%</option>
-          <option value="amount">{currency}</option>
-        </select>
+          <NativeSelectOption value="percent">%</NativeSelectOption>
+          <NativeSelectOption value="amount">{currency}</NativeSelectOption>
+        </NativeSelect>
       </div>
       <div className="flex gap-2">
         <Button type="button" size="sm" variant="outline" onClick={() => append({ ...EMPTY_LINE })}>
@@ -246,42 +247,44 @@ export function TaxCalculator({
               ? `Tax invoice · ${result.supply === "inter" ? "IGST (other state)" : "CGST + SGST (same state)"}`
               : "Bill of supply · no GST"}
           </p>
-          <table className="w-full text-right tabular-nums">
-            <thead className="text-muted-foreground">
-              <tr>
-                <th className="text-left font-medium">Line</th>
-                <th className="font-medium">Taxable</th>
-                {result.supply === "inter" ? (
-                  <th className="font-medium">IGST</th>
-                ) : (
-                  <>
-                    <th className="font-medium">CGST</th>
-                    <th className="font-medium">SGST</th>
-                  </>
-                )}
-                {result.cessTotal > 0 && <th className="font-medium">Cess</th>}
-                <th className="font-medium">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.lines.map((l) => (
-                <tr key={l.index}>
-                  <td className="text-left">{l.index + 1}</td>
-                  <td>{money(l.taxable)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-right tabular-nums [&_td]:py-1 [&_td:not(:first-child)]:pl-4 [&_th]:py-1 [&_th:not(:first-child)]:pl-4">
+              <thead className="text-muted-foreground">
+                <tr>
+                  <th className="text-left font-medium">Line</th>
+                  <th className="font-medium">Taxable</th>
                   {result.supply === "inter" ? (
-                    <td>{money(l.igst)}</td>
+                    <th className="font-medium">IGST</th>
                   ) : (
                     <>
-                      <td>{money(l.cgst)}</td>
-                      <td>{money(l.sgst)}</td>
+                      <th className="font-medium">CGST</th>
+                      <th className="font-medium">SGST</th>
                     </>
                   )}
-                  {result.cessTotal > 0 && <td>{money(l.cess)}</td>}
-                  <td>{money(l.total)}</td>
+                  {result.cessTotal > 0 && <th className="font-medium">Cess</th>}
+                  <th className="font-medium">Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {result.lines.map((l) => (
+                  <tr key={l.index}>
+                    <td className="text-left">{l.index + 1}</td>
+                    <td>{money(l.taxable)}</td>
+                    {result.supply === "inter" ? (
+                      <td>{money(l.igst)}</td>
+                    ) : (
+                      <>
+                        <td>{money(l.cgst)}</td>
+                        <td>{money(l.sgst)}</td>
+                      </>
+                    )}
+                    {result.cessTotal > 0 && <td>{money(l.cess)}</td>}
+                    <td>{money(l.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <dl className="ml-auto grid grid-cols-2 gap-x-6 gap-y-1 text-right tabular-nums">
             {result.discountTotal > 0 && (
               <>

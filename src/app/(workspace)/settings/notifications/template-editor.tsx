@@ -4,9 +4,11 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { ApiError, apiFetch } from "@/lib/query";
 import { previewVariables, renderEmail, unknownVariables } from "@/modules/notifications";
 
@@ -20,9 +22,6 @@ export interface TemplateRow {
   default: { subject: string; body: string };
   custom: { subject: string; body: string; updatedAt: string } | null;
 }
-
-const TEXTAREA =
-  "rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30";
 
 const fieldError = (error: unknown, field: string): string | null => {
   if (!(error instanceof ApiError)) return null;
@@ -120,13 +119,13 @@ function TemplateForm({
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3 rounded-lg border p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={`${id}-title`} className="font-medium">
           {row.label}
         </h3>
-        <span className="text-xs text-muted-foreground">
+        <StatusBadge tone={row.custom ? "brand" : "neutral"}>
           {row.custom ? "Your text" : "Default text"}
-        </span>
+        </StatusBadge>
       </div>
       {row.description && <p className="text-sm text-muted-foreground">{row.description}</p>}
 
@@ -151,10 +150,10 @@ function TemplateForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-body`}>Message</Label>
-          <textarea
+          <Textarea
             id={`${id}-body`}
             rows={8}
-            className={TEXTAREA}
+            className="font-mono"
             value={body}
             maxLength={10_000}
             disabled={!canEdit || pending}

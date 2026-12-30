@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { getBusinessCurrency, getTaxSettings, listTaxRates } from "@/modules/core/server";
 import { listBranches } from "@/modules/tenants/server";
 
@@ -34,62 +37,40 @@ async function TaxSettingsPage() {
   const unregistered = branches.filter((b) => !b.gstin);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-3xl flex-col gap-6">
       {unregistered.length > 0 && (
-        <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
           {unregistered.length === branches.length
             ? "None of your branches has a GSTIN yet, so no GST is charged: bills are issued as bills of supply."
             : `${unregistered.map((b) => b.name).join(", ")} ${unregistered.length === 1 ? "has" : "have"} no GSTIN, so ${unregistered.length === 1 ? "it charges" : "they charge"} no GST.`}{" "}
           Add a GSTIN under Settings → Branches.
         </p>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Tax rates</h2>
-          </CardTitle>
-          <CardDescription>
-            Choose one per service. Within your state the rate is charged as CGST + SGST (half
-            each); for a customer in another state, as IGST.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TaxRates rates={rates} canEdit={canEdit} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Prices and rounding</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <TaxSettingsForm settings={settings} disabled={!canEdit} />
-        </CardContent>
-      </Card>
+      <SectionCard
+        title="Tax rates"
+        description="Choose one per service. Within your state the rate is charged as CGST + SGST (half each); for a customer in another state, as IGST."
+      >
+        <TaxRates rates={rates} canEdit={canEdit} />
+      </SectionCard>
+      <SectionCard title="Prices and rounding">
+        <TaxSettingsForm settings={settings} disabled={!canEdit} />
+      </SectionCard>
       {branches.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Try it</h2>
-            </CardTitle>
-            <CardDescription>
-              See how a bill would be taxed with your rates and settings. Nothing is saved.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <TaxCalculator
-              branches={branches.map((b) => ({
-                id: b.id,
-                name: b.name,
-                stateCode: b.stateCode,
-                registered: b.gstin !== null,
-              }))}
-              rates={rates.filter((r) => r.isActive)}
-              currency={currency}
-            />
-          </CardContent>
-        </Card>
+        <SectionCard
+          title="Try it"
+          description="See how a bill would be taxed with your rates and settings. Nothing is saved."
+        >
+          <TaxCalculator
+            branches={branches.map((b) => ({
+              id: b.id,
+              name: b.name,
+              stateCode: b.stateCode,
+              registered: b.gstin !== null,
+            }))}
+            rates={rates.filter((r) => r.isActive)}
+            currency={currency}
+          />
+        </SectionCard>
       )}
     </div>
   );
@@ -97,11 +78,11 @@ async function TaxSettingsPage() {
 
 export default function Page() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Tax</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Tax" />
+      <Suspense fallback={<CardSkeleton />}>
         <TaxSettingsPage />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

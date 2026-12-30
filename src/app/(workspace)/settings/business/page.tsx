@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { publicEnv } from "@/lib/env/public";
 import { AppError } from "@/lib/errors";
 import { getDiscountSettings } from "@/modules/core/server";
@@ -36,75 +39,58 @@ async function BusinessSettingsPage() {
     ctx.permissions.has("business_admin.settings.update") && ctx.tenant.status === "active";
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-3xl flex-col gap-6">
       {!canEdit && (
-        <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
           {ctx.tenant.status === "active"
             ? "You can view these settings. Ask an owner or admin to change them."
             : "This business is not active, so its settings cannot be changed."}
         </p>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Business profile</h2>
-          </CardTitle>
-          <CardDescription>
+      <SectionCard
+        title="Business profile"
+        description={
+          <>
             Shown on invoices and your booking page at{" "}
             <span className="font-mono">
               {data.profile.slug}.{publicEnv.NEXT_PUBLIC_PLATFORM_DOMAIN}
             </span>
             .
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ProfileForm profile={data.profile} disabled={!canEdit} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Settings</h2>
-          </CardTitle>
-          <CardDescription>
-            Region, formats, financial year, tax and invoice numbering for the whole business.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <SettingsForm
-            settings={data.settings}
-            disabled={!canEdit}
-            showBookingRules={ctx.enabledModules.has("appointments")}
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Discounts</h2>
-          </CardTitle>
-          <CardDescription>
-            Discounts are taken off before tax, per line or on the whole bill.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DiscountSettingsForm
-            limit={discounts.discountApprovalPercent}
-            disabled={!canEdit || !ctx.membership.allBranches}
-          />
-        </CardContent>
-      </Card>
+          </>
+        }
+      >
+        <ProfileForm profile={data.profile} disabled={!canEdit} />
+      </SectionCard>
+      <SectionCard
+        title="Settings"
+        description="Region, formats, financial year, tax and invoice numbering for the whole business."
+      >
+        <SettingsForm
+          settings={data.settings}
+          disabled={!canEdit}
+          showBookingRules={ctx.enabledModules.has("appointments")}
+        />
+      </SectionCard>
+      <SectionCard
+        title="Discounts"
+        description="Discounts are taken off before tax, per line or on the whole bill."
+      >
+        <DiscountSettingsForm
+          limit={discounts.discountApprovalPercent}
+          disabled={!canEdit || !ctx.membership.allBranches}
+        />
+      </SectionCard>
     </div>
   );
 }
 
 export default function Page() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Business settings</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Business settings" />
+      <Suspense fallback={<CardSkeleton />}>
         <BusinessSettingsPage />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

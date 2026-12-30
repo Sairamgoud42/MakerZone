@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import type { z } from "zod";
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { totpCodeSchema } from "@/modules/auth";
 
@@ -111,28 +113,18 @@ function Setup() {
 }
 
 function Remove({ factorId }: { factorId: string }) {
-  const [pending, startTransition] = useTransition();
   return (
-    <Button
-      variant="outline"
-      disabled={pending}
-      onClick={() => {
-        if (
-          !window.confirm(
-            "Turn off two-step sign-in? Your password alone will be enough to sign in.",
-          )
-        ) {
-          return;
-        }
-        startTransition(async () => {
-          const result = await removeAuthenticatorAction(factorId);
-          if (result.ok) toast.success("Two-step sign-in is off.");
-          else toast.error(result.error.message);
-        });
+    <ConfirmDialog
+      trigger={<Button variant="outline">Turn off two-step sign-in</Button>}
+      title="Turn off two-step sign-in?"
+      description="Your password alone will be enough to sign in."
+      confirmLabel="Turn off"
+      onConfirm={async () => {
+        const result = await removeAuthenticatorAction(factorId);
+        if (result.ok) toast.success("Two-step sign-in is off.");
+        else toast.error(result.error.message);
       }}
-    >
-      {pending ? "Turning off…" : "Turn off two-step sign-in"}
-    </Button>
+    />
   );
 }
 
@@ -140,17 +132,23 @@ function Remove({ factorId }: { factorId: string }) {
 export function Authenticator({ factorId }: { factorId: string | null }) {
   return factorId ? (
     <div className="flex flex-col items-start gap-3">
-      <p className="text-sm">
-        <span className="font-medium">On.</span> Signing in asks for a code from your authenticator
-        app after your password.
+      <p className="flex items-start gap-2 text-sm">
+        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+        <span>
+          <span className="font-medium">On.</span> Signing in asks for a code from your
+          authenticator app after your password.
+        </span>
       </p>
       <Remove factorId={factorId} />
     </div>
   ) : (
     <div className="flex flex-col gap-3">
-      <p className="text-sm">
-        <span className="font-medium">Off.</span> Add an authenticator app so that a password alone
-        isn&apos;t enough to sign in as you. Recommended for owners and admins.
+      <p className="flex items-start gap-2 text-sm">
+        <ShieldAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+        <span>
+          <span className="font-medium">Off.</span> Add an authenticator app so that a password
+          alone isn&apos;t enough to sign in as you. Recommended for owners and admins.
+        </span>
       </p>
       <Setup />
     </div>
