@@ -4,6 +4,7 @@
 //       workspace / marketing hosts → the app as usual
 //       admin.<platform> → the Super Admin portal, rewritten to /super-admin/…
 //         (sign-in pages and APIs are served as they are) (Task 4.1)
+//       help.<platform> → the help centre, rewritten to /help/… (Task 12.3)
 //       a business host (<slug>.<platform> or its verified custom domain)
 //         → its public site, rewritten to /sites/<slug>/…
 //       anything else → 404; a host never falls back to a business
@@ -21,6 +22,9 @@ const SITES_PREFIX = "/sites";
 const ADMIN_PREFIX = "/super-admin";
 /** Served on the admin host as they are: sign-in pages and API routes. */
 const ADMIN_PASSTHROUGH = /^\/(api|auth|login|forgot-password|reset-password)(\/|$)/;
+const HELP_PREFIX = "/help";
+/** Served on the help host as they are: the help centre's own links and API routes. */
+const HELP_PASSTHROUGH = /^\/(api|help)(\/|$)/;
 
 const under = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -73,6 +77,14 @@ export async function proxy(request: NextRequest) {
   if (host.kind === "admin" && !ADMIN_PASSTHROUGH.test(pathname)) {
     rewriteTo = request.nextUrl.clone();
     rewriteTo.pathname = `${ADMIN_PREFIX}${pathname === "/" ? "" : pathname}`;
+  }
+  if (
+    host.kind === "marketing" &&
+    host.hostname.startsWith("help.") &&
+    !HELP_PASSTHROUGH.test(pathname)
+  ) {
+    rewriteTo = request.nextUrl.clone();
+    rewriteTo.pathname = `${HELP_PREFIX}${pathname === "/" ? "" : pathname}`;
   }
   const response = await refreshSession(request, requestHeaders, rewriteTo);
   response.headers.set(REQUEST_ID_HEADER, requestId);

@@ -4,6 +4,7 @@ import {
   Banknote,
   BellRing,
   Blocks,
+  BookOpen,
   Building2,
   CalendarClock,
   CalendarDays,
@@ -72,6 +73,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/settings/subscription": Layers,
   // Both: a business asks for help, the admin portal answers.
   "/support": LifeBuoy,
+  "/help": BookOpen,
   // Super Admin portal
   "/": LayoutDashboard,
   "/tenants": Building2,

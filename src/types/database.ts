@@ -5876,7 +5876,10 @@ export type Database = {
         Returns: string;
       };
       admin_dashboard: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_delete_faq: { Args: { p_id: string }; Returns: undefined };
       admin_delete_flag: { Args: { p_key: string; p_reason: string }; Returns: undefined };
+      admin_delete_help_article: { Args: { p_id: string }; Returns: undefined };
+      admin_delete_help_category: { Args: { p_id: string }; Returns: undefined };
       admin_explain_flag: { Args: { p_key: string; p_slug: string }; Returns: Json };
       admin_extend_trial: {
         Args: { p_days: number; p_reason: string; p_tenant_id: string };
@@ -5889,6 +5892,7 @@ export type Database = {
         Args: { p_amount: number; p_channel: string; p_reason: string; p_tenant_id: string };
         Returns: number;
       };
+      admin_help_article: { Args: { p_id: string }; Returns: Json };
       admin_list_audit_logs: {
         Args: {
           p_action?: string;
@@ -5904,6 +5908,7 @@ export type Database = {
         Returns: Json;
       };
       admin_list_flags: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_help: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_modules: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_notification_templates: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -5946,7 +5951,10 @@ export type Database = {
         Returns: undefined;
       };
       admin_revenue: { Args: { p_months?: number }; Returns: Json };
+      admin_save_faq: { Args: { p_data: Json; p_id?: string }; Returns: string };
       admin_save_flag: { Args: { p_flag: Json; p_key: string }; Returns: undefined };
+      admin_save_help_article: { Args: { p_data: Json; p_id?: string }; Returns: string };
+      admin_save_help_category: { Args: { p_data: Json; p_id?: string }; Returns: string };
       admin_save_notification_template: {
         Args: {
           p_body: string;
@@ -6292,6 +6300,16 @@ export type Database = {
       grant_platform_admin: {
         Args: { p_email: string; p_role?: string };
         Returns: string;
+      };
+      help_article: { Args: { p_slug: string }; Returns: Json };
+      help_articles: {
+        Args: { p_category?: string; p_limit?: number; p_query?: string; p_topic?: string };
+        Returns: Json;
+      };
+      help_categories: { Args: Record<PropertyKey, never>; Returns: Json };
+      help_faqs: {
+        Args: { p_category?: string; p_limit?: number; p_query?: string; p_topic?: string };
+        Returns: Json;
       };
       invitation_preview: { Args: { p_token_hash: string }; Returns: Json };
       invoice_appointment: { Args: { p_appointment_id: string; p_data: Json }; Returns: Json };

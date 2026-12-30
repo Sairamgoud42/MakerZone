@@ -32,7 +32,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- Support tickets (12.1): through create_support_ticket() / admin_list_support_tickets() and the rest.
   ('public.support_tickets'), ('public.support_ticket_messages'), ('public.support_ticket_events'),
   -- Ticket attachments (12.2): through prepare_support_attachment() / support_attachment_file() and the rest.
-  ('public.support_ticket_attachments');
+  ('public.support_ticket_attachments'),
+  -- The help centre (12.3): through help_articles() / admin_save_help_article() and the rest.
+  ('platform.help_categories'), ('platform.help_articles'), ('platform.faqs');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

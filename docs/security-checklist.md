@@ -137,7 +137,8 @@ Server Actions have Next.js's built-in Origin check.
   - Every response, `/api` included: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone, geolocation and topics, and HSTS on Vercel.
   - `/api/*` gets no CSP, so the browser's own PDF viewer still opens invoice PDFs.
 - **Evidence:** `src/lib/http/security-headers.test.ts`. E2E: `tests/e2e/security.spec.ts` checks the headers, and checks that the login page runs with **no CSP violations**.
-- **Later:** rich text is not used yet. If it is added (e.g. notes with formatting), sanitise it on the server.
+- **Help centre Markdown** (Task 12.3) is the only formatted text. `src/lib/markdown.ts` parses a small subset into a tree and `src/components/shared/markdown.tsx` renders it as React elements, so HTML in an article shows as text. Links keep only `http(s):`, `mailto:`, `/path` and `#anchor`; any other link (`javascript:`, `data:`, `//host`) stays plain text. Links to other sites open in a new tab with `rel="noopener noreferrer"`. Only platform admins with MFA write it (`src/lib/markdown.test.ts`, `src/components/shared/markdown.test.tsx`).
+- **Later:** other rich text (e.g. notes with formatting) would need the same: parse it, never render it as HTML.
 
 ## Secure file uploads
 
@@ -191,6 +192,8 @@ pgTAP checks this on every PR:
 Roles are permission-based (`004_rbac`), and a new member gets only what their role grants. Functions use `security definer` only where they must, with an empty `search_path`.
 
 **Support tickets** (Task 12.1) are service-only tables, reached through functions. A business sees its own tickets, never support's internal notes or who a ticket is assigned to. Platform support sees every ticket only with MFA (aal2), and its replies, notes and changes are audited (pgTAP `093_support_tickets`, `tests/integration/support-tickets.test.ts`). The new-ticket form asks people not to send passwords or card numbers. **Ticket attachments** (Task 12.2) live in the private bucket under `{tenant}/support/{ticket}/`, which members can't reach with their own session. Uploads go to a signed URL for one path the database picked. Before a file is recorded the server checks the path and its first bytes and deletes anything that isn't a PDF or an allowed image; the type and size come from Storage. Downloads are 5-minute signed URLs made after the database said who may see the file, and support's internal files never reach the business (pgTAP `094_support_attachments`, `tests/integration/support-attachments.test.ts`).
+
+**The help centre** (Task 12.3) is public on purpose, so it holds no business data. Its tables are service-only. Signed-out visitors read through security-definer functions that return only published content; a draft is a 404. Searches are bounded (2–100 characters, at most 100 results) and `LIKE` wildcards are escaped. Writing needs a platform admin with MFA (aal2), and every change is audited (pgTAP `095_help_centre`, `tests/integration/help-centre.test.ts`).
 
 ## Webhook security
 

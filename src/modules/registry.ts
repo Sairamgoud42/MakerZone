@@ -403,8 +403,11 @@ const registry: Registry = {
     permissions: permissionsOf("support", {
       ticket: "VCU",
     }),
-    // Asking MakerZone for help (Task 12.1).
-    nav: [{ label: "Support", href: "/support", permission: "support.ticket.view" }],
+    // Asking MakerZone for help (Task 12.1) and the help centre (Task 12.3).
+    nav: [
+      { label: "Support", href: "/support", permission: "support.ticket.view" },
+      { label: "Help centre", href: "/help", permission: "support.ticket.view" },
+    ],
   }),
 };
 

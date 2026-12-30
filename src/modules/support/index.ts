@@ -1,7 +1,7 @@
 /**
- * Public API of the support module (§8.D, Tasks 12.1–12.2): schemas, labels
- * and types. Client-safe. Server code imports the services from
- * "@/modules/support/server".
+ * Public API of the support module (§8.D, Tasks 12.1–12.3): tickets, their
+ * attachments and the help centre. Schemas, labels and types. Client-safe.
+ * Server code imports the services from "@/modules/support/server".
  */
 export {
   ADMIN_TICKET_STATUS_LABEL,
@@ -67,3 +67,34 @@ export {
   type AttachmentUploadUrlInput,
   type TicketAttachment,
 } from "./attachments";
+export {
+  FAQ_ANSWER_MAX_LENGTH,
+  HELP_ARTICLE_BODY_MAX_LENGTH,
+  HELP_SLUG,
+  HELP_STATUSES,
+  HELP_STATUS_LABEL,
+  HELP_TOPIC,
+  HELP_TOPICS_MAX,
+  HELP_TOPIC_HINTS,
+  faqInputSchema,
+  helpArticleInputSchema,
+  helpCategoryInputSchema,
+  helpListQuerySchema,
+  parseTopics,
+  slugify,
+  type AdminHelp,
+  type AdminHelpArticle,
+  type AdminHelpArticleSummary,
+  type AdminHelpCategory,
+  type AdminHelpFaq,
+  type FaqInput,
+  type HelpArticle,
+  type HelpArticleInput,
+  type HelpArticleSummary,
+  type HelpCategory,
+  type HelpCategoryInput,
+  type HelpFaq,
+  type HelpListQuery,
+  type HelpStatus,
+  type HelpTopic,
+} from "./help";

@@ -112,7 +112,7 @@ async function CalendarLoader({
 export default function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   return (
     <PageContainer width="wide">
-      <PageHeader title="Calendar" />
+      <PageHeader title="Calendar" help="calendar" />
       <Suspense fallback={<CardSkeleton />}>
         <CalendarLoader searchParams={searchParams} />
       </Suspense>

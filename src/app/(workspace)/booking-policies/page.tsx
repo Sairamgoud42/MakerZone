@@ -58,6 +58,7 @@ export default function BookingPoliciesPage() {
   return (
     <PageContainer>
       <PageHeader
+        help="booking"
         title="Booking rules"
         description="How far ahead customers can book online, until when they can cancel or move a booking, when they are sent a reminder and whether they pay a deposit. A booking keeps the rules it was made under, except the reminder: a new reminder time applies to upcoming bookings too."
       />

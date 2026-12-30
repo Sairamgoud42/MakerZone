@@ -502,7 +502,7 @@ async function Subscription() {
 export default function SubscriptionPage() {
   return (
     <PageContainer>
-      <PageHeader title="Subscription" />
+      <PageHeader title="Subscription" help="subscription" />
       <Suspense fallback={<TableSkeleton />}>
         <Subscription />
       </Suspense>

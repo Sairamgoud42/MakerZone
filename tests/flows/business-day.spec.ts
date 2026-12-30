@@ -200,6 +200,33 @@ test("a new business signs up, books, bills, takes payment and sees it in report
     ).toBeVisible();
   });
 
+  await test.step("get help with the calendar from the help centre", async () => {
+    const [help] = await Promise.all([
+      page.context().waitForEvent("page"),
+      page.getByRole("link", { name: "Help with this page (opens in a new tab)" }).click(),
+    ]);
+    await expect(help).toHaveURL(/\/help\/topics\/calendar$/);
+    await help.getByRole("link", { name: /^Book an appointment/ }).click();
+    await expect(
+      help.getByRole("heading", { level: 1, name: "Book an appointment" }),
+    ).toBeVisible();
+
+    await help.goBack();
+    await help.getByRole("searchbox", { name: "Search the help centre" }).fill("booking rules");
+    await help.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(help).toHaveURL(/\/help\/search\?q=booking\+rules$/);
+    await expect(help.getByRole("link", { name: /^Let customers book online/ })).toBeVisible();
+
+    // The help host serves the same pages at its root.
+    const helpHost = new URL("/articles/book-an-appointment", page.url());
+    helpHost.hostname = "help.localhost";
+    await help.goto(helpHost.href);
+    await expect(
+      help.getByRole("heading", { level: 1, name: "Book an appointment" }),
+    ).toBeVisible();
+    await help.close();
+  });
+
   await test.step("see the trial on the subscription page", async () => {
     await page.goto("/settings/subscription");
     await expect(page.getByRole("heading", { name: /^Growth plan/ })).toBeVisible();
