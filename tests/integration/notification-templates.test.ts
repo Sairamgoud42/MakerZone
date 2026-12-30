@@ -61,6 +61,10 @@ describe.skipIf(!INTEGRATION)("notification templates", () => {
     expect(data.map((e) => [e.eventKey, e.channel, e.locale, e.custom])).toEqual([
       ["appointment.reminder", "email", "en", null],
       ["booking.received", "email", "en", null],
+      // Birthdays and reminders (Task 11.10).
+      ["customer.anniversary", "email", "en", null],
+      ["customer.birthday", "email", "en", null],
+      ["customer.revisit", "email", "en", null],
     ]);
     expect(data[0].variables).toEqual(expect.arrayContaining(["business_name", "customer_name"]));
     expect(data[0].default.subject).toBeTruthy();
