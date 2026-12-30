@@ -5,12 +5,10 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { BANNER_LEVELS, type MaintenanceBanner } from "@/modules/saas";
 
 import { setSettingAction } from "./actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 /** The shared part of every setting form: a reason and a save button. */
 function SettingForm({
@@ -121,19 +119,18 @@ export function BannerSetting({ initial }: { initial: MaintenanceBanner }) {
         </label>
         <label className="flex flex-col gap-1.5 text-sm">
           Level
-          <select
+          <NativeSelect
             value={banner.level}
             onChange={(e) =>
               setBanner({ ...banner, level: e.target.value as MaintenanceBanner["level"] })
             }
-            className={selectClass}
           >
             {BANNER_LEVELS.map((level) => (
-              <option key={level} value={level}>
+              <NativeSelectOption key={level} value={level}>
                 {level === "info" ? "Information" : level === "warning" ? "Warning" : "Critical"}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       </div>
     </SettingForm>

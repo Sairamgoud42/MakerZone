@@ -3,6 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { Button } from "@/components/ui/button";
+import { SectionCard } from "@/components/shared/section-card";
+import { PageHeader } from "@/components/shared/page-header";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
 import { isAppError } from "@/lib/errors";
 import {
   getEntitlements,
@@ -29,10 +34,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <h2 className="font-heading text-base font-semibold">{title}</h2>
+    <SectionCard title={title} className="flex flex-col gap-3">
       {children}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -66,20 +70,19 @@ function Detail({
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-2xl font-semibold tracking-tight">
-            {t.tenant.display_name}
-          </h1>
-          <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+      <PageHeader
+        title={t.tenant.display_name}
+        breadcrumbs={[{ label: "Businesses", href: "/tenants" }]}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
             <TenantStatusBadge status={t.tenant.status} />
-            <span>since {dateTime.format(new Date(t.tenant.status_changed_at))}</span>
-          </div>
-        </div>
-        {canChange && <StatusActions tenantId={t.tenant.id} status={t.tenant.status} />}
-      </div>
+            since {dateTime.format(new Date(t.tenant.status_changed_at))}
+          </span>
+        }
+        actions={canChange && <StatusActions tenantId={t.tenant.id} status={t.tenant.status} />}
+      />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Section title="Business">
           <Facts
             items={[
@@ -108,49 +111,51 @@ function Detail({
           />
         </Section>
 
+        <div className="flex flex-col gap-4">
+          {" "}
+          <Section title="Team">
+            <Facts
+              items={[
+                [
+                  "Members",
+                  `${t.members.active} active · ${t.members.suspended} suspended · ${t.members.pending_invitations} invited`,
+                ],
+                ["Branches", `${t.branches.active} active of ${t.branches.total}`],
+              ]}
+            />
+          </Section>
+          <Section title="Domains">
+            {t.domains.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Only its {t.tenant.slug} subdomain.</p>
+            ) : (
+              <ul className="flex flex-col gap-1 text-sm">
+                {t.domains.map((d) => (
+                  <li key={d.hostname}>
+                    {d.hostname}{" "}
+                    <span className="text-muted-foreground">
+                      {humanise(d.type)} · {humanise(d.status)}
+                      {d.is_primary ? " · primary" : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+
         <SubscriptionPanel tenantId={t.tenant.id} data={sub} canChange={canChange} />
 
         <EntitlementsPanel tenantId={t.tenant.id} data={entitlements} canChange={canChange} />
 
         <CreditsPanel tenantId={t.tenant.id} data={credits} canChange={canChange} />
 
-        <Section title="Team">
-          <Facts
-            items={[
-              [
-                "Members",
-                `${t.members.active} active · ${t.members.suspended} suspended · ${t.members.pending_invitations} invited`,
-              ],
-              ["Branches", `${t.branches.active} active of ${t.branches.total}`],
-            ]}
-          />
-        </Section>
-
-        <Section title="Domains">
-          {t.domains.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Only its {t.tenant.slug} subdomain.</p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-sm">
-              {t.domains.map((d) => (
-                <li key={d.hostname}>
-                  {d.hostname}{" "}
-                  <span className="text-muted-foreground">
-                    {humanise(d.type)} · {humanise(d.status)}
-                    {d.is_primary ? " · primary" : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
         <Section title="Recent activity">
           {t.recent_activity.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing yet.</p>
           ) : (
-            <ul className="flex flex-col gap-1 text-sm">
+            <ul className="flex flex-col divide-y text-sm">
               {t.recent_activity.map((a, index) => (
-                <li key={index} className="flex justify-between gap-2">
+                <li key={index} className="flex flex-wrap justify-between gap-x-4 py-1.5">
                   <span>
                     {a.action}{" "}
                     <span className="text-muted-foreground">
@@ -164,12 +169,11 @@ function Detail({
               ))}
             </ul>
           )}
-          <Link
-            href={`/audit?business=${encodeURIComponent(t.tenant.slug)}`}
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
-            See the full audit log
-          </Link>
+          <Button asChild variant="outline" size="sm" className="self-start">
+            <Link href={`/audit?business=${encodeURIComponent(t.tenant.slug)}`}>
+              See the full audit log
+            </Link>
+          </Button>
         </Section>
       </div>
     </>
@@ -209,13 +213,10 @@ async function Business({ params }: { params: Promise<{ id: string }> }) {
 
 export default function BusinessPage({ params }: PageProps<"/super-admin/tenants/[id]">) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10">
-      <Link href="/tenants" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Businesses
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <Business params={params} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { monthLabel } from "../_lib/format";
+
 export interface MonthlyPoint {
   /** "YYYY-MM" */
   month: string;
@@ -9,14 +11,6 @@ export interface MonthlyPoint {
   /** The value as shown, e.g. "₹12,400". */
   display: string;
 }
-
-const monthFormat = new Intl.DateTimeFormat("en-IN", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-/** "2026-12" → "Dec 2026". */
-export const monthLabel = (month: string) => monthFormat.format(new Date(`${month}-01T00:00:00Z`));
 
 /**
  * One value per month, one series (dataviz: magnitude over time → bars; one
@@ -40,7 +34,7 @@ export function MonthlyBars({
   const hovered = active === null ? null : points[active];
 
   return (
-    <figure className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+    <figure className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs">
       <figcaption className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-medium">{title}</span>
         <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">

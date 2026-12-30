@@ -2,13 +2,31 @@ import type { Metadata } from "next";
 import { CircleCheck, ShieldAlert } from "lucide-react";
 import { Suspense } from "react";
 
+import { StatusBadge } from "@/components/shared/status-badge";
+import { PageHeader } from "@/components/shared/page-header";
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { listPlatformUsers } from "@/modules/saas/server";
 
 import { dateTime } from "../_lib/format";
 import { requireAdminPage } from "../_lib/require-admin";
-import { AddPlatformUser, ChangeRole, ResetMfa, ROLE_LABEL, SetActive } from "./user-forms";
+import { ROLE_LABEL } from "../_lib/labels";
+import { AddPlatformUser, ChangeRole, ResetMfa, SetActive } from "./user-forms";
 
 export const metadata: Metadata = { title: "Platform users" };
+
+async function AdminActions() {
+  const ctx = await requireAdminPage();
+  return ctx.role === "super_admin" ? <AddPlatformUser /> : null;
+}
 
 async function Users() {
   const ctx = await requireAdminPage();
@@ -17,84 +35,91 @@ async function Users() {
 
   return (
     <>
-      {editable && (
-        <div>
-          <AddPlatformUser />
-        </div>
-      )}
-      <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/50 text-left text-muted-foreground">
-            <tr>
-              {["Admin", "Role", "Two-step", "Last sign-in", ""].map((h, i) => (
-                <th key={i} scope="col" className="px-4 py-2 font-medium">
-                  {h || <span className="sr-only">Actions</span>}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.userId} className={`border-t align-top ${u.isActive ? "" : "opacity-60"}`}>
-                <td className="px-4 py-2">
-                  {u.email ?? u.userId}
-                  {u.isMe && <span className="text-muted-foreground"> (you)</span>}
-                  <div className="text-xs text-muted-foreground">
-                    {u.isActive
-                      ? `Added ${dateTime.format(new Date(u.createdAt))}${u.addedByEmail ? ` by ${u.addedByEmail}` : ""}`
-                      : `Deactivated ${u.deactivatedAt ? dateTime.format(new Date(u.deactivatedAt)) : ""}`}
-                  </div>
-                </td>
-                <td className="px-4 py-2">{ROLE_LABEL[u.role]}</td>
-                <td className="px-4 py-2">
-                  {u.mfaEnrolled ? (
-                    <span className="inline-flex items-center gap-1">
-                      <CircleCheck aria-hidden className="size-4 text-success" /> Set up
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-warning">
-                      <ShieldAlert aria-hidden className="size-4" /> Not yet
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-2 text-muted-foreground tabular-nums">
-                  {u.lastSignInAt ? dateTime.format(new Date(u.lastSignInAt)) : "Never"}
-                </td>
-                <td className="px-4 py-2">
-                  {editable && !u.isMe && (
-                    <div className="flex flex-wrap justify-end gap-1">
-                      {u.isActive && (
-                        <ChangeRole userId={u.userId} email={u.email ?? ""} role={u.role} />
-                      )}
-                      {u.isActive && u.mfaEnrolled && (
-                        <ResetMfa userId={u.userId} email={u.email ?? ""} />
-                      )}
-                      <SetActive userId={u.userId} email={u.email ?? ""} active={u.isActive} />
-                    </div>
-                  )}
-                </td>
-              </tr>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {["Admin", "Role", "Two-step", "Last sign-in", ""].map((h, i) => (
+              <TableHead key={i} scope="col">
+                {h || <span className="sr-only">Actions</span>}
+              </TableHead>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {users.map((u) => (
+            <TableRow
+              key={u.userId}
+              className={`[&>td]:align-top ${u.isActive ? "" : "text-muted-foreground"}`}
+            >
+              <TableCell>
+                {u.email ?? u.userId}
+                {u.isMe && <span className="text-muted-foreground"> (you)</span>}
+                <div className="text-xs text-muted-foreground">
+                  {u.isActive
+                    ? `Added ${dateTime.format(new Date(u.createdAt))}${u.addedByEmail ? ` by ${u.addedByEmail}` : ""}`
+                    : `Deactivated ${u.deactivatedAt ? dateTime.format(new Date(u.deactivatedAt)) : ""}`}
+                </div>
+              </TableCell>
+              <TableCell>
+                <StatusBadge tone={u.role === "super_admin" ? "brand" : "neutral"}>
+                  {ROLE_LABEL[u.role]}
+                </StatusBadge>
+              </TableCell>
+              <TableCell>
+                {u.mfaEnrolled ? (
+                  <StatusBadge tone="success" icon={CircleCheck}>
+                    Set up
+                  </StatusBadge>
+                ) : (
+                  <StatusBadge tone="warning" icon={ShieldAlert}>
+                    Not yet
+                  </StatusBadge>
+                )}
+              </TableCell>
+              <TableCell className="text-muted-foreground tabular-nums">
+                {u.lastSignInAt ? dateTime.format(new Date(u.lastSignInAt)) : "Never"}
+              </TableCell>
+              <TableCell>
+                {editable && !u.isMe && (
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {u.isActive && (
+                      <ChangeRole userId={u.userId} email={u.email ?? ""} role={u.role} />
+                    )}
+                    {u.isActive && u.mfaEnrolled && (
+                      <ResetMfa userId={u.userId} email={u.email ?? ""} />
+                    )}
+                    <SetActive userId={u.userId} email={u.email ?? ""} active={u.isActive} />
+                  </div>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </>
   );
 }
 
 export default function PlatformUsersPage() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-10">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Platform users</h1>
-        <p className="text-sm text-muted-foreground">
-          The people who run MakerZone. Every admin must use two-step verification. You cannot
-          change your own access, and the last Super Admin always stays.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Platform users"
+        description={
+          <>
+            The people who run MakerZone. Every admin must use two-step verification. You cannot
+            change your own access, and the last Super Admin always stays.
+          </>
+        }
+        actions={
+          <Suspense>
+            <AdminActions />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<TableSkeleton />}>
         <Users />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,3 +1,4 @@
+import { SectionCard } from "@/components/shared/section-card";
 import type { AdminMessagingCredits } from "@/modules/saas/server";
 
 import { dateTime } from "../../_lib/format";
@@ -20,11 +21,11 @@ export function CreditsPanel({
   canChange: boolean;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-heading text-base font-semibold">Messaging credits</h2>
-        {canChange && <GrantCreditsDialog tenantId={tenantId} />}
-      </div>
+    <SectionCard
+      title="Messaging credits"
+      action={canChange && <GrantCreditsDialog tenantId={tenantId} />}
+      className="flex flex-col gap-3"
+    >
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
         {data.balances.map((b) => (
           <div key={b.channel} className="contents">
@@ -40,7 +41,7 @@ export function CreditsPanel({
       ) : (
         <ul className="flex flex-col gap-1 text-sm" aria-label="Credits added and taken away">
           {data.grants.map((g) => (
-            <li key={g.id} className="flex justify-between gap-2">
+            <li key={g.id} className="flex flex-wrap justify-between gap-x-4">
               <span className="min-w-0">
                 {g.amount > 0 ? "+" : "−"}
                 {count(Math.abs(g.amount))} {LABEL[g.channel]}{" "}
@@ -55,6 +56,6 @@ export function CreditsPanel({
           ))}
         </ul>
       )}
-    </section>
+    </SectionCard>
   );
 }

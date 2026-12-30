@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   previewVariables,
   renderMessage,
@@ -23,9 +24,6 @@ export interface PlatformTemplateRow {
   isActive: boolean;
   variables: string[];
 }
-
-const TEXTAREA =
-  "rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30";
 
 const REGISTERED = (channel: string) => channel === "sms" || channel === "whatsapp";
 
@@ -83,10 +81,10 @@ export function TemplateForm({ template }: { template: PlatformTemplateRow }) {
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         Text
-        <textarea
+        <Textarea
           id={`${id}-body`}
           rows={6}
-          className={TEXTAREA}
+          className="font-mono"
           value={body}
           maxLength={template.channel === "whatsapp" ? 1024 : 10_000}
           onChange={(e) => setBody(e.target.value)}

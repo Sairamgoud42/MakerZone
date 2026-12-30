@@ -1,12 +1,33 @@
 import type { Metadata } from "next";
+import {
+  BadgeCheck,
+  CreditCard,
+  IndianRupee,
+  TrendingDown,
+  TrendingUp,
+  UserRound,
+} from "lucide-react";
 import { Suspense } from "react";
 
+import { SectionCard } from "@/components/shared/section-card";
+import { EmptyState } from "@/components/shared/empty-state";
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { formatMoney } from "@/modules/core";
 import { getRevenue } from "@/modules/saas/server";
 
-import { MonthlyBars, monthLabel } from "../_components/monthly-bars";
-import { indiaDateTime, rupees } from "../_lib/format";
+import { MonthlyBars } from "../_components/monthly-bars";
+import { indiaDateTime, monthLabel, rupees } from "../_lib/format";
 import { requireAdminPage } from "../_lib/require-admin";
 
 export const metadata: Metadata = { title: "Revenue" };
@@ -43,22 +64,26 @@ async function Revenue() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard
             label="MRR"
+            icon={IndianRupee}
             value={rupees.format(r.mrr)}
             note="What paying plans are charged a month, add-ons included"
           />
-          <StatCard label="ARR" value={rupees.format(r.arr)} note="MRR × 12" />
+          <StatCard icon={TrendingUp} label="ARR" value={rupees.format(r.arr)} note="MRR × 12" />
           <StatCard
             label="Paying businesses"
+            icon={BadgeCheck}
             value={number.format(r.paying)}
             note="Active, past due or in grace, at a price above 0"
           />
           <StatCard
             label="ARPU"
+            icon={UserRound}
             value={r.arpu === null ? null : rupees.format(r.arpu)}
             note="MRR per paying business"
           />
           <StatCard
             label="Churn (30 days)"
+            icon={TrendingDown}
             value={r.churn.rate30d === null ? null : percent.format(r.churn.rate30d)}
             note={`${number.format(r.churn.churned30d)} stopped paying · ${rupees.format(
               r.churn.lostMrr30d,
@@ -66,6 +91,7 @@ async function Revenue() {
           />
           <StatCard
             label="Failed payments (30 days)"
+            icon={CreditCard}
             value={number.format(r.failedPayments30d)}
             status={r.failedPayments30d > 0 ? "warning" : undefined}
             note="Renewals that failed or didn't arrive"
@@ -86,56 +112,52 @@ async function Revenue() {
           }))}
           summary={`Last ${r.months.length} months · ${rupees.format(invoiced)} in all`}
         />
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Month
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Month</TableHead>
+              <TableHead scope="col" className="text-right">
+                Payments
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Collected
+                <span className="block text-xs font-normal">GST included</span>
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Refunded
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Revenue
+                <span className="block text-xs font-normal">invoiced, less credit notes</span>
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                GST
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                New paying
+              </TableHead>
+              <TableHead scope="col" className="text-right">
+                Stopped
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {newest.map((m) => (
+              <TableRow key={m.month} className="tabular-nums">
+                <th scope="row" className="px-4 py-2.5 text-left font-normal">
+                  {monthLabel(m.month)}
                 </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Payments
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Collected
-                  <span className="block text-xs font-normal">GST included</span>
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Refunded
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Revenue
-                  <span className="block text-xs font-normal">invoiced, less credit notes</span>
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  GST
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  New paying
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Stopped
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {newest.map((m) => (
-                <tr key={m.month} className="border-t tabular-nums">
-                  <th scope="row" className="px-4 py-2 text-left font-normal">
-                    {monthLabel(m.month)}
-                  </th>
-                  <td className="px-4 py-2 text-right">{number.format(m.payments)}</td>
-                  <td className="px-4 py-2 text-right">{formatMoney(m.collected)}</td>
-                  <td className="px-4 py-2 text-right">{formatMoney(m.refunded)}</td>
-                  <td className="px-4 py-2 text-right">{formatMoney(m.revenue)}</td>
-                  <td className="px-4 py-2 text-right">{formatMoney(m.gst)}</td>
-                  <td className="px-4 py-2 text-right">{number.format(m.newPaying)}</td>
-                  <td className="px-4 py-2 text-right">{number.format(m.churned)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                <TableCell className="text-right">{number.format(m.payments)}</TableCell>
+                <TableCell className="text-right">{formatMoney(m.collected)}</TableCell>
+                <TableCell className="text-right">{formatMoney(m.refunded)}</TableCell>
+                <TableCell className="text-right">{formatMoney(m.revenue)}</TableCell>
+                <TableCell className="text-right">{formatMoney(m.gst)}</TableCell>
+                <TableCell className="text-right">{number.format(m.newPaying)}</TableCell>
+                <TableCell className="text-right">{number.format(m.churned)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </section>
 
       <section aria-labelledby="mix" className="flex flex-col gap-3">
@@ -143,53 +165,47 @@ async function Revenue() {
           Plan mix
         </h2>
         {r.plans.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No business is paying yet.</p>
+          <EmptyState icon={IndianRupee}>No business is paying yet.</EmptyState>
         ) : (
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    Plan
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-right font-medium">
-                    Paying
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-right font-medium">
-                    MRR
-                  </th>
-                  <th scope="col" className="px-4 py-2 font-medium">
-                    Share of MRR
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {r.plans.map((plan) => {
-                  const share = r.mrr > 0 ? plan.mrr / r.mrr : 0;
-                  return (
-                    <tr key={plan.key} className="border-t tabular-nums">
-                      <th scope="row" className="px-4 py-2 text-left font-medium">
-                        {plan.name}
-                      </th>
-                      <td className="px-4 py-2 text-right">{number.format(plan.paying)}</td>
-                      <td className="px-4 py-2 text-right">{formatMoney(plan.mrr)}</td>
-                      <td className="px-4 py-2">
-                        <span className="flex items-center gap-2">
-                          <span aria-hidden className="h-2 w-32 rounded-full bg-muted">
-                            <span
-                              className="block h-2 rounded-full bg-primary"
-                              style={{ width: `${Math.round(share * 100)}%` }}
-                            />
-                          </span>
-                          {percent.format(share)}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Plan</TableHead>
+                <TableHead scope="col" className="text-right">
+                  Paying
+                </TableHead>
+                <TableHead scope="col" className="text-right">
+                  MRR
+                </TableHead>
+                <TableHead scope="col">Share of MRR</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {r.plans.map((plan) => {
+                const share = r.mrr > 0 ? plan.mrr / r.mrr : 0;
+                return (
+                  <TableRow key={plan.key} className="tabular-nums">
+                    <th scope="row" className="px-4 py-2.5 text-left font-medium">
+                      {plan.name}
+                    </th>
+                    <TableCell className="text-right">{number.format(plan.paying)}</TableCell>
+                    <TableCell className="text-right">{formatMoney(plan.mrr)}</TableCell>
+                    <TableCell>
+                      <span className="flex items-center gap-2">
+                        <span aria-hidden className="h-2 w-32 rounded-full bg-muted">
+                          <span
+                            className="block h-2 rounded-full bg-primary"
+                            style={{ width: `${Math.round(share * 100)}%` }}
+                          />
                         </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {percent.format(share)}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
         <p className="text-sm text-muted-foreground">
           Monthly: {number.format(r.cycles.monthly.paying)} paying,{" "}
@@ -198,14 +214,8 @@ async function Revenue() {
         </p>
       </section>
 
-      <section
-        aria-labelledby="terms"
-        className="flex flex-col gap-2 text-sm text-muted-foreground"
-      >
-        <h2 id="terms" className="font-heading text-base font-semibold text-foreground">
-          How these are counted
-        </h2>
-        <ul className="flex list-disc flex-col gap-1 pl-5">
+      <SectionCard title="How these are counted">
+        <ul className="flex max-w-3xl list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
           <li>
             A business is paying while its plan is active, past due or in grace, at a price above 0.
             Trials, complimentary and custom-priced plans at 0 are not counted.
@@ -228,18 +238,18 @@ async function Revenue() {
             online payment.
           </li>
         </ul>
-      </section>
+      </SectionCard>
     </div>
   );
 }
 
 export default function RevenuePage() {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Revenue</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Revenue" />
+      <Suspense fallback={<TableSkeleton />}>
         <Revenue />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

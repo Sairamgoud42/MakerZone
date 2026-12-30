@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { MonthlyBars, monthLabel } from "./monthly-bars";
+import { monthLabel } from "../_lib/format";
+import { MonthlyBars } from "./monthly-bars";
 
 const points = [
   { month: "2026-10", value: 0, display: "₹0" },

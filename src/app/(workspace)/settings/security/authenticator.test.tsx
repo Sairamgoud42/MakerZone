@@ -2,7 +2,7 @@
  * Two-step sign-in controls (Task 11.9) in a browser-like DOM; the server
  * actions are mocked.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -44,6 +44,9 @@ describe("Authenticator", () => {
     fireEvent.click(screen.getByRole("button", { name: "Set up an authenticator app" }));
     expect(await screen.findByAltText("QR code for your authenticator app")).toBeTruthy();
     expect(screen.getByText("JBSWY3DPEHPK3PXP")).toBeTruthy();
+    // The form resets to the new factor in an effect: let it finish, or it
+    // can clear the code typed next.
+    await act(async () => {});
 
     vi.mocked(confirmAuthenticatorAction).mockResolvedValueOnce({
       ok: false,

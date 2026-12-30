@@ -15,18 +15,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 
+import { ROLE_LABEL, type Role } from "../_lib/labels";
 import { addPlatformUserAction, resetMfaAction, updatePlatformUserAction } from "./actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
-
-type Role = "super_admin" | "support_admin";
-export const ROLE_LABEL: Record<Role, string> = {
-  super_admin: "Super Admin",
-  support_admin: "Support Admin",
-};
 
 /** A button that opens a dialog with optional fields plus a required reason. */
 function ReasonDialog({
@@ -137,14 +130,12 @@ export function AddPlatformUser() {
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         Role
-        <select
-          value={role}
-          onChange={(e) => setRole(e.target.value as Role)}
-          className={selectClass}
-        >
-          <option value="support_admin">Support Admin: views everything, changes nothing</option>
-          <option value="super_admin">Super Admin: full control</option>
-        </select>
+        <NativeSelect value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          <NativeSelectOption value="support_admin">
+            Support Admin: views everything, changes nothing
+          </NativeSelectOption>
+          <NativeSelectOption value="super_admin">Super Admin: full control</NativeSelectOption>
+        </NativeSelect>
       </label>
     </ReasonDialog>
   );

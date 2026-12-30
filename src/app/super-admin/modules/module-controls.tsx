@@ -15,13 +15,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/http/action-result";
 import type { DependencyType } from "@/modules/saas";
 
 import { setDependencyAction, updateModuleAction } from "./actions";
-
-const fieldClass =
-  "rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 function recomputed(result: { businessesRecomputed: number }) {
   const n = result.businessesRecomputed;
@@ -137,13 +136,12 @@ export function DescriptionEditor({
         <label htmlFor={id} className="sr-only">
           Description
         </label>
-        <textarea
+        <Textarea
           id={id}
           value={value}
           onChange={(event) => setValue(event.target.value)}
           maxLength={500}
           rows={4}
-          className={fieldClass}
         />
         <DialogFooter>
           <DialogClose asChild>
@@ -182,7 +180,7 @@ export function RemoveDependency({
       type="button"
       disabled={pending}
       aria-label={`Remove dependency on ${label}`}
-      className="rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-50"
+      className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
       onClick={() =>
         run(() => setDependencyAction(moduleKey, requires, null), `Dependency on ${label} removed`)
       }
@@ -218,28 +216,26 @@ export function AddDependency({
         );
       }}
     >
-      <select
+      <NativeSelect
         aria-label="Module it depends on"
         value={requires}
         onChange={(event) => setRequires(event.target.value)}
-        className={`${fieldClass} h-8 py-0`}
       >
-        <option value="">Add a dependency…</option>
+        <NativeSelectOption value="">Add a dependency…</NativeSelectOption>
         {options.map((o) => (
-          <option key={o.key} value={o.key}>
+          <NativeSelectOption key={o.key} value={o.key}>
             {o.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
-      <select
+      </NativeSelect>
+      <NativeSelect
         aria-label="Dependency type"
         value={type}
         onChange={(event) => setType(event.target.value as DependencyType)}
-        className={`${fieldClass} h-8 py-0`}
       >
-        <option value="hard">Hard (required)</option>
-        <option value="soft">Soft (optional)</option>
-      </select>
+        <NativeSelectOption value="hard">Hard (required)</NativeSelectOption>
+        <NativeSelectOption value="soft">Soft (optional)</NativeSelectOption>
+      </NativeSelect>
       <Button type="submit" size="sm" variant="outline" disabled={pending || !requires}>
         Add
       </Button>

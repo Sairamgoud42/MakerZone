@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { StatusBadge } from "@/components/shared/status-badge";
+import { PageHeader } from "@/components/shared/page-header";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
 import { listModules, type AdminModule } from "@/modules/saas/server";
 
 import { humanise } from "../_lib/format";
@@ -37,7 +41,7 @@ function ModuleCard({
 
   return (
     <article
-      className={`flex flex-col gap-3 rounded-lg border bg-card p-4 ${m.isActive ? "" : "opacity-70"}`}
+      className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
       aria-labelledby={`module-${m.key}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -46,11 +50,11 @@ function ModuleCard({
             {m.name}{" "}
             <span className="font-mono text-xs font-normal text-muted-foreground">{m.key}</span>
           </h2>
-          <p className="text-xs text-muted-foreground">
-            {KIND_LABEL[m.kind]} · {m.release} ·{" "}
-            <span className={m.isActive ? "" : "font-medium text-foreground"}>
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {KIND_LABEL[m.kind]} · {m.release}
+            <StatusBadge tone={m.isActive ? "success" : "warning"}>
               {m.isActive ? "On" : "Off for every business"}
-            </span>
+            </StatusBadge>
           </p>
         </div>
         {editable && (
@@ -79,7 +83,7 @@ function ModuleCard({
           {m.requires.map((r) => (
             <span
               key={r.key}
-              className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
+              className="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5 text-xs"
             >
               {name(r.key)}
               <span className="text-muted-foreground">
@@ -144,17 +148,19 @@ async function Modules() {
 
 export default function ModulesPage() {
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-10">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Modules</h1>
-        <p className="text-sm text-muted-foreground">
-          Names, kinds and releases come from the code registry. Descriptions, switching modules on
-          or off, and dependencies are managed here.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Modules"
+        description={
+          <>
+            Names, kinds and releases come from the code registry. Descriptions, switching modules
+            on or off, and dependencies are managed here.
+          </>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Modules />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

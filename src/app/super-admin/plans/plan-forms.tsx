@@ -372,7 +372,7 @@ export function FeatureRow({
 }) {
   const { pending, save } = useSave();
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 text-sm">
+    <li className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
       <span>
         <span className="font-mono">{feature}</span>{" "}
         <span className="text-muted-foreground">

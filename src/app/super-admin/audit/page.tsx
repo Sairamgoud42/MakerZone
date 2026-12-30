@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
+import { ChevronRight, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { isAppError } from "@/lib/errors";
 import { listAuditQuerySchema, type ListAuditQuery } from "@/modules/saas";
 import { listAuditLogs, type AuditEntry } from "@/modules/saas/server";
@@ -14,9 +20,6 @@ import { requireAdminPage } from "../_lib/require-admin";
 export const metadata: Metadata = { title: "Audit log" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 const FILTERS = ["business", "actor", "action", "from", "to", "scope", "views"] as const;
 
@@ -41,7 +44,7 @@ function actor(entry: AuditEntry) {
 
 function Filters({ query }: { query: ListAuditQuery }) {
   return (
-    <form className="flex flex-wrap items-end gap-2" role="search">
+    <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4" role="search">
       <label className="flex flex-col gap-1.5 text-sm">
         Business address
         <Input name="business" defaultValue={query.business ?? ""} className="w-40" />
@@ -69,11 +72,11 @@ function Filters({ query }: { query: ListAuditQuery }) {
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         Scope
-        <select name="scope" defaultValue={query.scope ?? ""} className={selectClass}>
-          <option value="">Everything</option>
-          <option value="business">Business actions</option>
-          <option value="platform">Platform actions</option>
-        </select>
+        <NativeSelect name="scope" defaultValue={query.scope ?? ""}>
+          <NativeSelectOption value="">Everything</NativeSelectOption>
+          <NativeSelectOption value="business">Business actions</NativeSelectOption>
+          <NativeSelectOption value="platform">Platform actions</NativeSelectOption>
+        </NativeSelect>
       </label>
       <label className="flex items-center gap-2 pb-2 text-sm">
         <input type="checkbox" name="views" value="true" defaultChecked={query.views} />
@@ -116,17 +119,21 @@ async function Trail({ searchParams }: { searchParams: SearchParams }) {
         </p>
       )}
       {page.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing matches.</p>
+        <EmptyState icon={SearchX}>Nothing matches.</EmptyState>
       ) : (
-        <ol className="flex flex-col divide-y rounded-lg border">
+        <ol className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
           {page.data.map((entry) => (
             <li key={entry.id}>
-              <details className="group px-4 py-2">
-                <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+              <details className="group">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-0.5 px-4 py-2.5 text-sm outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none"
+                  />
                   <span className="w-40 shrink-0 text-muted-foreground tabular-nums">
                     {dateTime.format(new Date(entry.occurredAt))}
                   </span>
-                  <span className="font-mono">{entry.action}</span>
+                  <span className="font-mono break-all">{entry.action}</span>
                   <span className="text-muted-foreground">{actor(entry)}</span>
                   {entry.tenant && (
                     <Link
@@ -137,9 +144,9 @@ async function Trail({ searchParams }: { searchParams: SearchParams }) {
                     </Link>
                   )}
                 </summary>
-                <dl className="mt-2 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs">
+                <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 border-t bg-muted/20 px-4 py-3 text-xs">
                   <dt className="text-muted-foreground">Entity</dt>
-                  <dd className="font-mono">
+                  <dd className="min-w-0 font-mono break-all">
                     {humanise(entry.entityType)}
                     {entry.entityId ? ` · ${entry.entityId}` : ""}
                   </dd>
@@ -155,7 +162,7 @@ async function Trail({ searchParams }: { searchParams: SearchParams }) {
                   {entry.requestId && (
                     <>
                       <dt className="text-muted-foreground">Request</dt>
-                      <dd className="font-mono">{entry.requestId}</dd>
+                      <dd className="min-w-0 font-mono break-all">{entry.requestId}</dd>
                     </>
                   )}
                   <dt className="text-muted-foreground">Changes</dt>
@@ -192,17 +199,19 @@ async function Trail({ searchParams }: { searchParams: SearchParams }) {
 
 export default function AuditPage({ searchParams }: PageProps<"/super-admin/audit">) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Audit log</h1>
-        <p className="text-sm text-muted-foreground">
-          Every recorded action across MakerZone, newest first. Read-only; sensitive values were
-          removed when they were recorded. Your searches are recorded too.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Audit log"
+        description={
+          <>
+            Every recorded action across MakerZone, newest first. Read-only; sensitive values were
+            removed when they were recorded. Your searches are recorded too.
+          </>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Trail searchParams={searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

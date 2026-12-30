@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { SectionCard } from "@/components/shared/section-card";
+import { PageHeader } from "@/components/shared/page-header";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
 import { isSettingKey, SETTINGS, type MaintenanceBanner } from "@/modules/saas";
 import { listSettings } from "@/modules/saas/server";
 
@@ -19,20 +23,24 @@ async function Settings() {
   const editable = ctx.role === "super_admin";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex max-w-3xl flex-col gap-6">
       {settings.map((s) => {
         const definition = SETTINGS[s.key as keyof typeof SETTINGS];
         return (
-          <section key={s.key} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-            <div>
-              <h2 className="font-heading text-base font-semibold">{definition.label}</h2>
-              {s.description && <p className="text-sm text-muted-foreground">{s.description}</p>}
-              <p className="text-xs text-muted-foreground">
-                <span className="font-mono">{s.key}</span> · changed{" "}
-                {dateTime.format(new Date(s.updatedAt))}
-                {s.updatedByEmail ? ` by ${s.updatedByEmail}` : ""}
-              </p>
-            </div>
+          <SectionCard
+            key={s.key}
+            title={definition.label}
+            description={
+              <>
+                {s.description && <span className="block">{s.description}</span>}
+                <span className="block text-xs">
+                  <span className="font-mono">{s.key}</span> · changed{" "}
+                  {dateTime.format(new Date(s.updatedAt))}
+                  {s.updatedByEmail ? ` by ${s.updatedByEmail}` : ""}
+                </span>
+              </>
+            }
+          >
             {!editable ? (
               <p className="text-sm">{display(s.value)}</p>
             ) : definition.kind === "banner" ? (
@@ -45,7 +53,7 @@ async function Settings() {
                 initial={s.value as string | number | null}
               />
             )}
-          </section>
+          </SectionCard>
         );
       })}
     </div>
@@ -54,16 +62,16 @@ async function Settings() {
 
 export default function SettingsPage() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-10">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          Platform-wide configuration. Every change needs a reason and goes into the audit log.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Settings"
+        description={
+          <>Platform-wide configuration. Every change needs a reason and goes into the audit log.</>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Settings />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

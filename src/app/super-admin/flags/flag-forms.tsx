@@ -15,9 +15,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 import { FLAG_TYPES, type FlagType } from "@/modules/saas";
 
+import { FLAG_TYPE_LABEL } from "../_lib/labels";
 import {
   createFlagAction,
   deleteFlagAction,
@@ -25,16 +27,6 @@ import {
   saveFlagAction,
   setFlagRuleAction,
 } from "./actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
-
-export const TYPE_LABEL: Record<FlagType, string> = {
-  release: "Release",
-  beta: "Beta",
-  ops: "Operations",
-  kill_switch: "Kill switch",
-};
 
 function useRun() {
   const [pending, startTransition] = useTransition();
@@ -78,17 +70,13 @@ export function NewFlagForm() {
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         Type
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value as FlagType)}
-          className={selectClass}
-        >
+        <NativeSelect value={type} onChange={(e) => setType(e.target.value as FlagType)}>
           {FLAG_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {TYPE_LABEL[t]}
-            </option>
+            <NativeSelectOption key={t} value={t}>
+              {FLAG_TYPE_LABEL[t]}
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className="flex min-w-64 flex-1 flex-col gap-1.5 text-sm">
         Description
@@ -139,32 +127,30 @@ export function FlagDetailsForm({
       <div className="flex flex-wrap gap-3">
         <label className="flex flex-col gap-1.5 text-sm">
           Type
-          <select
+          <NativeSelect
             value={form.type}
             onChange={(e) => setForm({ ...form, type: e.target.value as FlagType })}
-            className={selectClass}
           >
             {FLAG_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {TYPE_LABEL[t]}
-              </option>
+              <NativeSelectOption key={t} value={t}>
+                {FLAG_TYPE_LABEL[t]}
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex flex-col gap-1.5 text-sm">
           Module
-          <select
+          <NativeSelect
             value={form.moduleKey ?? ""}
             onChange={(e) => setForm({ ...form, moduleKey: e.target.value || null })}
-            className={selectClass}
           >
-            <option value="">None</option>
+            <NativeSelectOption value="">None</NativeSelectOption>
             {modules.map((m) => (
-              <option key={m.key} value={m.key}>
+              <NativeSelectOption key={m.key} value={m.key}>
                 {m.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm">
           <input
@@ -216,15 +202,11 @@ export function GlobalRuleForm({
     >
       <label className="flex flex-col gap-1.5 text-sm">
         Everyone else
-        <select
-          value={state}
-          onChange={(e) => setState(e.target.value as typeof state)}
-          className={selectClass}
-        >
-          <option value="none">No global rule (use the default)</option>
-          <option value="on">On</option>
-          <option value="off">Off</option>
-        </select>
+        <NativeSelect value={state} onChange={(e) => setState(e.target.value as typeof state)}>
+          <NativeSelectOption value="none">No global rule (use the default)</NativeSelectOption>
+          <NativeSelectOption value="on">On</NativeSelectOption>
+          <NativeSelectOption value="off">Off</NativeSelectOption>
+        </NativeSelect>
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         Rollout %
@@ -266,7 +248,7 @@ export function PlanRuleSelect({
   return (
     <label className="flex items-center justify-between gap-3 text-sm">
       {planName}
-      <select
+      <NativeSelect
         aria-label={`${planName} rule`}
         value={value}
         disabled={pending}
@@ -281,12 +263,11 @@ export function PlanRuleSelect({
             `${planName} rule saved`,
           )
         }
-        className={`${selectClass} h-8`}
       >
-        <option value="inherit">Follow the global rule</option>
-        <option value="on">On</option>
-        <option value="off">Off</option>
-      </select>
+        <NativeSelectOption value="inherit">Follow the global rule</NativeSelectOption>
+        <NativeSelectOption value="on">On</NativeSelectOption>
+        <NativeSelectOption value="off">Off</NativeSelectOption>
+      </NativeSelect>
     </label>
   );
 }
@@ -319,25 +300,19 @@ export function BusinessRuleForm({ flagKey }: { flagKey: string }) {
     >
       <label className="flex flex-col gap-1.5 text-sm">
         Business address
-        <Input
-          value={slug}
-          onChange={(e) => setSlug(e.target.value)}
-          placeholder="glow-salon"
-          className="h-8"
-        />
+        <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="glow-salon" />
       </label>
-      <select
+      <NativeSelect
         aria-label="On or off"
         value={enabled}
         onChange={(e) => setEnabled(e.target.value)}
-        className={`${selectClass} h-8`}
       >
-        <option value="on">On</option>
-        <option value="off">Off</option>
-      </select>
+        <NativeSelectOption value="on">On</NativeSelectOption>
+        <NativeSelectOption value="off">Off</NativeSelectOption>
+      </NativeSelect>
       <label className="flex min-w-48 flex-1 flex-col gap-1.5 text-sm">
         Note (optional)
-        <Input value={reason} onChange={(e) => setReason(e.target.value)} className="h-8" />
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} />
       </label>
       <Button type="submit" size="sm" variant="outline" disabled={pending || !slug.trim()}>
         Add
@@ -396,12 +371,7 @@ export function ExplainForm({ flagKey }: { flagKey: string }) {
       >
         <label className="flex flex-col gap-1.5 text-sm">
           Business address
-          <Input
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            placeholder="glow-salon"
-            className="h-8"
-          />
+          <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="glow-salon" />
         </label>
         <Button type="submit" size="sm" variant="outline" disabled={pending || !slug.trim()}>
           Check

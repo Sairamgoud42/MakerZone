@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import type { StatusAction, TenantStatus } from "@/modules/saas";
 
 import { changeTenantStatusAction } from "./actions";
@@ -97,14 +98,13 @@ function ActionDialog({ tenantId, action }: { tenantId: string; action: StatusAc
           <label htmlFor={reasonId} className="text-sm font-medium">
             Reason (recorded in the audit log{action !== "close" ? " and sent to the owner" : ""})
           </label>
-          <textarea
+          <Textarea
             id={reasonId}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={500}
             rows={3}
             aria-invalid={error ? true : undefined}
-            className="rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
           />
           {error && (
             <p role="alert" className="text-sm text-destructive">
