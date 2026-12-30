@@ -140,6 +140,8 @@ describe("your own notifications", () => {
       "crm.follow_up_due",
       "invitation.accepted",
       "subscription.payment_received",
+      "support.ticket_replied",
+      "support.ticket_resolved",
       "usage.warning",
     ]);
     expect(prefs.find((p) => p.eventKey === "usage.warning")?.channels).toEqual([

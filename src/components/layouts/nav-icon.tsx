@@ -21,6 +21,7 @@ import {
   IndianRupee,
   Layers,
   LayoutDashboard,
+  LifeBuoy,
   ListChecks,
   type LucideIcon,
   Mail,
@@ -69,6 +70,8 @@ const ICONS: Record<string, LucideIcon> = {
   "/settings/roles": ShieldCheck,
   "/settings/modules": Blocks,
   "/settings/subscription": Layers,
+  // Both: a business asks for help, the admin portal answers.
+  "/support": LifeBuoy,
   // Super Admin portal
   "/": LayoutDashboard,
   "/tenants": Building2,

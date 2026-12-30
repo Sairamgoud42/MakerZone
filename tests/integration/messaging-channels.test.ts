@@ -129,6 +129,8 @@ describe.skipIf(!INTEGRATION)("messaging channels and preferences", () => {
       "crm.follow_up_due",
       "invitation.accepted",
       "subscription.payment_received",
+      "support.ticket_replied",
+      "support.ticket_resolved",
       "usage.warning",
     ]);
 

@@ -95,8 +95,8 @@ select results_eq(
   $$ select (j -> 'growth' ->> 'signups_7d')::int, jsonb_array_length(j -> 'growth' -> 'signups_daily'),
             (select sum((x ->> 'count')::int)::int from jsonb_array_elements(j -> 'growth' -> 'signups_daily') x) from d $$,
   $$ values (3, 30, 3) $$, 'sign-ups: totals and a 30-day daily series');
-select is((select j -> 'billing' from d), '{"failed_payments_30d": 0, "open_tickets": null}'::jsonb,
-  'failed payments are counted (Task 9.9); open tickets aren''t tracked yet: null, not zero');
+select is((select j -> 'billing' from d), '{"failed_payments_30d": 0, "open_tickets": 0}'::jsonb,
+  'failed payments (Task 9.9) and open support tickets (Task 12.1) are counted');
 select is((select (j -> 'health' ->> 'notifications_overdue')::int from d), 0, 'health counters are present');
 select results_eq(
   $$ select r ->> 'display_name', r ->> 'plan_key' from d, jsonb_array_elements(j -> 'recent_businesses') r $$,
