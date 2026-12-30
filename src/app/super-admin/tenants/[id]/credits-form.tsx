@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { grantMessagingCreditsAction } from "./usage-actions";
 
 const LABEL = { sms: "SMS", whatsapp: "WhatsApp" } as const;
@@ -75,14 +76,14 @@ export function GrantCreditsDialog({ tenantId }: { tenantId: string }) {
           <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1.5 text-sm">
               Channel
-              <select
-                className="h-9 rounded-md border bg-transparent px-2 text-sm"
+              <NativeSelect
+                className="w-full"
                 value={channel}
                 onChange={(e) => setChannel(e.target.value as "sms" | "whatsapp")}
               >
-                <option value="sms">SMS</option>
-                <option value="whatsapp">WhatsApp</option>
-              </select>
+                <NativeSelectOption value="sms">SMS</NativeSelectOption>
+                <NativeSelectOption value="whatsapp">WhatsApp</NativeSelectOption>
+              </NativeSelect>
             </label>
             <label className="flex flex-col gap-1.5 text-sm">
               Credits

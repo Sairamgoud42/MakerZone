@@ -21,7 +21,7 @@ export function SignupsChart({ days }: { days: { date: string; count: number }[]
   const hovered = active === null ? null : days[active];
 
   return (
-    <figure className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+    <figure className="flex flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs">
       <figcaption className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-medium">New businesses per day</span>
         <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">

@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 
 import {
@@ -23,9 +24,6 @@ import {
   extendTrialAction,
   setAddonAction,
 } from "./subscription-actions";
-
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 /**
  * A button that opens a dialog with the given fields plus a required reason.
@@ -140,28 +138,26 @@ export function AssignPlan({
       submit={(reason) => assignPlanAction(tenantId, { planKey, billingCycle: cycle, reason })}
     >
       <div className="flex flex-wrap gap-2">
-        <select
+        <NativeSelect
           aria-label="Plan"
           value={planKey}
           onChange={(e) => setPlanKey(e.target.value)}
-          className={selectClass}
         >
           {plans.map((p) => (
-            <option key={p.key} value={p.key}>
+            <NativeSelectOption key={p.key} value={p.key}>
               {p.name}
               {p.isPublic ? "" : " (hidden)"}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
-        <select
+        </NativeSelect>
+        <NativeSelect
           aria-label="Billing cycle"
           value={cycle}
           onChange={(e) => setCycle(e.target.value as "monthly" | "yearly")}
-          className={selectClass}
         >
-          <option value="monthly">Monthly</option>
-          <option value="yearly">Yearly</option>
-        </select>
+          <NativeSelectOption value="monthly">Monthly</NativeSelectOption>
+          <NativeSelectOption value="yearly">Yearly</NativeSelectOption>
+        </NativeSelect>
       </div>
     </ChangeDialog>
   );
@@ -223,18 +219,17 @@ export function AddAddon({
       done="Add-on added"
       submit={(reason) => setAddonAction(tenantId, moduleKey, true, { reason })}
     >
-      <select
+      <NativeSelect
         aria-label="Module"
         value={moduleKey}
         onChange={(e) => setModuleKey(e.target.value)}
-        className={selectClass}
       >
         {options.map((o) => (
-          <option key={o.key} value={o.key}>
+          <NativeSelectOption key={o.key} value={o.key}>
             {o.name}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </ChangeDialog>
   );
 }

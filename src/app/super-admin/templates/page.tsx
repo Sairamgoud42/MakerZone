@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { StatusBadge } from "@/components/shared/status-badge";
+import { PageHeader } from "@/components/shared/page-header";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
 import { CHANNEL_LABELS, type NotificationChannel } from "@/modules/notifications";
 import { adminListNotificationTemplates } from "@/modules/notifications/server";
 
@@ -17,18 +21,21 @@ async function Templates() {
   const events = [...new Set(templates.map((t) => t.eventKey))];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex max-w-3xl flex-col gap-8">
       {events.map((event) => (
         <section key={event} className="flex flex-col gap-3">
           <h2 className="font-mono text-sm font-semibold">{event}</h2>
           {templates
             .filter((t) => t.eventKey === event)
             .map((t) => (
-              <article key={t.id} className="flex flex-col gap-3 rounded-lg border bg-card p-4">
+              <article
+                key={t.id}
+                className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs"
+              >
                 <div>
-                  <h3 className="font-heading text-base font-semibold">
+                  <h3 className="flex flex-wrap items-center gap-2 font-heading text-base font-semibold">
                     {CHANNEL_LABELS[t.channel as NotificationChannel]} · {t.locale}
-                    {!t.isActive && " · off"}
+                    {!t.isActive && <StatusBadge tone="warning">Off</StatusBadge>}
                   </h3>
                   <p className="text-xs text-muted-foreground">
                     {(t.channel === "sms" || t.channel === "whatsapp") &&
@@ -59,18 +66,20 @@ async function Templates() {
 
 export default function TemplatesPage() {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-6 py-10">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Templates</h1>
-        <p className="text-sm text-muted-foreground">
-          The platform&apos;s notification texts, per event, channel and language. Businesses can
-          use their own text for the emails their customers get. SMS and WhatsApp send only once
-          registered with MSG91 or Meta. Every change needs a reason and goes into the audit log.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Templates"
+        description={
+          <>
+            The platform&apos;s notification texts, per event, channel and language. Businesses can
+            use their own text for the emails their customers get. SMS and WhatsApp send only once
+            registered with MSG91 or Meta. Every change needs a reason and goes into the audit log.
+          </>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Templates />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

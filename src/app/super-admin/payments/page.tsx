@@ -1,9 +1,22 @@
 import type { Metadata } from "next";
+import { SearchX } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { PageHeader } from "@/components/shared/page-header";
+import { TableSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { formatMoney } from "@/modules/core";
 import { listPaymentsQuerySchema } from "@/modules/saas";
 import { listPayments, type AdminPayment } from "@/modules/saas/server";
@@ -101,7 +114,7 @@ async function Payments({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       {/* Plain GET form: filters live in the URL, so they can be shared and bookmarked. */}
-      <form className="flex flex-wrap items-end gap-2" role="search">
+      <form className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4" role="search">
         <label className="flex min-w-64 flex-1 flex-col gap-1.5 text-sm">
           Search
           <Input
@@ -141,81 +154,66 @@ async function Payments({ searchParams }: { searchParams: SearchParams }) {
       </p>
 
       {page.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No payments match.</p>
+        <EmptyState icon={SearchX}>No payments match.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Paid
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Business
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  For
-                </th>
-                <th scope="col" className="px-4 py-2 text-right font-medium">
-                  Amount
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Invoice
-                </th>
-                <th scope="col" className="px-4 py-2 font-medium">
-                  Refunds
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.data.map((p) => (
-                <tr key={p.id} className="border-t align-top">
-                  <td className="px-4 py-2 tabular-nums">
-                    {indiaDateTime.format(new Date(p.paidAt))}
-                    <div className="font-mono text-xs text-muted-foreground">
-                      {p.providerPaymentId}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2">
-                    <Link
-                      href={`/tenants/${p.business.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {p.business.name}
-                    </Link>
-                    <div className="text-xs text-muted-foreground">{p.business.slug}</div>
-                  </td>
-                  <td className="px-4 py-2">
-                    {whatFor(p)}
-                    {p.periodEnd && (
-                      <div className="text-xs text-muted-foreground">
-                        Until {indiaDate.format(new Date(p.periodEnd))}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
-                    {formatMoney(p.amount, p.currency)}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Paid</TableHead>
+              <TableHead scope="col">Business</TableHead>
+              <TableHead scope="col">For</TableHead>
+              <TableHead scope="col" className="text-right">
+                Amount
+              </TableHead>
+              <TableHead scope="col">Invoice</TableHead>
+              <TableHead scope="col">Refunds</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {page.data.map((p) => (
+              <TableRow key={p.id} className="[&>td]:align-top">
+                <TableCell className="whitespace-nowrap tabular-nums">
+                  {indiaDateTime.format(new Date(p.paidAt))}
+                  <div className="font-mono text-xs text-muted-foreground">
+                    {p.providerPaymentId}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Link href={`/tenants/${p.business.id}`} className="font-medium hover:underline">
+                    {p.business.name}
+                  </Link>
+                  <div className="text-xs text-muted-foreground">{p.business.slug}</div>
+                </TableCell>
+                <TableCell>
+                  {whatFor(p)}
+                  {p.periodEnd && (
                     <div className="text-xs text-muted-foreground">
-                      {p.method ? (METHOD_LABEL[p.method] ?? p.method) : humanise(p.provider)}
+                      Until {indiaDate.format(new Date(p.periodEnd))}
                     </div>
-                  </td>
-                  <td className="px-4 py-2">
-                    {p.invoice ? (
-                      p.invoice.number
-                    ) : (
-                      <span className="text-muted-foreground">
-                        {p.amount > 0 ? "Being prepared" : "—"}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Refunds payment={p} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  )}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatMoney(p.amount, p.currency)}
+                  <div className="text-xs text-muted-foreground">
+                    {p.method ? (METHOD_LABEL[p.method] ?? p.method) : humanise(p.provider)}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {p.invoice ? (
+                    p.invoice.number
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {p.amount > 0 ? "Being prepared" : "—"}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Refunds payment={p} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
 
       <nav aria-label="Pages" className="flex gap-2">
@@ -236,17 +234,19 @@ async function Payments({ searchParams }: { searchParams: SearchParams }) {
 
 export default function PaymentsPage({ searchParams }: PageProps<"/super-admin/payments">) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-6 py-10">
-      <div>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Payments</h1>
-        <p className="text-sm text-muted-foreground">
-          Every subscription payment, newest first, with its GST invoice and any refund. A
-          business&apos;s invoices are on its own subscription page.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Payments"
+        description={
+          <>
+            Every subscription payment, newest first, with its GST invoice and any refund. A
+            business&apos;s invoices are on its own subscription page.
+          </>
+        }
+      />
+      <Suspense fallback={<TableSkeleton />}>
         <Payments searchParams={searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

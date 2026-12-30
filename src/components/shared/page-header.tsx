@@ -40,7 +40,7 @@ export function PageHeader({
         </nav>
       )}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 sm:flex-1 sm:basis-80">
           <h1 className="font-heading text-2xl font-semibold tracking-tight wrap-break-word">
             {title}
           </h1>
