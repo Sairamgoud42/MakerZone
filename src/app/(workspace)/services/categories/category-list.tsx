@@ -6,6 +6,8 @@ import { toast } from "sonner";
 
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormField } from "@/components/forms/form-field";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/lib/http";
 
@@ -156,22 +158,23 @@ function Row({
         </>
       )}
       {canDelete && (
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={pending}
-          onClick={() => {
-            const note =
-              category.serviceCount > 0
-                ? ` Its ${category.serviceCount} ${category.serviceCount === 1 ? "service moves" : "services move"} to "Other services".`
-                : "";
-            if (window.confirm(`Delete the category ${category.name}?${note}`)) {
-              run(() => deleteCategoryAction(category.id), `${category.name} deleted.`);
-            }
-          }}
-        >
-          Delete
-        </Button>
+        <ConfirmDialog
+          trigger={
+            <Button size="sm" variant="outline" disabled={pending}>
+              Delete
+            </Button>
+          }
+          title={`Delete the category ${category.name}?`}
+          description={
+            category.serviceCount > 0
+              ? `Its ${category.serviceCount} ${category.serviceCount === 1 ? "service moves" : "services move"} to "Other services".`
+              : "It has no services."
+          }
+          confirmLabel="Delete"
+          onConfirm={() =>
+            run(() => deleteCategoryAction(category.id), `${category.name} deleted.`)
+          }
+        />
       )}
     </li>
   );
@@ -191,11 +194,11 @@ export function CategoryList({
   return (
     <div className="flex flex-col gap-4">
       {categories.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState>
           No categories yet. Categories group your services on the booking page and at billing.
-        </p>
+        </EmptyState>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border">
+        <ul className="flex flex-col divide-y rounded-xl border bg-card">
           {categories.map((c, i) => (
             <Row
               key={c.id}

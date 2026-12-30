@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   CONSULTATION_KINDS,
   CONSULTATION_KIND_LABELS,
@@ -31,7 +32,7 @@ export function ConsultationTypeList({
   canManage: boolean;
 }) {
   return (
-    <ul className="divide-y rounded-lg border" aria-label="Services">
+    <ul className="divide-y rounded-xl border bg-card" aria-label="Services">
       {services.map((s) => (
         <Row key={s.id} service={s} currency={currency} canManage={canManage} />
       ))}
@@ -77,20 +78,19 @@ function Row({
         )}
       </div>
       {canManage ? (
-        <select
+        <NativeSelect
           aria-label={`Kind of consultation: ${service.name}`}
           value={kind ?? ""}
           disabled={pending}
           onChange={(e) => choose(e.target.value)}
-          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/30"
         >
-          <option value="">Not a consultation</option>
+          <NativeSelectOption value="">Not a consultation</NativeSelectOption>
           {CONSULTATION_KINDS.map((k) => (
-            <option key={k} value={k}>
+            <NativeSelectOption key={k} value={k}>
               {CONSULTATION_KIND_LABELS[k]}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
       ) : (
         <span className="text-muted-foreground">
           {kind ? CONSULTATION_KIND_LABELS[kind] : "Not a consultation"}

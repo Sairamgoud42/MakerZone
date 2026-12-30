@@ -2,6 +2,7 @@
 import Link from "next/link";
 
 import { StatCard } from "@/components/shared/stat-card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { formatMoney } from "@/modules/core";
 import {
   COMMISSION_LINES_SHOWN,
@@ -116,7 +117,9 @@ export function CommissionView({
               <>
                 {l.qty === 1 ? l.description : `${quantityLabel(l.qty)} × ${l.description}`}
                 {l.entry === "reversed" && (
-                  <span className="ml-2 text-xs text-muted-foreground">taken back</span>
+                  <StatusBadge tone="neutral" className="ml-2">
+                    taken back
+                  </StatusBadge>
                 )}
               </>,
               l.name,

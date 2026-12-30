@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { effectiveBookingPolicy } from "@/modules/appointments";
 import { listBookingPolicies } from "@/modules/appointments/server";
 import { hasPaymentAccount } from "@/modules/core/server";
@@ -53,18 +56,14 @@ async function Rules() {
 
 export default function BookingPoliciesPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Booking rules</h1>
-        <p className="text-sm text-muted-foreground">
-          How far ahead customers can book online, until when they can cancel or move a booking,
-          when they are sent a reminder and whether they pay a deposit. A booking keeps the rules it
-          was made under, except the reminder: a new reminder time applies to upcoming bookings too.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Booking rules"
+        description="How far ahead customers can book online, until when they can cancel or move a booking, when they are sent a reminder and whether they pay a deposit. A booking keeps the rules it was made under, except the reminder: a new reminder time applies to upcoming bookings too."
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Rules />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

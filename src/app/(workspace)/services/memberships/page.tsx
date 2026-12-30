@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { describeTaxRate } from "@/modules/core";
 import { getBusinessCurrency, listServices, listTaxRates } from "@/modules/core/server";
 import { listMemberships } from "@/modules/salon/server";
@@ -51,20 +53,20 @@ async function Memberships() {
 
 export default function MembershipsPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/services" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Services
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Memberships</h1>
-        <p className="text-sm text-muted-foreground">
-          Paid for now and used later, until an end date: sessions of a service, or a balance to
-          spend. Sell them from New bill; a customer&apos;s page shows what is left.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Memberships"
+        description={
+          <>
+            Paid for now and used later, until an end date: sessions of a service, or a balance to
+            spend. Sell them from New bill; a customer&apos;s page shows what is left.
+          </>
+        }
+        breadcrumbs={[{ label: "Services", href: "/services" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Memberships />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

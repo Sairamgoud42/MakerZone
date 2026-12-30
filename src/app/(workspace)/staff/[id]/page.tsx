@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
 import { LinkTable, type LinkRow } from "@/app/(workspace)/_components/link-table";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { isAppError } from "@/lib/errors";
 import { canDecideLeave, todayIn } from "@/modules/appointments";
 import {
@@ -85,49 +88,36 @@ async function StaffAvailability({
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Working hours</h2>
-          </CardTitle>
-          <CardDescription>
-            When they can be booked each week. Times are the branch&apos;s local time.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <WeeklySchedule
-            key={version}
-            branches={theirBranches}
-            initial={schedule}
-            disabled={!editable}
-            onSave={saveScheduleAction.bind(null, staff.id)}
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Time off</h2>
-          </CardTitle>
-          <CardDescription>Leave and one-off blocked hours, from today.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <TimeOff
-            staffId={staff.id}
-            today={today}
-            showLeave={showLeave}
-            leave={leave.map((l) => ({ leave: l, canDecide, isOwn }))}
-            breaks={breaks}
-            canRequest={canRequest}
-            canApprove={canDecide}
-            canEditBreaks={editable}
-            requestLeave={requestLeaveAction}
-            setLeaveStatus={setLeaveStatusAction}
-            addBreak={addBreakAction}
-            removeBreak={removeBreakAction}
-          />
-        </CardContent>
-      </Card>
+      <SectionCard
+        title="Working hours"
+        description={
+          <>When they can be booked each week. Times are the branch&apos;s local time.</>
+        }
+      >
+        <WeeklySchedule
+          key={version}
+          branches={theirBranches}
+          initial={schedule}
+          disabled={!editable}
+          onSave={saveScheduleAction.bind(null, staff.id)}
+        />
+      </SectionCard>
+      <SectionCard title="Time off" description="Leave and one-off blocked hours, from today.">
+        <TimeOff
+          staffId={staff.id}
+          today={today}
+          showLeave={showLeave}
+          leave={leave.map((l) => ({ leave: l, canDecide, isOwn }))}
+          breaks={breaks}
+          canRequest={canRequest}
+          canApprove={canDecide}
+          canEditBreaks={editable}
+          requestLeave={requestLeaveAction}
+          setLeaveStatus={setLeaveStatusAction}
+          addBreak={addBreakAction}
+          removeBreak={removeBreakAction}
+        />
+      </SectionCard>
     </>
   );
 }
@@ -178,29 +168,24 @@ async function StaffServices({
   const version = initial.map((l) => `${l.id}:${l.durationOverride}:${l.priceOverride}`).join();
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Services</h2>
-        </CardTitle>
-        <CardDescription>
-          {staff.isActive
-            ? "What they can be booked for. Give a duration or price only where theirs differs."
-            : "Former staff can't be booked. Reactivate them to change their services."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <LinkTable
-          key={version}
-          rows={rows}
-          initial={initial}
-          currency={currency}
-          disabled={!canEdit || !staff.isActive}
-          noun="services"
-          onSave={saveStaffServicesAction.bind(null, staff.id)}
-        />
-      </CardContent>
-    </Card>
+    <SectionCard
+      title="Services"
+      description={
+        staff.isActive
+          ? "What they can be booked for. Give a duration or price only where theirs differs."
+          : "Former staff can't be booked. Reactivate them to change their services."
+      }
+    >
+      <LinkTable
+        key={version}
+        rows={rows}
+        initial={initial}
+        currency={currency}
+        disabled={!canEdit || !staff.isActive}
+        noun="services"
+        onSave={saveStaffServicesAction.bind(null, staff.id)}
+      />
+    </SectionCard>
   );
 }
 
@@ -234,19 +219,20 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">
-          {staff.displayName}
-          {!staff.isActive && (
-            <span className="ml-3 align-middle text-sm font-normal text-muted-foreground">
-              Former staff
-            </span>
-          )}
-        </h1>
-        {canChangeStatus && (
-          <StaffStatus id={staff.id} name={staff.displayName} isActive={staff.isActive} />
-        )}
-      </div>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {staff.displayName}
+            {!staff.isActive && <StatusBadge tone="neutral">Former staff</StatusBadge>}
+          </span>
+        }
+        breadcrumbs={[{ label: "Staff", href: "/staff" }]}
+        actions={
+          canChangeStatus && (
+            <StaffStatus id={staff.id} name={staff.displayName} isActive={staff.isActive} />
+          )
+        }
+      />
       {created && (
         <p role="status" className="text-sm text-success">
           Staff member added.
@@ -254,21 +240,14 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
         </p>
       )}
       {!canEdit && active && ctx.permissions.has("core.staff.update") && (
-        <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
           This person also works at branches you don&apos;t manage, so only an admin can change
           their profile.
         </p>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Profile</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <StaffForm staff={staff} branches={branches} logins={logins} disabled={!canEdit} />
-        </CardContent>
-      </Card>
+      <SectionCard title="Profile">
+        <StaffForm staff={staff} branches={branches} logins={logins} disabled={!canEdit} />
+      </SectionCard>
       {showServices && (
         <StaffServices
           ctx={ctx}
@@ -286,13 +265,10 @@ async function StaffDetails({ params, searchParams }: PageProps<"/staff/[id]">) 
 
 export default function StaffMemberPage(props: PageProps<"/staff/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/staff" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Staff
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <StaffDetails {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

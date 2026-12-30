@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { listServiceCategories, listServices } from "@/modules/core/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
@@ -40,14 +42,14 @@ async function Categories() {
 
 export default function CategoriesPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/services" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Services
-      </Link>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Service categories</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Service categories"
+        breadcrumbs={[{ label: "Services", href: "/services" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Categories />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

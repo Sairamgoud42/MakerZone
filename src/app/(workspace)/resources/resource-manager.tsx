@@ -3,9 +3,19 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import type { ActionResult } from "@/lib/http/action-result";
 import {
   RESOURCE_TYPES,
@@ -15,8 +25,6 @@ import {
 } from "@/modules/appointments";
 
 import { createResourceAction, deleteResourceAction, updateResourceAction } from "./actions";
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 interface Form {
   branchId: string;
@@ -120,7 +128,7 @@ export function ResourceManager({
   return (
     <div className="flex flex-col gap-6">
       {canManage && (editing || canAddAny) && (
-        <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-4">
+        <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <h2 className="text-sm font-medium">
             {editing ? `Edit ${editing.name}` : "Add a room or equipment"}
           </h2>
@@ -138,18 +146,18 @@ export function ResourceManager({
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="resource-type">Type</Label>
-              <select
+              <NativeSelect
                 id="resource-type"
-                className={SELECT}
+
                 value={form.type}
                 onChange={(e) => set({ type: e.target.value as ResourceType })}
               >
                 {RESOURCE_TYPES.map((t) => (
-                  <option key={t} value={t}>
+                  <NativeSelectOption key={t} value={t}>
                     {RESOURCE_TYPE_LABEL[t]}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
             {showBranch && (
               <div className="flex flex-col gap-1">
@@ -159,18 +167,18 @@ export function ResourceManager({
                     {branchName.get(editing.branchId) ?? "A branch"}
                   </p>
                 ) : (
-                  <select
+                  <NativeSelect
                     id="resource-branch"
-                    className={SELECT}
+
                     value={form.branchId}
                     onChange={(e) => set({ branchId: e.target.value })}
                   >
                     {addable.map((b) => (
-                      <option key={b.id} value={b.id}>
+                      <NativeSelectOption key={b.id} value={b.id}>
                         {b.name}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 )}
               </div>
             )}
@@ -223,87 +231,71 @@ export function ResourceManager({
       )}
 
       {resources.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState>
           No rooms or equipment yet. Without any, bookings need only a free staff member.
-        </p>
+        </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Name
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Type
-                </th>
-                {showBranch && (
-                  <th scope="col" className="px-3 py-2 font-medium">
-                    Branch
-                  </th>
-                )}
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Services
-                </th>
-                {canManage && (
-                  <th scope="col" className="px-3 py-2">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {resources.map((r) => {
-                const names = r.serviceIds
-                  .map((id) => serviceName.get(id))
-                  .filter((n) => n !== undefined)
-                  .sort();
-                const canEdit = canManage && branches.some((b) => b.id === r.branchId && b.inScope);
-                return (
-                  <tr key={r.id} className={r.isActive ? "" : "text-muted-foreground"}>
-                    <td className="px-3 py-2 font-medium">
-                      {r.name}
-                      {!r.isActive && (
-                        <span className="ml-2 text-xs font-normal">(not in use)</span>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Name</TableHead>
+              <TableHead scope="col">Type</TableHead>
+              {showBranch && <TableHead scope="col">Branch</TableHead>}
+              <TableHead scope="col">Services</TableHead>
+              {canManage && (
+                <TableHead scope="col">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {resources.map((r) => {
+              const names = r.serviceIds
+                .map((id) => serviceName.get(id))
+                .filter((n) => n !== undefined)
+                .sort();
+              const canEdit = canManage && branches.some((b) => b.id === r.branchId && b.inScope);
+              return (
+                <TableRow key={r.id} className={r.isActive ? "" : "text-muted-foreground"}>
+                  <TableCell className="font-medium">
+                    {r.name}
+                    {!r.isActive && <span className="ml-2 text-xs font-normal">(not in use)</span>}
+                  </TableCell>
+                  <TableCell>{RESOURCE_TYPE_LABEL[r.type]}</TableCell>
+                  {showBranch && <TableCell>{branchName.get(r.branchId) ?? "A branch"}</TableCell>}
+                  <TableCell>
+                    {names.length > 0
+                      ? names.join(", ")
+                      : r.serviceIds.length > 0
+                        ? "Some"
+                        : "None"}
+                  </TableCell>
+                  {canManage && (
+                    <TableCell className="text-right whitespace-nowrap">
+                      {canEdit && (
+                        <>
+                          <Button size="sm" variant="ghost" onClick={() => edit(r)}>
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={pending}
+                            aria-label={`Remove ${r.name}`}
+                            onClick={() => remove(r)}
+                          >
+                            Remove
+                          </Button>
+                        </>
                       )}
-                    </td>
-                    <td className="px-3 py-2">{RESOURCE_TYPE_LABEL[r.type]}</td>
-                    {showBranch && (
-                      <td className="px-3 py-2">{branchName.get(r.branchId) ?? "A branch"}</td>
-                    )}
-                    <td className="px-3 py-2">
-                      {names.length > 0
-                        ? names.join(", ")
-                        : r.serviceIds.length > 0
-                          ? "Some"
-                          : "None"}
-                    </td>
-                    {canManage && (
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
-                        {canEdit && (
-                          <>
-                            <Button size="sm" variant="ghost" onClick={() => edit(r)}>
-                              Edit
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              disabled={pending}
-                              aria-label={`Remove ${r.name}`}
-                              onClick={() => remove(r)}
-                            >
-                              Remove
-                            </Button>
-                          </>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
     </div>
   );

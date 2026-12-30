@@ -4,16 +4,17 @@ import { X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 import { formatMoney } from "@/modules/core";
 import { PACKAGE_MAX_SERVICES, separatePrice, type Package } from "@/modules/salon";
 
 import { createPackageAction, deletePackageAction, updatePackageAction } from "./actions";
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 interface Form {
   name: string;
@@ -105,15 +106,12 @@ export function PackageManager({
       reset();
     });
   };
-  const remove = (p: Package) => {
-    if (!window.confirm(`Remove the package ${p.name}? Bills it was sold on don't change.`)) return;
-    startTransition(async () => {
-      const result = await deletePackageAction(p.id);
-      if (result.ok) {
-        toast.success(`${p.name} removed.`);
-        if (editing?.id === p.id) reset();
-      } else toast.error(result.error.message);
-    });
+  const remove = async (p: Package) => {
+    const result = await deletePackageAction(p.id);
+    if (result.ok) {
+      toast.success(`${p.name} removed.`);
+      if (editing?.id === p.id) reset();
+    } else toast.error(result.error.message);
   };
 
   const chosen = new Set(form.items.map((i) => i.serviceId));
@@ -125,7 +123,7 @@ export function PackageManager({
   return (
     <div className="flex flex-col gap-6">
       {(editing ? canEdit : canCreate) && (
-        <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-4">
+        <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <h2 className="text-sm font-medium">
             {editing ? `Edit ${editing.name}` : "Add a package"}
           </h2>
@@ -153,16 +151,16 @@ export function PackageManager({
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="package-tax">Tax</Label>
-              <select
+              <NativeSelect
                 id="package-tax"
-                className={SELECT}
+
                 value={form.tax}
                 onChange={(e) => set({ tax: e.target.value as Form["tax"] })}
               >
-                <option value="">As the business default</option>
-                <option value="included">Included in the price</option>
-                <option value="added">Added to the price</option>
-              </select>
+                <NativeSelectOption value="">As the business default</NativeSelectOption>
+                <NativeSelectOption value="included">Included in the price</NativeSelectOption>
+                <NativeSelectOption value="added">Added to the price</NativeSelectOption>
+              </NativeSelect>
             </div>
           </div>
           <div className="flex flex-col gap-1">
@@ -222,9 +220,9 @@ export function PackageManager({
                 })}
               </ul>
             )}
-            <select
+            <NativeSelect
               aria-label="Add a service"
-              className={`${SELECT} max-w-sm`}
+              className="max-w-sm"
               value=""
               onChange={(e) => {
                 if (e.target.value) {
@@ -232,17 +230,17 @@ export function PackageManager({
                 }
               }}
             >
-              <option value="">
+              <NativeSelectOption value="">
                 {services.length === 0 ? "No services in the catalogue yet" : "Add a service…"}
-              </option>
+              </NativeSelectOption>
               {services
                 .filter((s) => !chosen.has(s.id))
                 .map((s) => (
-                  <option key={s.id} value={s.id}>
+                  <NativeSelectOption key={s.id} value={s.id}>
                     {s.name} ({money(s.price)})
-                  </option>
+                  </NativeSelectOption>
                 ))}
-            </select>
+            </NativeSelect>
             {form.items.length > 0 && formSeparate !== null && (
               <p className="text-sm text-muted-foreground">
                 Bought separately: {money(formSeparate)}
@@ -277,11 +275,9 @@ export function PackageManager({
       )}
 
       {packages.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          No packages yet.
-        </p>
+        <EmptyState>No packages yet.</EmptyState>
       ) : (
-        <ul aria-label="Packages" className="flex flex-col divide-y rounded-lg border">
+        <ul aria-label="Packages" className="flex flex-col divide-y rounded-xl border bg-card">
           {packages.map((p) => {
             const separate = separatePrice(p.items, priceOf);
             return (
@@ -329,15 +325,22 @@ export function PackageManager({
                   </Button>
                 )}
                 {canDelete && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={pending}
-                    aria-label={`Remove ${p.name}`}
-                    onClick={() => remove(p)}
-                  >
-                    Remove
-                  </Button>
+                  <ConfirmDialog
+                    trigger={
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={pending}
+                        aria-label={`Remove ${p.name}`}
+                      >
+                        Remove
+                      </Button>
+                    }
+                    title={`Remove the package ${p.name}?`}
+                    description="Bills it was sold on don't change."
+                    confirmLabel="Remove"
+                    onConfirm={() => remove(p)}
+                  />
                 )}
               </li>
             );

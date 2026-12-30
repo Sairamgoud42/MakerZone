@@ -15,7 +15,7 @@ export function FilterTabs({
     >
       <ul className="flex w-max gap-0.5 text-sm">
         {items.map((item) => (
-          <li key={item.href}>
+          <li key={item.label}>
             <Link
               href={item.href}
               aria-current={item.current ? "page" : undefined}

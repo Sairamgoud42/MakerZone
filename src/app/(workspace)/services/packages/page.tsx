@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { getBusinessCurrency, listServices } from "@/modules/core/server";
 import { listPackages } from "@/modules/salon/server";
 
@@ -41,20 +43,15 @@ async function Packages() {
 
 export default function PackagesPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/services" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Services
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Packages</h1>
-        <p className="text-sm text-muted-foreground">
-          Services sold together at one price, billed at once. A branch sells a package when it
-          offers every service in it.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Packages"
+        description="Services sold together at one price, billed at once. A branch sells a package when it offers every service in it."
+        breadcrumbs={[{ label: "Services", href: "/services" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Packages />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

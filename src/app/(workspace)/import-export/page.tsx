@@ -2,8 +2,20 @@ import { Download, FileSpreadsheet } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
+import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import {
   IMPORT_ENTITIES,
   IMPORT_ENTITY_LABELS,
@@ -16,6 +28,14 @@ import { requireWorkspacePage } from "../_lib/require-workspace";
 import { ImportPanel } from "./import-panel";
 
 export const metadata: Metadata = { title: "Import & export" };
+
+const STATUS_TONES: Record<ImportStatus, StatusTone> = {
+  validated: "info",
+  completed: "success",
+  partially_completed: "warning",
+  failed: "danger",
+  cancelled: "neutral",
+};
 
 const STATUS_LABELS: Record<ImportStatus, string> = {
   validated: "Checked, not imported",
@@ -34,58 +54,46 @@ const TIME = new Intl.DateTimeFormat("en-IN", {
 function History({ jobs }: { jobs: ImportJobSummary[] }) {
   if (jobs.length === 0) return <p className="text-sm text-muted-foreground">No imports yet.</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              When
-            </th>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              What
-            </th>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              File
-            </th>
-            <th scope="col" className="py-2 pr-3 font-medium">
-              Result
-            </th>
-            <th scope="col" className="py-2 font-medium">
-              Problems
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {jobs.map((job) => (
-            <tr key={job.id} className="border-t">
-              <td className="py-2 pr-3 whitespace-nowrap">
-                {TIME.format(new Date(job.createdAt))}
-              </td>
-              <td className="py-2 pr-3">{IMPORT_ENTITY_LABELS[job.entity]}</td>
-              <td className="max-w-48 truncate py-2 pr-3">{job.fileName ?? ""}</td>
-              <td className="py-2 pr-3">
-                {STATUS_LABELS[job.status]}
-                {(job.status === "completed" || job.status === "partially_completed") && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {job.rowsSucceeded} of {job.rowsTotal}
-                  </span>
-                )}
-              </td>
-              <td className="py-2">
-                {job.problemCount > 0 ? (
-                  <a href={`/api/v1/imports/${job.id}/errors`} className="underline">
-                    {job.problemCount} (CSV)
-                  </a>
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">When</TableHead>
+          <TableHead scope="col">What</TableHead>
+          <TableHead scope="col">File</TableHead>
+          <TableHead scope="col">Result</TableHead>
+          <TableHead scope="col">Problems</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {jobs.map((job) => (
+          <TableRow key={job.id}>
+            <TableCell className="whitespace-nowrap">
+              {TIME.format(new Date(job.createdAt))}
+            </TableCell>
+            <TableCell>{IMPORT_ENTITY_LABELS[job.entity]}</TableCell>
+            <TableCell className="max-w-48 truncate">{job.fileName ?? ""}</TableCell>
+            <TableCell>
+              <StatusBadge tone={STATUS_TONES[job.status]}>{STATUS_LABELS[job.status]}</StatusBadge>
+              {(job.status === "completed" || job.status === "partially_completed") && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {job.rowsSucceeded} of {job.rowsTotal}
+                </span>
+              )}
+            </TableCell>
+            <TableCell>
+              {job.problemCount > 0 ? (
+                <a href={`/api/v1/imports/${job.id}/errors`} className="underline">
+                  {job.problemCount} (CSV)
+                </a>
+              ) : (
+                <span className="text-muted-foreground">—</span>
+              )}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 
@@ -127,67 +135,55 @@ async function ImportExport({
   return (
     <>
       {importable.length > 0 && initial && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Import</h2>
-            </CardTitle>
-            <CardDescription>
+        <SectionCard
+          title="Import"
+          description={
+            <>
               Add many {importable.map((e) => IMPORT_ENTITY_LABELS[e].toLowerCase()).join(" or ")}{" "}
               at once from Excel or CSV. Every row is checked like a form; rows with problems are
               skipped and listed.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ImportPanel tenantId={ctx.tenant.id} entities={importable} initialEntity={initial} />
-          </CardContent>
-        </Card>
+            </>
+          }
+        >
+          <ImportPanel tenantId={ctx.tenant.id} entities={importable} initialEntity={initial} />
+        </SectionCard>
       )}
 
       {exportable.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Export</h2>
-            </CardTitle>
-            <CardDescription>
+        <SectionCard
+          title="Export"
+          description={
+            <>
               Everything, in the template&apos;s columns, so a file can be edited and imported
               again. Exports are recorded in the audit log.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {exportable.map((e) => (
-              <div key={e} className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="w-24 font-medium">{IMPORT_ENTITY_LABELS[e]}</span>
-                <Button asChild size="sm" variant="outline">
-                  <a href={`/api/v1/exports/${e}?format=xlsx`}>
-                    <FileSpreadsheet aria-hidden />
-                    Excel
-                  </a>
-                </Button>
-                <Button asChild size="sm" variant="outline">
-                  <a href={`/api/v1/exports/${e}?format=csv`}>
-                    <Download aria-hidden />
-                    CSV
-                  </a>
-                </Button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+            </>
+          }
+          className="flex flex-col gap-3"
+        >
+          {exportable.map((e) => (
+            <div key={e} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="w-24 font-medium">{IMPORT_ENTITY_LABELS[e]}</span>
+              <Button asChild size="sm" variant="outline">
+                <a href={`/api/v1/exports/${e}?format=xlsx`}>
+                  <FileSpreadsheet aria-hidden />
+                  Excel
+                </a>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <a href={`/api/v1/exports/${e}?format=csv`}>
+                  <Download aria-hidden />
+                  CSV
+                </a>
+              </Button>
+            </div>
+          ))}
+        </SectionCard>
       )}
 
       {canView && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Recent imports</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <History jobs={jobs} />
-          </CardContent>
-        </Card>
+        <SectionCard title="Recent imports">
+          <History jobs={jobs} />
+        </SectionCard>
       )}
     </>
   );
@@ -195,11 +191,11 @@ async function ImportExport({
 
 export default function ImportExportPage(props: PageProps<"/import-export">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Import &amp; export</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title={<>Import &amp; export</>} />
+      <Suspense fallback={<CardSkeleton />}>
         <ImportExport searchParams={props.searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

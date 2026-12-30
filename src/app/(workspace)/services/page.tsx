@@ -1,7 +1,14 @@
+import { Plus, Scissors } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { SearchInput } from "@/components/shared/search-input";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { EmptyState } from "@/components/shared/empty-state";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { formatDuration, formatMoney, listServicesQuerySchema } from "@/modules/core";
 import {
@@ -20,7 +27,7 @@ function ServiceRow({ service, currency }: { service: Service; currency: string 
   const varies = service.branches.length > 0;
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 basis-28 flex-col">
         <Link href={`/services/${service.id}`} className="font-medium hover:underline">
           {service.name}
         </Link>
@@ -33,12 +40,47 @@ function ServiceRow({ service, currency }: { service: Service; currency: string 
         {formatMoney(service.price, currency)}
         {varies && <span className="block text-xs font-normal text-muted-foreground">varies</span>}
       </span>
-      {!service.isOnlineBookable && (
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          Counter only
-        </span>
-      )}
+      {!service.isOnlineBookable && <StatusBadge tone="neutral">Counter only</StatusBadge>}
     </li>
+  );
+}
+
+/** The rest of the catalogue, import and export, and adding a service. */
+async function ServiceActions() {
+  const ctx = await requireWorkspacePage("/services");
+  if (!ctx.permissions.has("core.service.view")) return null;
+  const links = [{ href: "/services/categories", label: "Categories" }];
+  if (ctx.enabledModules.has("salon")) {
+    links.push(
+      { href: "/services/packages", label: "Packages" },
+      { href: "/services/memberships", label: "Memberships" },
+    );
+  }
+  if (ctx.enabledModules.has("clinic")) {
+    links.push({ href: "/services/consultation-types", label: "Consultation types" });
+  }
+  if (
+    ctx.permissions.has("core.import_export.view") ||
+    ctx.permissions.has("core.import_export.export")
+  ) {
+    links.push({ href: "/import-export?entity=services", label: "Import / export" });
+  }
+  return (
+    <>
+      {links.map((link) => (
+        <Button key={link.href} asChild size="sm" variant="outline">
+          <Link href={link.href}>{link.label}</Link>
+        </Button>
+      ))}
+      {catalogAccess(ctx).canCreate && (
+        <Button asChild size="sm">
+          <Link href="/services/new">
+            <Plus aria-hidden />
+            Add service
+          </Link>
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -79,85 +121,35 @@ async function Services({
   return (
     <div className="flex flex-col gap-4">
       {params.deleted === "1" && (
-        <p role="status" className="rounded-lg border p-3 text-sm">
+        <p role="status" className="rounded-xl border bg-card p-3 text-sm">
           Service removed from the catalogue.
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <form action="/services" role="search" className="flex w-full max-w-sm gap-2">
-          <input
-            name="q"
-            type="search"
-            defaultValue={query.q ?? ""}
-            placeholder="Find a service"
-            aria-label="Find a service"
-            className="h-9 flex-1 rounded-md border border-input bg-transparent px-3 text-sm"
-          />
-          <Button type="submit" variant="outline">
-            Search
-          </Button>
-        </form>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/services/categories"
-            className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
-            Categories
-          </Link>
-          {ctx.enabledModules.has("salon") && (
-            <>
-              <Link
-                href="/services/packages"
-                className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-              >
-                Packages
-              </Link>
-              <Link
-                href="/services/memberships"
-                className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-              >
-                Memberships
-              </Link>
-            </>
-          )}
-          {ctx.enabledModules.has("clinic") && (
-            <Link
-              href="/services/consultation-types"
-              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-            >
-              Consultation types
-            </Link>
-          )}
-          {(ctx.permissions.has("core.import_export.view") ||
-            ctx.permissions.has("core.import_export.export")) && (
-            <Link
-              href="/import-export?entity=services"
-              className="text-sm text-muted-foreground underline-offset-4 hover:underline"
-            >
-              Import / export
-            </Link>
-          )}
-          {access.canCreate && (
-            <Button asChild size="sm">
-              <Link href="/services/new">Add service</Link>
-            </Button>
-          )}
-        </div>
-      </div>
+      <form action="/services" role="search" className="flex w-full max-w-sm gap-2">
+        <SearchInput
+          name="q"
+          defaultValue={query.q ?? ""}
+          placeholder="Find a service"
+          aria-label="Find a service"
+        />
+        <Button type="submit" variant="outline">
+          Search
+        </Button>
+      </form>
 
       {groups.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState icon={Scissors}>
           {query.q
             ? "No service matches."
             : access.canCreate
               ? "No services yet. Add what you offer, with its duration and price."
               : "No services in the catalogue yet."}
-        </p>
+        </EmptyState>
       ) : (
         groups.map((group) => (
           <section key={group.key} className="flex flex-col gap-2">
             <h2 className="text-sm font-medium text-muted-foreground">{group.title}</h2>
-            <ul className="flex flex-col divide-y rounded-lg border">
+            <ul className="flex flex-col divide-y rounded-xl border bg-card">
               {group.services.map((s) => (
                 <ServiceRow key={s.id} service={s} currency={currency} />
               ))}
@@ -171,11 +163,18 @@ async function Services({
 
 export default function ServicesPage(props: PageProps<"/services">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Services</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Services"
+        actions={
+          <Suspense>
+            <ServiceActions />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Services searchParams={props.searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

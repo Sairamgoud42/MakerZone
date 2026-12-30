@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 import {
   DEPOSIT_HOLD_MINUTES,
@@ -16,8 +17,6 @@ import {
   type BookingPolicyRules,
   type DepositType,
 } from "@/modules/appointments";
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 type Form = Record<Exclude<keyof BookingPolicyRules, "onlineBooking" | "depositType">, string> & {
   onlineBooking: boolean;
@@ -161,35 +160,35 @@ function RulesForm({
         ))}
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-slotIntervalMin`}>Start times every</Label>
-          <select
+          <NativeSelect
             id={`${id}-slotIntervalMin`}
-            className={`${SELECT} w-36`}
+            className="w-36"
             value={form.slotIntervalMin}
             onChange={(e) => setForm((v) => ({ ...v, slotIntervalMin: e.target.value }))}
           >
             {SLOT_INTERVALS.map((n) => (
-              <option key={n} value={String(n)}>
+              <NativeSelectOption key={n} value={String(n)}>
                 {n} minutes
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">Deposit for online bookings</legend>
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <NativeSelect
             id={`${id}-depositType`}
             aria-label="Deposit"
-            className={`${SELECT} w-44`}
+            className="w-44"
             disabled={depositLocked}
             value={form.depositType}
             onChange={(e) => setForm((v) => ({ ...v, depositType: e.target.value as DepositType }))}
           >
-            <option value="none">No deposit</option>
-            <option value="fixed">A fixed amount</option>
-            <option value="percent">A share of the price</option>
-          </select>
+            <NativeSelectOption value="none">No deposit</NativeSelectOption>
+            <NativeSelectOption value="fixed">A fixed amount</NativeSelectOption>
+            <NativeSelectOption value="percent">A share of the price</NativeSelectOption>
+          </NativeSelect>
           {form.depositType !== "none" && (
             <span className="flex items-center gap-2">
               <Input

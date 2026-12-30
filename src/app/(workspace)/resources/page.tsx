@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { listServices } from "@/modules/core/server";
 import { listResources } from "@/modules/appointments/server";
 import { listBranches } from "@/modules/tenants/server";
@@ -49,19 +52,14 @@ async function Resources() {
 
 export default function ResourcesPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">
-          Rooms &amp; equipment
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Rooms, chairs and machines that only one booking can use at a time. Tick the services that
-          need one: a booking for them then takes one of the ticked ones at that branch.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title={<>Rooms &amp; equipment</>}
+        description="Rooms, chairs and machines that only one booking can use at a time. Tick the services that need one: a booking for them then takes one of the ticked ones at that branch."
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Resources />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

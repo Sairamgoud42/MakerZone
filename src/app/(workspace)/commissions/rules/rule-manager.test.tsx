@@ -108,17 +108,19 @@ describe("RuleManager", () => {
   });
 
   it("removes a rule once confirmed", async () => {
-    const confirm = vi
-      .spyOn(window, "confirm")
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
     show();
-    const remove = screen.getByRole("button", { name: "Remove Asha: All services" });
-    fireEvent.click(remove);
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    press("Remove Asha: All services");
+    const dialog = screen.getByRole("alertdialog", {
+      name: 'Remove the rule "Asha: All services"?',
+    });
+    expect(dialog.textContent).toContain("What was already earned stays.");
+    press("Cancel");
     expect(deleteCommissionRuleAction).not.toHaveBeenCalled();
-    fireEvent.click(remove);
+    press("Remove Asha: All services");
+    expect(deleteCommissionRuleAction).not.toHaveBeenCalled();
+    press("Remove");
     await waitFor(() => expect(deleteCommissionRuleAction).toHaveBeenCalledWith("r-3"));
-    confirm.mockRestore();
   });
 
   it("says why a rule was refused", async () => {

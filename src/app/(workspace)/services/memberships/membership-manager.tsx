@@ -4,16 +4,17 @@ import { X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 import { formatMoney } from "@/modules/core";
 import { describeMembership, type Membership, type MembershipKind } from "@/modules/salon";
 
 import { createMembershipAction, deleteMembershipAction, updateMembershipAction } from "./actions";
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 interface Form {
   kind: MembershipKind;
@@ -129,17 +130,12 @@ export function MembershipManager({
       reset();
     });
   };
-  const remove = (m: Membership) => {
-    if (!window.confirm(`Stop selling ${m.name}? Customers who bought it can still use it.`)) {
-      return;
-    }
-    startTransition(async () => {
-      const result = await deleteMembershipAction(m.id);
-      if (result.ok) {
-        toast.success(`${m.name} removed.`);
-        if (editing?.id === m.id) reset();
-      } else toast.error(result.error.message);
-    });
+  const remove = async (m: Membership) => {
+    const result = await deleteMembershipAction(m.id);
+    if (result.ok) {
+      toast.success(`${m.name} removed.`);
+      if (editing?.id === m.id) reset();
+    } else toast.error(result.error.message);
   };
 
   const chosen = new Set(form.services.map((s) => s.serviceId));
@@ -151,7 +147,7 @@ export function MembershipManager({
   return (
     <div className="flex flex-col gap-6">
       {(editing ? canEdit : canCreate) && (
-        <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-4">
+        <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <h2 className="text-sm font-medium">
             {editing ? `Edit ${editing.name}` : "Add a membership"}
           </h2>
@@ -290,9 +286,9 @@ export function MembershipManager({
                     })}
                   </ul>
                 )}
-                <select
+                <NativeSelect
                   aria-label="Add a service"
-                  className={`${SELECT} max-w-sm`}
+                  className="max-w-sm"
                   value=""
                   onChange={(e) => {
                     if (e.target.value) {
@@ -302,47 +298,47 @@ export function MembershipManager({
                     }
                   }}
                 >
-                  <option value="">
+                  <NativeSelectOption value="">
                     {services.length === 0 ? "No services in the catalogue yet" : "Add a service…"}
-                  </option>
+                  </NativeSelectOption>
                   {services
                     .filter((s) => !chosen.has(s.id))
                     .map((s) => (
-                      <option key={s.id} value={s.id}>
+                      <NativeSelectOption key={s.id} value={s.id}>
                         {s.name} ({money(s.price)})
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                </select>
+                </NativeSelect>
               </fieldset>
               <div className="flex flex-wrap gap-3">
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="membership-rate">Tax rate</Label>
-                  <select
+                  <NativeSelect
                     id="membership-rate"
-                    className={SELECT}
+
                     value={form.taxRateId}
                     onChange={(e) => set({ taxRateId: e.target.value })}
                   >
-                    <option value="">No tax rate</option>
+                    <NativeSelectOption value="">No tax rate</NativeSelectOption>
                     {taxRates.map((r) => (
-                      <option key={r.id} value={r.id}>
+                      <NativeSelectOption key={r.id} value={r.id}>
                         {r.label}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="membership-tax">Tax</Label>
-                  <select
+                  <NativeSelect
                     id="membership-tax"
-                    className={SELECT}
+
                     value={form.tax}
                     onChange={(e) => set({ tax: e.target.value as Form["tax"] })}
                   >
-                    <option value="">As the business default</option>
-                    <option value="included">Included in the price</option>
-                    <option value="added">Added to the price</option>
-                  </select>
+                    <NativeSelectOption value="">As the business default</NativeSelectOption>
+                    <NativeSelectOption value="included">Included in the price</NativeSelectOption>
+                    <NativeSelectOption value="added">Added to the price</NativeSelectOption>
+                  </NativeSelect>
                 </div>
                 <div className="flex w-32 flex-col gap-1">
                   <Label htmlFor="membership-sac">SAC code</Label>
@@ -393,11 +389,9 @@ export function MembershipManager({
       )}
 
       {memberships.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          No memberships yet.
-        </p>
+        <EmptyState>No memberships yet.</EmptyState>
       ) : (
-        <ul aria-label="Memberships" className="flex flex-col divide-y rounded-lg border">
+        <ul aria-label="Memberships" className="flex flex-col divide-y rounded-xl border bg-card">
           {memberships.map((m) => (
             <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="flex min-w-0 flex-1 flex-col">
@@ -431,15 +425,22 @@ export function MembershipManager({
                 </Button>
               )}
               {canDelete && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={pending}
-                  aria-label={`Remove ${m.name}`}
-                  onClick={() => remove(m)}
-                >
-                  Remove
-                </Button>
+                <ConfirmDialog
+                  trigger={
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending}
+                      aria-label={`Remove ${m.name}`}
+                    >
+                      Remove
+                    </Button>
+                  }
+                  title={`Stop selling ${m.name}?`}
+                  description="Customers who bought it can still use it."
+                  confirmLabel="Remove"
+                  onConfirm={() => remove(m)}
+                />
               )}
             </li>
           ))}
