@@ -8,6 +8,7 @@ import { CardSkeleton } from "@/components/shared/loading-state";
 import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { TicketAttachments } from "@/components/support/ticket-attachments";
 import { OverdueBadge, TicketStatusBadge } from "@/components/support/ticket-status";
 import { TicketThread } from "@/components/support/ticket-thread";
 import { isAppError } from "@/lib/errors";
@@ -22,7 +23,7 @@ export const metadata: Metadata = { title: "Support ticket" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One ticket, with internal notes, replies and its settings (Task 12.1). */
+/** One ticket, with internal notes, files, replies and its settings (Tasks 12.1–12.2). */
 async function Ticket({ params }: { params: PageProps<"/super-admin/support/[id]">["params"] }) {
   const ctx = await requireAdminPage();
   const { id } = await params;
@@ -72,6 +73,15 @@ async function Ticket({ params }: { params: PageProps<"/super-admin/support/[id]
             side="support"
             timeZone="Asia/Kolkata"
           />
+          <SectionCard title="Files">
+            <TicketAttachments
+              attachments={ticket.attachments}
+              side="support"
+              timeZone="Asia/Kolkata"
+              apiBase={`/api/v1/admin/support/tickets/${ticket.id}`}
+              canAdd={ticket.status !== "closed"}
+            />
+          </SectionCard>
           {ticket.status === "closed" ? (
             <p className="text-sm text-muted-foreground">
               Closed: it takes no more replies. Change the status to reopen it.

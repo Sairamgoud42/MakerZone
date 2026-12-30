@@ -1,6 +1,6 @@
 /**
- * Public API of the support module (§8.D, Task 12.1): schemas, labels and
- * types. Client-safe. Server code imports the services from
+ * Public API of the support module (§8.D, Tasks 12.1–12.2): schemas, labels
+ * and types. Client-safe. Server code imports the services from
  * "@/modules/support/server".
  */
 export {
@@ -48,3 +48,22 @@ export {
   type TicketStatus,
   type TicketSummary,
 } from "./tickets";
+export {
+  ATTACHMENTS_PER_TICKET,
+  ATTACHMENT_ACCEPT,
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_TYPES,
+  addAttachmentSchema,
+  adminAddAttachmentSchema,
+  attachmentContentQuerySchema,
+  attachmentPathPattern,
+  attachmentProblem,
+  attachmentUploadUrlSchema,
+  type AddAttachmentInput,
+  type AdminAddAttachmentInput,
+  type AttachmentLink,
+  type AttachmentType,
+  type AttachmentUpload,
+  type AttachmentUploadUrlInput,
+  type TicketAttachment,
+} from "./attachments";

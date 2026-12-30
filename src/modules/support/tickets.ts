@@ -4,6 +4,8 @@
  */
 import { z } from "zod";
 
+import type { TicketAttachment } from "./attachments";
+
 export const TICKET_CATEGORIES = [
   "billing",
   "technical",
@@ -125,6 +127,8 @@ export interface TicketThread {
   ratedAt: string | null;
   messages: TicketMessage[];
   events: TicketEvent[];
+  /** Task 12.2. The business never gets support's internal files. */
+  attachments: TicketAttachment[];
 }
 
 export type TicketDetail = TicketSummary & TicketThread;
