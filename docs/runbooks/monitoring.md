@@ -85,6 +85,8 @@ Do these once production exists. Each is a dashboard step, not code. The Sentry 
 
    **Booking deposit schedule (Task 10.6).** The same scheduler calls `GET /api/internal/bookings/deposits`, with the same header, **every 5 minutes**. No cron monitor either. A missed run leaves unpaid bookings holding their time longer, and late payments unrefunded until the next run. A customer's own check after paying doesn't wait for it. Logs: `deposit check run` (counts), `deposit not checked` (warning, retried next run).
 
+   **Customer reminder schedule (Task 11.10).** The same scheduler calls `GET /api/internal/crm/reminders`, with the same header, **hourly**. No cron monitor. Each business is done once a day, from its send hour. A missed run delays birthday and anniversary greetings to the next run that day; after midnight, that day's are skipped. Re-visit reminders are caught up for up to 7 days. Log: `customer reminders queued` (counts).
+
 4. **Vercel budget** (Pro): Settings → Spend Management → a budget with email notifications.
 5. **Test the alerts that would fail silently.** Do it once, and again after any change to them:
    - Uptime: point the monitor at `/api/health/missing` (404) until the email arrives, then point it back.

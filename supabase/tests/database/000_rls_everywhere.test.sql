@@ -26,7 +26,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- Logged calls and contacts (11.6): through customer_communications() / log_customer_contact().
   ('public.customer_contacts'),
   -- Feedback (11.7): through get_feedback_settings() / list_feedback() / feedback_request().
-  ('public.feedback_settings'), ('public.appointment_feedback');
+  ('public.feedback_settings'), ('public.appointment_feedback'),
+  -- Customer reminders (11.10): through get_customer_reminder_settings() / queue_customer_reminders().
+  ('public.customer_reminder_settings');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

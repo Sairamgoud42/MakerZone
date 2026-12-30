@@ -21,6 +21,24 @@ export const CUSTOMER_TEMPLATES = [
     label: "Online booking received",
     description: "Sent when a customer books online, before the booking is confirmed.",
   },
+  {
+    eventKey: "customer.birthday",
+    channel: "email",
+    label: "Birthday greeting",
+    description: "Sent on a customer's birthday, when birthday greetings are on.",
+  },
+  {
+    eventKey: "customer.anniversary",
+    channel: "email",
+    label: "Anniversary greeting",
+    description: "Sent on a customer's anniversary, when anniversary greetings are on.",
+  },
+  {
+    eventKey: "customer.revisit",
+    channel: "email",
+    label: "Re-visit reminder",
+    description: "Sent some time after a customer's last visit, when re-visit reminders are on.",
+  },
 ] as const satisfies readonly {
   eventKey: string;
   channel: NotificationChannel;
@@ -41,6 +59,7 @@ export const SAMPLE_VARIABLES: Readonly<Record<string, string>> = {
   date: "Monday, 7 January 2030",
   email: "priya@example.com",
   ends_on: "31 January 2030",
+  last_visit: "24 January 2030",
   limit: "500",
   paid_until: "31 January 2030",
   plan_name: "Growth",

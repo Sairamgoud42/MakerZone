@@ -54,6 +54,7 @@ async function CustomerActions() {
       { href: "/customers/tags", label: "Tags" },
       { href: "/customers/groups", label: "Groups" },
       { href: "/customers/feedback", label: "Feedback" },
+      { href: "/customers/reminders", label: "Birthdays and reminders" },
     );
   }
   if (

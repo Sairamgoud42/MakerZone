@@ -1,6 +1,7 @@
 /**
  * Public API of the crm module: customer notes, tags and history (Task 8.1),
- * groups and follow-ups (11.5), communication history (11.6), feedback (11.7).
+ * groups and follow-ups (11.5), communication history (11.6), feedback (11.7),
+ * birthday, anniversary and re-visit messages (11.10).
  *
  * This entry is client-safe (schemas, types, helpers). Server code imports the
  * services from "@/modules/crm/server".
@@ -113,3 +114,20 @@ export {
   type ListFeedbackQuery,
   type SubmitFeedbackInput,
 } from "./feedback";
+export {
+  REVISIT_DAYS_MAX,
+  REVISIT_DAYS_MIN,
+  SEND_HOUR_MAX,
+  SEND_HOUR_MIN,
+  UPCOMING_DAYS_DEFAULT,
+  UPCOMING_DAYS_MAX,
+  customerReminderSettingsSchema,
+  hourLabel,
+  upcomingCustomerDatesQuerySchema,
+  type CustomerDateKind,
+  type CustomerReminderRun,
+  type CustomerReminderSettings,
+  type CustomerReminderSettingsInput,
+  type UpcomingCustomerDate,
+  type UpcomingCustomerDatesQuery,
+} from "./reminders";

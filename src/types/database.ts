@@ -1282,6 +1282,51 @@ export type Database = {
           },
         ];
       };
+      customer_reminder_settings: {
+        Row: {
+          anniversary_enabled: boolean;
+          birthday_enabled: boolean;
+          last_run_on: string | null;
+          revisit_after_days: number;
+          revisit_enabled: boolean;
+          send_hour: number;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          anniversary_enabled?: boolean;
+          birthday_enabled?: boolean;
+          last_run_on?: string | null;
+          revisit_after_days?: number;
+          revisit_enabled?: boolean;
+          send_hour?: number;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          anniversary_enabled?: boolean;
+          birthday_enabled?: boolean;
+          last_run_on?: string | null;
+          revisit_after_days?: number;
+          revisit_enabled?: boolean;
+          send_hour?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_reminder_settings_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_sessions: {
         Row: {
           created_at: string;
@@ -5970,6 +6015,7 @@ export type Database = {
         Args: { p_error?: string; p_provider_refund_id?: string; p_refund_id: string };
         Returns: Json;
       };
+      get_customer_reminder_settings: { Args: { p_tenant_id: string }; Returns: Json };
       get_feedback_settings: { Args: { p_tenant_id: string }; Returns: Json };
       grant_platform_admin: {
         Args: { p_email: string; p_role?: string };
@@ -6086,6 +6132,7 @@ export type Database = {
       };
       public_site_by_hostname: { Args: { p_hostname: string }; Returns: Json };
       public_site_by_slug: { Args: { p_slug: string }; Returns: Json };
+      queue_customer_reminders: { Args: { p_now?: string }; Returns: Json };
       record_auth_event: {
         Args: {
           p_email?: string;
@@ -6292,6 +6339,10 @@ export type Database = {
         Args: { p_channel: string; p_customer_id: string; p_enabled: boolean; p_tenant_id: string };
         Returns: undefined;
       };
+      set_customer_reminder_settings: {
+        Args: { p_settings: Json; p_tenant_id: string };
+        Returns: Json;
+      };
       set_customer_tags: {
         Args: { p_customer_id: string; p_tags: Json; p_tenant_id: string };
         Returns: undefined;
@@ -6358,6 +6409,10 @@ export type Database = {
       };
       subscriptions_to_stop: { Args: Record<PropertyKey, never>; Returns: Json };
       take_rate_limits: { Args: { p_limits: Json }; Returns: number };
+      upcoming_customer_dates: {
+        Args: { p_days?: number; p_tenant_id: string };
+        Returns: Json;
+      };
       update_branch: {
         Args: { p_branch_id: string; p_changes: Json };
         Returns: undefined;
