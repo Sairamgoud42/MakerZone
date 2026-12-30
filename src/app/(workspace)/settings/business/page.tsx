@@ -87,7 +87,7 @@ async function BusinessSettingsPage() {
 export default function Page() {
   return (
     <PageContainer>
-      <PageHeader title="Business settings" />
+      <PageHeader title="Business settings" help="settings" />
       <Suspense fallback={<CardSkeleton />}>
         <BusinessSettingsPage />
       </Suspense>

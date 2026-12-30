@@ -24,3 +24,20 @@ export {
   attachmentLink,
   prepareAttachment,
 } from "./services/attachments";
+export {
+  HELP_CENTRE_TAG,
+  getHelpArticle,
+  listHelpArticles,
+  listHelpCategories,
+  listHelpFaqs,
+} from "./services/help";
+export {
+  adminDeleteFaq,
+  adminDeleteHelpArticle,
+  adminDeleteHelpCategory,
+  adminGetHelpArticle,
+  adminListHelp,
+  adminSaveFaq,
+  adminSaveHelpArticle,
+  adminSaveHelpCategory,
+} from "./services/admin-help";

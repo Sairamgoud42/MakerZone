@@ -147,6 +147,7 @@ export default function SupportPage(props: PageProps<"/support">) {
   return (
     <PageContainer>
       <PageHeader
+        help="support"
         title="Support"
         description="Ask MakerZone for help. We reply here and by email."
         actions={

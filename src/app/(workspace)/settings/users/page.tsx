@@ -220,6 +220,7 @@ export default function UsersPage() {
   return (
     <PageContainer>
       <PageHeader
+        help="settings.users"
         title="Users"
         actions={
           <Suspense>

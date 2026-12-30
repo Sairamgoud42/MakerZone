@@ -181,6 +181,7 @@ export default function RolesPage() {
   return (
     <PageContainer>
       <PageHeader
+        help="settings.roles"
         title="Roles"
         actions={
           <Suspense>

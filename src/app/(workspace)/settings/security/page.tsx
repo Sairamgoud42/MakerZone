@@ -97,7 +97,7 @@ async function Security() {
 export default function SecurityPage() {
   return (
     <PageContainer>
-      <PageHeader title="Security" />
+      <PageHeader title="Security" help="security" />
       <Suspense fallback={<CardSkeleton />}>
         <Security />
       </Suspense>

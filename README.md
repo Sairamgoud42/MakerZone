@@ -1518,7 +1518,7 @@ The proxy (`src/proxy.ts`) resolves every request's Host header (§18.1):
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `app.<platform>`, the host of `NEXT_PUBLIC_APP_URL`, Vercel deployment hosts | the workspace (this app)                                    |
 | `admin.<platform>`                                                           | Super Admin (Phase 4)                                       |
-| `<platform>`, `www.`, `help.`                                                | marketing / help (later)                                    |
+| `<platform>`, `www.`, `help.`                                                | marketing; `help.`: [help centre](#help-centre-task-123)    |
 | `<slug>.<platform>`                                                          | that business's public site, if the business is active      |
 | a custom domain                                                              | its business's site, if the domain is verified and active   |
 | anything else (`api.`, `a.b.`, unknown domains, failed lookups)              | `404 Site not found`: a host never falls back to a business |
@@ -1945,7 +1945,7 @@ A business asks MakerZone for help under **Help → Support** (`/support`); plat
 - **Satisfaction:** once resolved or closed, the business rates the help 1–5 with an optional comment. Support sees it on the ticket.
 - **Who, in a business:** `support.ticket.create` opens tickets and replies. `support.ticket.view` sees one's own tickets. `support.ticket.update` (Owner, Business Admin) sees, closes and rates all the business's tickets. Support works whatever the subscription's state: a business whose plan lapsed may need help most. Platform admins (Super and Support Admins, with MFA) see and manage every ticket.
 - **The dashboard:** "Open support tickets" now counts tickets not resolved or closed.
-- **Later:** FAQs and the help centre (Task 12.3).
+- **First, the help centre:** [articles and common questions](#help-centre-task-123) answer the usual ones (Task 12.3).
 - **Tests:** pgTAP `093_support_tickets`; `tests/integration/support-tickets.test.ts`; unit and component tests.
 
 ### Ticket attachments (Task 12.2)
@@ -1966,6 +1966,31 @@ Either side adds screenshots or PDFs under **Files** on the ticket. Code: `src/m
 - **Where:** the private `tenant-files` bucket under `{tenant}/support/{ticket}/`. Members can't reach that folder with their own session; every download goes through the API and a signed URL.
 - **Not the business's storage:** ticket files are kept apart from `public.files` and don't count towards the plan's file storage, so a business whose storage is full can still send a screenshot.
 - **Tests:** pgTAP `094_support_attachments`; `tests/integration/support-attachments.test.ts`; unit and component tests.
+
+## Help centre (Task 12.3)
+
+Articles and common questions that answer the usual questions before anyone opens a ticket. Anyone can read them, signed out too. The pages are under `/help` (`src/app/help`), and on the help host (`help.<platform>`) they're at the root: `/articles/…` there is `/help/articles/…`. Platform admins write them under **Help centre** in the admin portal (`/help` on the admin host). Code: `src/modules/support/help.ts`, `services/help.ts`, `services/admin-help.ts`; migration `20270114090000`.
+
+| Endpoint                                                    | Does                                                                                                                      | Who                     |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `GET /api/v1/help/categories`                               | `{ data: [{ slug, name, description, articleCount }] }`: the sections with something published, in order                  | anyone                  |
+| `GET /api/v1/help/articles?q=&category=&topic=&limit=`      | `{ data: [{ slug, title, summary, category, topics, publishedAt, updatedAt }] }`: of a section, for a topic, or a search  | anyone                  |
+| `GET /api/v1/help/articles/{slug}`                          | the article with its Markdown `body` and up to 5 `related` from its section; a draft or unknown article: 404              | anyone                  |
+| `GET /api/v1/help/faqs?q=&category=&topic=&limit=`          | `{ data: [{ id, question, answer, category, topics, updatedAt }] }`, as above                                             | anyone                  |
+| `GET /api/v1/admin/help`                                    | `{ categories, articles, faqs }`: everything, drafts too, with counts; articles without their bodies                      | platform admin with MFA |
+| `POST /api/v1/admin/help/categories`, `PUT/DELETE …/{id}`   | `{ slug, name, description?, sort? }` → 201 `{ id }` / 204; deleting one with articles: 409 (its questions stay, unfiled) | platform admin with MFA |
+| `POST /api/v1/admin/help/articles`, `GET/PUT/DELETE …/{id}` | `{ categoryId, slug, title, summary?, body, status?, topics?, sort? }` → 201 `{ id }` / the article with its body / 204   | platform admin with MFA |
+| `POST /api/v1/admin/help/faqs`, `PUT/DELETE …/{id}`         | `{ categoryId?, question, answer, status?, topics?, sort? }` → 201 `{ id }` / 204                                         | platform admin with MFA |
+
+- **Pages:** the home page (search, sections, common questions), `/help/categories/{slug}`, `/help/articles/{slug}`, `/help/search?q=` and `/help/topics/{topic}`. They work without JavaScript: search is a plain form and the questions open with `<details>`. Every page ends with **Contact support**, a new ticket in the workspace.
+- **Contextual help:** `PageHeader` takes `help="<topic>"` and shows a **Help** link to `/help/topics/<topic>` (a new tab), which lists the articles and questions tagged with that topic. It's on the calendar, booking rules, business settings, users, roles, subscription, security and support pages. Topics are keys, not article addresses, so renaming an article doesn't break a link; the known ones are `HELP_TOPIC_HINTS`, and `HelpTopic` makes a typo a type error. **Help → Help centre** in the sidebar opens the home page.
+- **Writing:** an article is in a section, has an address (filled in from its title until typed), a summary for lists and search, a Markdown body (up to 50,000 characters) and topics (up to 10). A question's answer is Markdown too (up to 5,000); a question without a section shows only on the home page and in search. Both are drafts until published, and lower **Order** comes first. Publishing the first time dates an article; later edits keep that date. The editor has a **Preview**.
+- **Markdown:** `## headings`, paragraphs, `**bold**`, `*italic*`, `` `code` ``, lists, numbered steps, `> tips`, fenced code, `---` and `[links](…)`. No HTML: it shows as text (see the [security checklist](docs/security-checklist.md#xss)). Link inside the help centre with `/help/…` paths, which work on both hosts.
+- **Search:** Postgres full-text search in English (so "booking" finds "book"), title before summary before body, plus a match on the start of a word in the title. 2 to 100 characters; best match first.
+- **Caching:** what is published is cached for a few minutes under the `help-centre` tag; an admin change expires it at once. Searches aren't cached.
+- **Starter content:** 4 sections, 7 articles and 5 questions, in the migration so every environment has them. We wrote them from how the app works today. **Have someone on the team read and correct them before launch.**
+- **Who:** any platform admin with MFA (Super or Support Admin) writes, and every change is audited (`help.category_*`, `help.article_*`, `help.faq_*`).
+- **Tests:** pgTAP `095_help_centre`; `tests/integration/help-centre.test.ts`; unit and component tests.
 
 ## Security
 

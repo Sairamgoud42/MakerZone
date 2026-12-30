@@ -2,6 +2,10 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import type { HelpTopic } from "@/modules/support";
+
+import { HelpLink } from "./help-link";
+
 export interface Crumb {
   label: string;
   href: string;
@@ -13,12 +17,15 @@ export function PageHeader({
   description,
   breadcrumbs = [],
   actions,
+  help,
 }: {
   title: ReactNode;
   description?: ReactNode;
   /** The pages above this one, outermost first; the title is the current page. */
   breadcrumbs?: readonly Crumb[];
   actions?: ReactNode;
+  /** A help centre topic: shows a Help link to its articles (contextual help, Task 12.3). */
+  help?: HelpTopic;
 }) {
   return (
     <header className="flex flex-col gap-2">
@@ -46,7 +53,12 @@ export function PageHeader({
           </h1>
           {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {(actions || help) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {help && <HelpLink topic={help} />}
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );
