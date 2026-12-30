@@ -6,8 +6,8 @@ import { useForm } from "react-hook-form";
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
+import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import type { InvitableRole } from "@/modules/tenants/server";
 
 import { inviteAction } from "../actions";
@@ -16,9 +16,6 @@ interface InviteValues {
   email: string;
   roleIds: string;
 }
-
-const SELECT =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 /** One invitation at a time; the new member can work in every branch. */
 export function InviteForm({ roles }: { roles: InvitableRole[] }) {
@@ -68,19 +65,12 @@ export function InviteForm({ roles }: { roles: InvitableRole[] }) {
           error={errors.email?.message}
           {...form.register("email")}
         />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="invite-role">Role</Label>
-          <select id="invite-role" className={SELECT} {...form.register("roleIds")}>
-            {roles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name}
-              </option>
-            ))}
-          </select>
-          {errors.roleIds?.message && (
-            <p className="text-sm text-destructive">{errors.roleIds.message}</p>
-          )}
-        </div>
+        <SelectField
+          label="Role"
+          options={roles.map((role) => ({ value: role.id, label: role.name }))}
+          error={errors.roleIds?.message}
+          {...form.register("roleIds")}
+        />
       </div>
       <div>
         <Button type="submit" variant="outline" disabled={pending}>

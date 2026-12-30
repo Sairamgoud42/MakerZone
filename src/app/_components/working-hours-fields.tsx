@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { WEEKDAYS, type Weekday, type WorkingHours } from "@/modules/tenants";
 
 /** One shift a day: the form's view of WorkingHours (which allows up to 4). */
@@ -69,7 +70,12 @@ export function WorkingHoursFields({
       <legend className="mb-2 text-sm font-medium">Opening hours</legend>
       {WEEKDAYS.map((day) => (
         <div key={day} className="flex flex-wrap items-center gap-3">
-          <label className="flex w-32 items-center gap-2 text-sm">
+          <label
+            className={cn(
+              "flex w-32 items-center gap-2 text-sm",
+              value[day].open && "max-sm:w-full",
+            )}
+          >
             <input
               type="checkbox"
               className="size-4 accent-primary"

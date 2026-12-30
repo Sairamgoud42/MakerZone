@@ -8,8 +8,8 @@ import type { z } from "zod";
 import { applyActionError } from "@/components/forms/apply-action-error";
 import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
+import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import {
   initialSettingsSchema,
   SLOT_INTERVALS,
@@ -17,9 +17,6 @@ import {
 } from "@/modules/tenants";
 
 import { saveSettingsAction } from "../actions";
-
-const SELECT =
-  "h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 // A short list keeps the server and browser renders identical; the current value is always included.
 const TIMEZONES = [
@@ -67,26 +64,22 @@ export function SettingsForm({
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">Region</legend>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="timezone">Time zone</Label>
-          <select id="timezone" className={SELECT} {...form.register("timezone")}>
-            {withCurrent(TIMEZONES, initial.timezone).map((tz) => (
-              <option key={tz} value={tz}>
-                {tz.replace("_", " ")}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="currency">Currency</Label>
-          <select id="currency" className={SELECT} {...form.register("currency")}>
-            {withCurrent(CURRENCIES, initial.currency).map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectField
+          label="Time zone"
+          options={withCurrent(TIMEZONES, initial.timezone).map((tz) => ({
+            value: tz,
+            label: tz.replace("_", " "),
+          }))}
+          {...form.register("timezone")}
+        />
+        <SelectField
+          label="Currency"
+          options={withCurrent(CURRENCIES, initial.currency).map((code) => ({
+            value: code,
+            label: code,
+          }))}
+          {...form.register("currency")}
+        />
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
@@ -127,20 +120,14 @@ export function SettingsForm({
       {showBookingRules && (
         <fieldset className="grid gap-4 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-medium">Online bookings</legend>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="slotIntervalMinutes">Time slots every</Label>
-            <select
-              id="slotIntervalMinutes"
-              className={SELECT}
-              {...form.register("slotIntervalMinutes")}
-            >
-              {SLOT_INTERVALS.map((minutes) => (
-                <option key={minutes} value={minutes}>
-                  {minutes} minutes
-                </option>
-              ))}
-            </select>
-          </div>
+          <SelectField
+            label="Time slots every"
+            options={SLOT_INTERVALS.map((minutes) => ({
+              value: minutes,
+              label: `${minutes} minutes`,
+            }))}
+            {...form.register("slotIntervalMinutes")}
+          />
           <FormField
             label="Minimum notice (minutes)"
             type="number"

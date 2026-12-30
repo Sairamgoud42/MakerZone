@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMfaStatus } from "@/modules/auth/server";
@@ -42,7 +43,7 @@ export default function MfaPage() {
   return (
     <div className="flex flex-1 items-start justify-center px-4 pt-8 pb-16 sm:items-center sm:pt-0">
       <div className="w-full max-w-sm">
-        <Suspense fallback={null}>
+        <Suspense fallback={<CardSkeleton cards={1} />}>
           <Mfa />
         </Suspense>
       </div>

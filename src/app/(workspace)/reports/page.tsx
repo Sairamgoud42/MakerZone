@@ -69,7 +69,7 @@ function ReportsOffer({ ctx }: { ctx: RequestContext }) {
       Sales, appointment, staff, service and customer reports come with Reports &amp; Analytics.{" "}
       <Link
         href={entitled ? "/settings/modules" : "/settings/subscription"}
-        className="text-primary underline-offset-4 hover:underline"
+        className="text-link underline-offset-4 hover:underline"
       >
         {entitled ? "Turn it on" : "See plans"}
       </Link>

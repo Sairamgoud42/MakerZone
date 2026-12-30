@@ -10,11 +10,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { publicEnv } from "@/lib/env/public";
-import { brandStyle } from "@/lib/theme/brand";
 import { CUSTOMER_SESSION_COOKIE } from "@/modules/appointments";
 import { customerFromSession } from "@/modules/appointments/server";
 import { findSiteBySlug } from "@/modules/tenants/server";
 
+import { SiteShell, SiteSkeleton } from "../_components/site-shell";
 import { CustomerSignIn, MyBookings } from "./customer-portal";
 
 export const metadata: Metadata = { title: "My bookings", robots: { index: false } };
@@ -27,31 +27,25 @@ async function Portal({ params }: { params: Promise<{ slug: string }> }) {
   const customer = await customerFromSession(site.tenantId, token).catch(() => null);
 
   return (
-    <main
-      style={brandStyle(site.primaryColour)}
-      className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12"
-    >
-      <header className="flex flex-col gap-1">
-        <Link href="/" className="text-sm text-muted-foreground hover:underline">
-          {site.displayName}
-        </Link>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">My bookings</h1>
-      </header>
+    <SiteShell site={site} title="My bookings">
       {customer ? (
         <MyBookings name={customer.name} />
       ) : (
         <CustomerSignIn siteKey={publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY} />
       )}
-      <Link href="/book" className="text-sm text-muted-foreground hover:underline">
+      <Link
+        href="/book"
+        className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline"
+      >
         Book an appointment
       </Link>
-    </main>
+    </SiteShell>
   );
 }
 
 export default function MyBookingsPage({ params }: PageProps<"/sites/[slug]/my-bookings">) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<SiteSkeleton />}>
       <Portal params={params} />
     </Suspense>
   );

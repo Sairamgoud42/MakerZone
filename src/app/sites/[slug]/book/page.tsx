@@ -4,18 +4,20 @@
 // The offer is read on the server; free times and the booking go through
 // /api/public/booking, which the proxy ties to this business.
 import type { Metadata } from "next";
+import { CalendarOff } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { publicEnv } from "@/lib/env/public";
 import { isAppError } from "@/lib/errors";
 import { requestMetaFromHeaders } from "@/lib/http/request-meta";
-import { brandStyle } from "@/lib/theme/brand";
 import { getPortalBusiness } from "@/modules/appointments/server";
 import { findSiteBySlug } from "@/modules/tenants/server";
 
+import { SiteShell, SiteSkeleton } from "../_components/site-shell";
 import { BookingPortal } from "./booking-portal";
 
 export const metadata: Metadata = { title: "Book an appointment" };
@@ -32,38 +34,41 @@ async function Book({ params }: { params: Promise<{ slug: string }> }) {
   });
 
   return (
-    <main
-      style={brandStyle(site.primaryColour)}
-      className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12"
-    >
-      <header className="flex flex-col gap-1">
-        <Link href="/" className="text-sm text-muted-foreground hover:underline">
-          {site.displayName}
-        </Link>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Book an appointment</h1>
-        <Link href="/my-bookings" className="text-sm text-muted-foreground hover:underline">
+    <SiteShell
+      site={site}
+      title="Book an appointment"
+      description={
+        <Link
+          href="/my-bookings"
+          className="self-start text-sm text-muted-foreground underline-offset-4 hover:underline"
+        >
           Already booked? See or cancel your bookings
         </Link>
-      </header>
+      }
+    >
       {business === "busy" ? (
-        <p className="text-muted-foreground" role="alert">
-          Too many requests from your connection. Please try again in a few minutes.
-        </p>
+        <EmptyState>
+          <span role="alert">
+            Too many requests from your connection. Please try again in a few minutes.
+          </span>
+        </EmptyState>
       ) : business ? (
         <BookingPortal business={business} siteKey={publicEnv.NEXT_PUBLIC_TURNSTILE_SITE_KEY} />
       ) : (
-        <p className="text-muted-foreground" data-testid="booking-closed">
-          {site.displayName} doesn&apos;t take bookings online at the moment. Please contact them
-          directly.
-        </p>
+        <EmptyState icon={CalendarOff}>
+          <span data-testid="booking-closed">
+            {site.displayName} doesn&apos;t take bookings online at the moment. Please contact them
+            directly.
+          </span>
+        </EmptyState>
       )}
-    </main>
+    </SiteShell>
   );
 }
 
 export default function BookPage({ params }: PageProps<"/sites/[slug]/book">) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<SiteSkeleton />}>
       <Book params={params} />
     </Suspense>
   );

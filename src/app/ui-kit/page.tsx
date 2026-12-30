@@ -1,6 +1,7 @@
 import { CalendarDays, CircleCheck, IndianRupee, Users } from "lucide-react";
 import { Suspense } from "react";
 
+import { ChoiceCard } from "@/components/shared/choice-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterTabs } from "@/components/shared/filter-tabs";
 import { CardSkeleton, TableSkeleton } from "@/components/shared/loading-state";
@@ -225,6 +226,16 @@ export default function Home() {
           <p className="text-sm">Prefers morning appointments.</p>
         </SectionCard>
       </section>
+
+      <fieldset className="grid gap-3 md:grid-cols-2">
+        <legend className="mb-3 font-heading text-lg font-semibold">Choice cards</legend>
+        <ChoiceCard type="radio" name="kit-choice" defaultChecked>
+          <span className="text-sm font-medium">Haircut</span>
+        </ChoiceCard>
+        <ChoiceCard type="radio" name="kit-choice">
+          <span className="text-sm font-medium">Hair spa</span>
+        </ChoiceCard>
+      </fieldset>
 
       <section className="grid gap-4 md:grid-cols-2">
         <TableSkeleton rows={3} />

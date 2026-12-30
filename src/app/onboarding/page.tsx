@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { ThemeToggle } from "@/components/theme-toggle";
+import { FocusShell } from "@/components/layouts/focus-shell";
+import { CardSkeleton } from "@/components/shared/loading-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { publicEnv } from "@/lib/env/public";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -41,18 +42,14 @@ async function Onboarding() {
  */
 export default function OnboardingPage() {
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex items-center justify-between px-6 py-4">
-        <span className="font-heading text-lg font-semibold tracking-tight">MakerZone</span>
-        <ThemeToggle />
-      </header>
+    <FocusShell>
       <main className="flex flex-1 items-start justify-center px-4 pt-8 pb-16">
         <div className="w-full max-w-xl">
-          <Suspense fallback={null}>
+          <Suspense fallback={<CardSkeleton cards={1} />}>
             <Onboarding />
           </Suspense>
         </div>
       </main>
-    </div>
+    </FocusShell>
   );
 }

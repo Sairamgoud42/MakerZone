@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { apiFetch, isApiError } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import {
@@ -14,9 +15,6 @@ import {
   type FeedbackRating,
   type FeedbackRequest,
 } from "@/modules/crm";
-
-const TEXTAREA =
-  "w-full rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function problem(error: unknown): string {
   if (isApiError(error) && error.code === "VALIDATION_FAILED") {
@@ -96,7 +94,7 @@ export function FeedbackForm({ token, initial }: { token: string; initial: Feedb
             <label
               key={value}
               className={cn(
-                "cursor-pointer rounded-md px-1 text-3xl leading-none has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+                "cursor-pointer rounded-lg px-1.5 py-1 text-4xl leading-none has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
                 rating !== null && value <= rating ? "text-primary" : "text-muted-foreground",
               )}
             >
@@ -121,13 +119,12 @@ export function FeedbackForm({ token, initial }: { token: string; initial: Feedb
       </fieldset>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={commentId}>Anything you&apos;d like to tell us? (optional)</Label>
-        <textarea
+        <Textarea
           id={commentId}
           rows={4}
           maxLength={FEEDBACK_COMMENT_MAX_LENGTH}
           value={comment}
           onChange={(e) => setComment(e.target.value)}
-          className={TEXTAREA}
         />
       </div>
       {error && (
@@ -136,7 +133,7 @@ export function FeedbackForm({ token, initial }: { token: string; initial: Feedb
         </p>
       )}
       <div>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" size="lg" disabled={pending}>
           {pending ? "Sending…" : "Send feedback"}
         </Button>
       </div>

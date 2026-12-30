@@ -2,6 +2,7 @@ import { onboardingChecklist } from "@/modules/tenants";
 
 import { requireSetupPage } from "../_lib/require-setup";
 import { StepLink } from "./step-link";
+import { StepList } from "./step-list";
 
 /** All 10 steps with their status; wizard steps link to their page. */
 export async function SetupSteps() {
@@ -14,13 +15,19 @@ export async function SetupSteps() {
       <p className="text-sm text-muted-foreground">
         {done} of {items.length} steps finished
       </p>
-      <ol className="flex flex-col gap-1">
+      <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-primary"
+          style={{ width: `${(done / items.length) * 100}%` }}
+        />
+      </div>
+      <StepList>
         {items.map((item, index) => (
           <li key={item.key}>
             <StepLink item={item} number={index + 1} />
           </li>
         ))}
-      </ol>
+      </StepList>
     </nav>
   );
 }

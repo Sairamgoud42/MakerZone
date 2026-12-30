@@ -39,7 +39,7 @@ export function ColourField({
       <input
         type="color"
         aria-label={`Pick the ${label.toLowerCase()}`}
-        className="mb-0.5 h-9 w-12 cursor-pointer rounded-md border bg-transparent disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-8 w-12 cursor-pointer rounded-lg border border-input bg-card p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
         value={isHexColour(value) && value.length === 7 ? value : FALLBACK}
         disabled={disabled}
         onChange={(event) => onPick(event.target.value)}

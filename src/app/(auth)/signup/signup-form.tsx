@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -34,7 +35,10 @@ export function SignUpForm() {
   if (sentTo) {
     return (
       <div role="status" className="flex flex-col gap-3 text-sm">
-        <p className="font-medium">Check your email</p>
+        <p className="flex items-center gap-2 font-medium">
+          <MailCheck aria-hidden className="size-5 text-success" />
+          Check your email
+        </p>
         <p className="text-muted-foreground">
           We sent a link to <span className="text-foreground">{sentTo}</span>. Open it to verify
           your address and finish setting up your account.

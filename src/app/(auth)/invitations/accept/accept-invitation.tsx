@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 
 import { FormError } from "@/components/forms/form-error";
+import { FormSkeleton } from "@/components/shared/loading-state";
 import { Button } from "@/components/ui/button";
 import type { ActionError } from "@/lib/http/action-result";
 
@@ -66,8 +67,7 @@ export function AcceptInvitation() {
     });
   }, []);
 
-  if (state.kind === "loading")
-    return <p className="text-sm text-muted-foreground">Loading invitation…</p>;
+  if (state.kind === "loading") return <FormSkeleton fields={1} label="Loading invitation…" />;
   if (state.kind === "no-token") {
     return (
       <p className="text-sm text-muted-foreground">

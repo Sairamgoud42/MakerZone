@@ -32,6 +32,7 @@
   --color-viz-axis: var(--viz-axis);
   --color-viz-good: var(--viz-good);
   --color-viz-critical: var(--viz-critical);
+  --color-link: var(--link);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -95,6 +96,8 @@
   --input: oklch(0.871 0.006 286.286);
   /* Not the tenant's colour: a pale brand would hide the focus ring. */
   --ring: oklch(0.511 0.262 276.966);
+  /* Link text: like the ring, readable on cards in both themes. */
+  --link: oklch(0.511 0.262 276.966);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -145,6 +148,7 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.673 0.182 276.935);
+  --link: oklch(0.673 0.182 276.935);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);

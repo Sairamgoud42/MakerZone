@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { FormSkeleton } from "@/components/shared/loading-state";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { LoginForm } from "./login-form";
@@ -18,7 +19,7 @@ export default function LoginPage() {
       </CardHeader>
       <CardContent>
         {/* Reads ?next and ?error, which are request data: stream it (Cache Components). */}
-        <Suspense fallback={null}>
+        <Suspense fallback={<FormSkeleton fields={2} />}>
           <LoginForm />
         </Suspense>
       </CardContent>
