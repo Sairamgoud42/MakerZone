@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { todayIn } from "@/modules/appointments";
 import { getBusinessTimeZone, listHolidays } from "@/modules/appointments/server";
 import { listBranches } from "@/modules/tenants/server";
@@ -47,16 +50,16 @@ async function Holidays() {
 
 export default function HolidaysPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Holidays</h1>
-        <p className="text-sm text-muted-foreground">
-          Days you&apos;re closed. Nobody can be booked then, whatever their working hours.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Holidays"
+        description={
+          <>Days you&apos;re closed. Nobody can be booked then, whatever their working hours.</>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Holidays />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

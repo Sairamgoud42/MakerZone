@@ -3,15 +3,23 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import type { ActionResult } from "@/lib/http/action-result";
 import { describeHolidayHours, type Holiday } from "@/modules/appointments";
 
 import { createHolidayAction, deleteHolidayAction, updateHolidayAction } from "./actions";
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 const DATE = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
@@ -124,7 +132,7 @@ export function HolidayManager({
   return (
     <div className="flex flex-col gap-6">
       {canManage && (
-        <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-4">
+        <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <h2 className="text-sm font-medium">{editing ? "Edit holiday" : "Add a holiday"}</h2>
           <div className="flex flex-wrap gap-3">
             <div className="flex flex-col gap-1">
@@ -150,19 +158,19 @@ export function HolidayManager({
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="holiday-branch">Where</Label>
-              <select
+              <NativeSelect
                 id="holiday-branch"
-                className={SELECT}
+
                 value={form.branchId}
                 onChange={(e) => set({ branchId: e.target.value })}
               >
-                {allowEveryBranch && <option value="">Every branch</option>}
+                {allowEveryBranch && <NativeSelectOption value="">Every branch</NativeSelectOption>}
                 {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
+                  <NativeSelectOption key={b.id} value={b.id}>
                     {b.name}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
           <label className="flex items-center gap-2 text-sm">
@@ -217,63 +225,51 @@ export function HolidayManager({
       )}
 
       {holidays.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          No holidays this year yet.
-        </p>
+        <EmptyState>No holidays this year yet.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Date
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Holiday
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Where
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Hours
-                </th>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Date</TableHead>
+              <TableHead scope="col">Holiday</TableHead>
+              <TableHead scope="col">Where</TableHead>
+              <TableHead scope="col">Hours</TableHead>
+              {canManage && (
+                <TableHead scope="col">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {holidays.map((h) => (
+              <TableRow key={h.id} className={h.date < today ? "text-muted-foreground" : ""}>
+                <TableCell className="whitespace-nowrap">{dayLabel(h.date)}</TableCell>
+                <TableCell className="font-medium">{h.name}</TableCell>
+                <TableCell>
+                  {h.branchId ? (branchName.get(h.branchId) ?? "A branch") : "Every branch"}
+                </TableCell>
+                <TableCell>{describeHolidayHours(h)}</TableCell>
                 {canManage && (
-                  <th scope="col" className="px-3 py-2">
-                    <span className="sr-only">Actions</span>
-                  </th>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <Button size="sm" variant="ghost" onClick={() => edit(h)}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending}
+                      aria-label={`Remove ${h.name}`}
+                      onClick={() => remove(h)}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
                 )}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {holidays.map((h) => (
-                <tr key={h.id} className={h.date < today ? "text-muted-foreground" : ""}>
-                  <td className="px-3 py-2 whitespace-nowrap">{dayLabel(h.date)}</td>
-                  <td className="px-3 py-2 font-medium">{h.name}</td>
-                  <td className="px-3 py-2">
-                    {h.branchId ? (branchName.get(h.branchId) ?? "A branch") : "Every branch"}
-                  </td>
-                  <td className="px-3 py-2">{describeHolidayHours(h)}</td>
-                  {canManage && (
-                    <td className="px-3 py-2 text-right whitespace-nowrap">
-                      <Button size="sm" variant="ghost" onClick={() => edit(h)}>
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={pending}
-                        aria-label={`Remove ${h.name}`}
-                        onClick={() => remove(h)}
-                      >
-                        Remove
-                      </Button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </div>
   );

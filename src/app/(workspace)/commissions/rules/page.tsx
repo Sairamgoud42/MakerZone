@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import {
   getBusinessCurrency,
   listServiceCategories,
@@ -51,21 +53,21 @@ async function Rules() {
 
 export default function CommissionRulesPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/commissions" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Commissions
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Commission rules</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          One rule applies to each item on a bill: the person&apos;s own rules before
-          everyone&apos;s, and within those the service&apos;s, then its category&apos;s, then all
-          services. A percentage is of the price after discounts, before GST.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Commission rules"
+        description={
+          <>
+            One rule applies to each item on a bill: the person&apos;s own rules before
+            everyone&apos;s, and within those the service&apos;s, then its category&apos;s, then all
+            services. A percentage is of the price after discounts, before GST.
+          </>
+        }
+        breadcrumbs={[{ label: "Commissions", href: "/commissions" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Rules />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

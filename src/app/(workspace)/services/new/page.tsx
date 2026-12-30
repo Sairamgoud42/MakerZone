@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { listServiceCategories } from "@/modules/core/server";
 
@@ -45,14 +47,11 @@ async function NewService() {
 
 export default function NewServicePage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/services" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Services
-      </Link>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Add a service</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Add a service" breadcrumbs={[{ label: "Services", href: "/services" }]} />
+      <Suspense fallback={<CardSkeleton />}>
         <NewService />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

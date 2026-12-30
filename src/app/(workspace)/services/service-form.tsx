@@ -9,7 +9,9 @@ import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
 import { SelectField } from "@/components/forms/select-field";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { Service, ServiceCategory } from "@/modules/core/server";
 
 import { createServiceAction, updateServiceAction, updateServiceBranchesAction } from "./actions";
@@ -40,9 +42,6 @@ interface ServiceValues {
   priceIncludesTax: "" | "yes" | "no";
   branches: BranchRow[];
 }
-
-const TEXTAREA =
-  "rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 aria-invalid:border-destructive dark:bg-input/30";
 
 function branchRows(service: Service | null, branches: BranchOption[]): BranchRow[] {
   return branches.map((b) => {
@@ -75,7 +74,7 @@ function BranchTable({
       <p className="text-sm text-muted-foreground">
         Leave the price empty to use the standard price at that branch.
       </p>
-      <div className="flex flex-col divide-y rounded-lg border">
+      <div className="flex flex-col divide-y rounded-xl border bg-card">
         {fields.map((field, index) => (
           <div key={field.id} className="flex flex-wrap items-center gap-3 px-3 py-2">
             <label className="flex min-w-40 flex-1 items-center gap-2 text-sm">
@@ -88,11 +87,11 @@ function BranchTable({
             </label>
             <div className="flex items-center gap-1 text-sm">
               <span className="text-muted-foreground">{currencySymbol}</span>
-              <input
+              <Input
                 inputMode="decimal"
                 placeholder="Standard"
                 aria-label={`Price at ${field.name}`}
-                className="h-8 w-28 rounded-md border border-input bg-transparent px-2 text-sm"
+                className="w-28"
                 {...form.register(`branches.${index}.price`)}
               />
             </div>
@@ -255,10 +254,9 @@ export function ServiceForm({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="service-description">Description (optional)</Label>
-            <textarea
+            <Textarea
               id="service-description"
               rows={3}
-              className={TEXTAREA}
               aria-invalid={errors.description ? true : undefined}
               {...form.register("description")}
             />

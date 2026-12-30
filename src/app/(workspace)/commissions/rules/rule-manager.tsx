@@ -3,9 +3,12 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 import { formatMoney } from "@/modules/core";
 import {
@@ -24,8 +27,6 @@ import {
   deleteCommissionRuleAction,
   updateCommissionRuleAction,
 } from "./actions";
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 interface Option {
   id: string;
@@ -132,23 +133,18 @@ export function RuleManager({
       reset();
     });
   };
-  const remove = (rule: CommissionRule) => {
-    if (!window.confirm(`Remove the rule "${label(rule)}"? What was already earned stays.`)) {
-      return;
-    }
-    startTransition(async () => {
-      const result = await deleteCommissionRuleAction(rule.id);
-      if (result.ok) {
-        toast.success("Removed.");
-        if (editing?.id === rule.id) reset();
-      } else toast.error(result.error.message);
-    });
+  const remove = async (rule: CommissionRule) => {
+    const result = await deleteCommissionRuleAction(rule.id);
+    if (result.ok) {
+      toast.success("Removed.");
+      if (editing?.id === rule.id) reset();
+    } else toast.error(result.error.message);
   };
 
   return (
     <div className="flex flex-col gap-6">
       {canManage && (
-        <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-4">
+        <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <h2 className="text-sm font-medium">
             {editing ? `Edit ${label(editing)}` : "Add a rule"}
           </h2>
@@ -157,88 +153,88 @@ export function RuleManager({
               <>
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="rule-staff">Who</Label>
-                  <select
+                  <NativeSelect
                     id="rule-staff"
-                    className={SELECT}
+
                     value={form.staffId}
                     onChange={(e) => set({ staffId: e.target.value })}
                   >
-                    <option value="">Everyone</option>
+                    <NativeSelectOption value="">Everyone</NativeSelectOption>
                     {staff
                       .filter((s) => s.isActive)
                       .map((s) => (
-                        <option key={s.id} value={s.id}>
+                        <NativeSelectOption key={s.id} value={s.id}>
                           {s.name}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="rule-for">For</Label>
-                  <select
+                  <NativeSelect
                     id="rule-for"
-                    className={SELECT}
+
                     value={form.appliesTo}
                     onChange={(e) => set({ appliesTo: e.target.value as CommissionTarget })}
                   >
                     {COMMISSION_TARGETS.map((t) => (
-                      <option key={t} value={t}>
+                      <NativeSelectOption key={t} value={t}>
                         {COMMISSION_TARGET_LABELS[t]}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                  </select>
+                  </NativeSelect>
                 </div>
                 {form.appliesTo === "category" && (
                   <div className="flex flex-col gap-1">
                     <Label htmlFor="rule-category">Category</Label>
-                    <select
+                    <NativeSelect
                       id="rule-category"
                       required
-                      className={SELECT}
+
                       value={form.categoryId}
                       onChange={(e) => set({ categoryId: e.target.value })}
                     >
-                      <option value="">Choose…</option>
+                      <NativeSelectOption value="">Choose…</NativeSelectOption>
                       {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
+                        <NativeSelectOption key={c.id} value={c.id}>
                           {c.name}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
                 )}
                 {form.appliesTo === "service" && (
                   <div className="flex flex-col gap-1">
                     <Label htmlFor="rule-service">Service</Label>
-                    <select
+                    <NativeSelect
                       id="rule-service"
                       required
-                      className={SELECT}
+
                       value={form.serviceId}
                       onChange={(e) => set({ serviceId: e.target.value })}
                     >
-                      <option value="">Choose…</option>
+                      <NativeSelectOption value="">Choose…</NativeSelectOption>
                       {services.map((s) => (
-                        <option key={s.id} value={s.id}>
+                        <NativeSelectOption key={s.id} value={s.id}>
                           {s.name}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </div>
                 )}
               </>
             )}
             <div className="flex flex-col gap-1">
               <Label htmlFor="rule-type">They earn</Label>
-              <select
+              <NativeSelect
                 id="rule-type"
-                className={SELECT}
+
                 value={form.rateType}
                 onChange={(e) => set({ rateType: e.target.value as CommissionRateType })}
               >
-                <option value="percent">A percentage</option>
-                <option value="amount">An amount each time</option>
-              </select>
+                <NativeSelectOption value="percent">A percentage</NativeSelectOption>
+                <NativeSelectOption value="amount">An amount each time</NativeSelectOption>
+              </NativeSelect>
             </div>
             <div className="flex w-32 flex-col gap-1">
               <Label htmlFor="rule-rate">
@@ -276,14 +272,15 @@ export function RuleManager({
       )}
 
       {groups.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
-          No rules yet, so no one earns commission.
-        </p>
+        <EmptyState>No rules yet, so no one earns commission.</EmptyState>
       ) : (
         groups.map((group) => (
           <section key={group.id ?? "everyone"} className="flex flex-col gap-2">
             <h2 className="text-sm font-medium">{group.name}</h2>
-            <ul aria-label={group.name} className="flex flex-col divide-y rounded-lg border">
+            <ul
+              aria-label={group.name}
+              className="flex flex-col divide-y rounded-xl border bg-card"
+            >
               {group.rules.map((rule) => (
                 <li key={rule.id} className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
                   <span className="min-w-0 flex-1">{describeCommissionTarget(rule, names)}</span>
@@ -300,15 +297,22 @@ export function RuleManager({
                       >
                         Edit
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={pending}
-                        aria-label={`Remove ${label(rule)}`}
-                        onClick={() => remove(rule)}
-                      >
-                        Remove
-                      </Button>
+                      <ConfirmDialog
+                        trigger={
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={pending}
+                            aria-label={`Remove ${label(rule)}`}
+                          >
+                            Remove
+                          </Button>
+                        }
+                        title={`Remove the rule "${label(rule)}"?`}
+                        description="What was already earned stays."
+                        confirmLabel="Remove"
+                        onConfirm={() => remove(rule)}
+                      />
                     </>
                   )}
                 </li>

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 import {
   LEAVE_TYPES,
@@ -17,8 +18,6 @@ import {
 } from "@/modules/appointments";
 
 import { LeaveList, type LeaveItem } from "../leave-list";
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 const DATE = new Intl.DateTimeFormat("en-IN", {
   weekday: "short",
@@ -166,7 +165,7 @@ function LeaveForm({
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-3">
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border bg-card p-3">
       <div className="flex flex-wrap gap-3">
         <div className="flex flex-col gap-1">
           <Label htmlFor="leave-start">First day</Label>
@@ -196,18 +195,18 @@ function LeaveForm({
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="leave-type">Type</Label>
-          <select
+          <NativeSelect
             id="leave-type"
-            className={SELECT}
+
             value={form.leaveType}
             onChange={(e) => set({ leaveType: e.target.value as LeaveType })}
           >
             {LEAVE_TYPES.map((t) => (
-              <option key={t} value={t}>
+              <NativeSelectOption key={t} value={t}>
                 {LEAVE_TYPE_LABEL[t]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       <label className="flex items-center gap-2 text-sm">
@@ -312,7 +311,7 @@ function BlockedTimes({
       {breaks.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing blocked.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-xl border bg-card">
           {breaks.map((b) => (
             <li
               key={b.id}

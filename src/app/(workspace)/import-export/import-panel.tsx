@@ -6,6 +6,14 @@ import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from "@/components/ui/table";
 import { apiFetch, isApiError } from "@/lib/query";
 import { IMPORT_ENTITY_LABELS, IMPORT_MAX_ROWS, type ImportEntity } from "@/modules/core";
 import type { ImportJob } from "@/modules/core/server";
@@ -100,7 +108,11 @@ export function ImportPanel({
   return (
     <div className="flex flex-col gap-4">
       {entities.length > 1 && (
-        <div role="radiogroup" aria-label="What to import" className="flex gap-2 text-sm">
+        <div
+          role="radiogroup"
+          aria-label="What to import"
+          className="flex w-fit gap-0.5 rounded-lg border bg-muted/60 p-0.5 text-sm"
+        >
           {entities.map((e) => (
             <button
               key={e}
@@ -113,7 +125,7 @@ export function ImportPanel({
                 setJob(null);
                 setProblem(null);
               }}
-              className="rounded-full border px-3 py-1 disabled:opacity-50 aria-checked:bg-muted aria-checked:font-medium"
+              className="h-7 rounded-md px-3 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 aria-checked:bg-card aria-checked:font-medium aria-checked:text-foreground aria-checked:shadow-xs"
             >
               {IMPORT_ENTITY_LABELS[e]}
             </button>
@@ -180,7 +192,10 @@ export function ImportPanel({
       )}
 
       {job && (
-        <section aria-label="Check result" className="flex flex-col gap-3 rounded-lg border p-4">
+        <section
+          aria-label="Check result"
+          className="flex flex-col gap-3 rounded-xl border bg-card p-4"
+        >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-medium">{job.fileName ?? "Your file"}</h3>
             <p className="text-sm text-muted-foreground">
@@ -192,33 +207,29 @@ export function ImportPanel({
           <ImportResult job={job} />
 
           {job.status === "validated" && job.preview.rows.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <caption className="pb-1 text-left text-xs text-muted-foreground">
-                  The first rows that will be imported
-                </caption>
-                <thead className="text-left text-muted-foreground">
-                  <tr>
-                    {job.preview.columns.map((c) => (
-                      <th key={c} scope="col" className="py-1 pr-3 font-medium">
-                        {c}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {job.preview.rows.map((row) => (
-                    <tr key={row[0]} className="border-t">
-                      {row.map((cell, i) => (
-                        <td key={i} className="py-1 pr-3">
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
+            <Table>
+              <caption className="caption-top border-b px-4 py-2 text-left text-xs text-muted-foreground">
+                The first rows that will be imported
+              </caption>
+              <TableHeader>
+                <TableRow>
+                  {job.preview.columns.map((c) => (
+                    <TableHead key={c} scope="col">
+                      {c}
+                    </TableHead>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {job.preview.rows.map((row) => (
+                  <TableRow key={row[0]}>
+                    {row.map((cell, i) => (
+                      <TableCell key={i}>{cell}</TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
 
           {job.problems.length > 0 && (

@@ -1,8 +1,15 @@
+import { Download, FileSpreadsheet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { FilterTabs } from "@/components/shared/filter-tabs";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { getBusinessCurrency } from "@/modules/core/server";
 import {
@@ -24,15 +31,29 @@ export const metadata: Metadata = { title: "Commissions" };
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
-const FIELD =
-  "h-8 rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 const LINK = "text-primary underline-offset-4 hover:underline";
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p role="alert" className="rounded-lg border p-6 text-sm text-muted-foreground">
+    <p role="alert" className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
       {children}
     </p>
+  );
+}
+
+async function CommissionActions() {
+  const ctx = await requireWorkspacePage("/commissions");
+  if (
+    !ctx.enabledModules.has("salon") ||
+    !ctx.permissions.has("salon.commission.view") ||
+    !seesEveryone(ctx)
+  ) {
+    return null;
+  }
+  return (
+    <Button asChild size="sm" variant="outline">
+      <Link href="/commissions/rules">Commission rules</Link>
+    </Button>
   );
 }
 
@@ -95,7 +116,7 @@ async function Commissions({
   return (
     <div className="flex flex-col gap-6">
       {rules?.length === 0 && (
-        <p className="rounded-lg border p-4 text-sm">
+        <p className="rounded-xl border bg-card p-4 text-sm">
           No one earns commission yet.{" "}
           {can("salon.commission.manage") && (
             <Link href="/commissions/rules" className={LINK}>
@@ -105,43 +126,41 @@ async function Commissions({
         </p>
       )}
       <div className="flex flex-col gap-3">
-        <nav aria-label="Period" className="flex flex-wrap gap-2 text-sm">
-          {REPORT_PRESETS.map((p) => (
-            <Link
-              key={p}
-              href={href(presetRange(p, today))}
-              aria-current={p === preset ? "page" : undefined}
-              className="rounded-full border px-3 py-1 aria-[current=page]:bg-muted aria-[current=page]:font-medium"
-            >
-              {REPORT_PRESET_LABELS[p]}
-            </Link>
-          ))}
-        </nav>
+        <FilterTabs
+          label="Period"
+          items={REPORT_PRESETS.map((p) => ({
+            href: href(presetRange(p, today)),
+            label: REPORT_PRESET_LABELS[p],
+            current: p === preset,
+          }))}
+        />
         <form action="/commissions" className="flex flex-wrap items-end gap-3 text-sm">
           {staffId && <input type="hidden" name="staff" value={staffId} />}
           <label className="flex flex-col gap-1">
             <span className="text-muted-foreground">From</span>
-            <input type="date" name="from" defaultValue={from} required className={FIELD} />
+            <Input type="date" name="from" defaultValue={from} required className="w-auto" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-muted-foreground">To</span>
-            <input type="date" name="to" defaultValue={to} required className={FIELD} />
+            <Input type="date" name="to" defaultValue={to} required className="w-auto" />
           </label>
           {everyone && mine.length > 1 && (
             <label className="flex flex-col gap-1">
               <span className="text-muted-foreground">Branch</span>
-              <select name="branch" defaultValue={branch?.id ?? ""} className={FIELD}>
-                <option value="">{allBranches ? "All branches" : "All my branches"}</option>
+              <NativeSelect name="branch" defaultValue={branch?.id ?? ""}>
+                <NativeSelectOption value="">
+                  {allBranches ? "All branches" : "All my branches"}
+                </NativeSelectOption>
                 {mine.map((b) => (
-                  <option key={b.id} value={b.id}>
+                  <NativeSelectOption key={b.id} value={b.id}>
                     {b.name}
                     {b.isActive ? "" : " (closed)"}
-                  </option>
+                  </NativeSelectOption>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
-          <Button type="submit" size="sm" variant="outline">
+          <Button type="submit" variant="outline">
             Show
           </Button>
         </form>
@@ -163,15 +182,21 @@ async function Commissions({
               </p>
             )}
             {can("salon.commission.export") && (
-              <p className="ml-auto flex items-center gap-3">
+              <div className="ml-auto flex items-center gap-2">
                 <span className="text-muted-foreground">Download</span>
-                <a href={download("xlsx")} download className={LINK}>
-                  Excel
-                </a>
-                <a href={download("csv")} download className={LINK}>
-                  CSV
-                </a>
-              </p>
+                <Button asChild size="sm" variant="outline">
+                  <a href={download("xlsx")} download>
+                    <FileSpreadsheet aria-hidden />
+                    Excel
+                  </a>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <a href={download("csv")} download>
+                    <Download aria-hidden />
+                    CSV
+                  </a>
+                </Button>
+              </div>
             )}
           </div>
           <CommissionView
@@ -182,24 +207,24 @@ async function Commissions({
           />
         </>
       )}
-      {everyone && (
-        <p className="text-sm">
-          <Link href="/commissions/rules" className={LINK}>
-            Commission rules
-          </Link>
-        </p>
-      )}
     </div>
   );
 }
 
 export default function CommissionsPage({ searchParams }: PageProps<"/commissions">) {
   return (
-    <div className="flex flex-col gap-4 px-4 py-6 sm:px-6">
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Commissions</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Commissions"
+        actions={
+          <Suspense>
+            <CommissionActions />
+          </Suspense>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <Commissions searchParams={searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

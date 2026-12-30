@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
@@ -31,14 +33,11 @@ async function NewStaff() {
 
 export default function NewStaffPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/staff" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Staff
-      </Link>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Add a staff member</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Add a staff member" breadcrumbs={[{ label: "Staff", href: "/staff" }]} />
+      <Suspense fallback={<CardSkeleton />}>
         <NewStaff />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

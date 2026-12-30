@@ -65,7 +65,7 @@ export function LeaveList({
     });
 
   return (
-    <ul className="divide-y rounded-lg border">
+    <ul className="divide-y rounded-xl border bg-card">
       {items.map(({ leave, staffName, canDecide, isOwn }) => {
         const open = leave.status === "requested" || leave.status === "approved";
         const canDecideThis = !disabled && canDecide && leave.status === "requested";

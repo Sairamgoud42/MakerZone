@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { groupSlotsByTime, slotTime, slotsQuerySchema, todayIn } from "@/modules/appointments";
 import { findSlots, getBranchTimeZone, listResources } from "@/modules/appointments/server";
 import { listServices, listStaff } from "@/modules/core/server";
@@ -12,8 +17,6 @@ import { listBranches } from "@/modules/tenants/server";
 import { requireWorkspacePage } from "../_lib/require-workspace";
 
 export const metadata: Metadata = { title: "Find a time" };
-
-const SELECT = "h-9 rounded-md border border-input bg-transparent px-2 text-sm";
 
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
 
@@ -71,50 +74,47 @@ async function FindATime({
 
   return (
     <div className="flex flex-col gap-6">
-      <form action="/availability" className="flex flex-wrap items-end gap-3 rounded-lg border p-4">
+      <form
+        action="/availability"
+        className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4"
+      >
         {myBranches.length > 1 && (
           <div className="flex flex-col gap-1">
             <Label htmlFor="find-branch">Branch</Label>
-            <select id="find-branch" name="branchId" defaultValue={branchId} className={SELECT}>
+            <NativeSelect id="find-branch" name="branchId" defaultValue={branchId}>
               {myBranches.map((b) => (
-                <option key={b.id} value={b.id}>
+                <NativeSelectOption key={b.id} value={b.id}>
                   {b.name}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         )}
         {myBranches.length === 1 && <input type="hidden" name="branchId" value={branchId} />}
         <div className="flex flex-col gap-1">
           <Label htmlFor="find-service">Service</Label>
-          <select
-            id="find-service"
-            name="serviceId"
-            required
-            defaultValue={serviceId}
-            className={SELECT}
-          >
-            <option value="" disabled>
+          <NativeSelect id="find-service" name="serviceId" required defaultValue={serviceId}>
+            <NativeSelectOption value="" disabled>
               Choose a service
-            </option>
+            </NativeSelectOption>
             {services.map((s) => (
-              <option key={s.id} value={s.id}>
+              <NativeSelectOption key={s.id} value={s.id}>
                 {s.name}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         {staff.length > 0 && (
           <div className="flex flex-col gap-1">
             <Label htmlFor="find-staff">With</Label>
-            <select id="find-staff" name="staffId" defaultValue={staffId} className={SELECT}>
-              <option value="">Anyone</option>
+            <NativeSelect id="find-staff" name="staffId" defaultValue={staffId}>
+              <NativeSelectOption value="">Anyone</NativeSelectOption>
               {staff.map((s) => (
-                <option key={s.id} value={s.id}>
+                <NativeSelectOption key={s.id} value={s.id}>
                   {s.displayName}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         )}
         <div className="flex flex-col gap-1">
@@ -129,10 +129,10 @@ async function FindATime({
           Choose a service and a day to see the free start times.
         </p>
       ) : groups.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+        <EmptyState>
           No free times that day. Check who performs the service, their working hours, leave and
           holidays.
-        </p>
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
@@ -140,7 +140,7 @@ async function FindATime({
           </p>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {groups.map((g) => (
-              <li key={g.localStart} className="rounded-md border px-3 py-2 text-sm">
+              <li key={g.localStart} className="rounded-lg border bg-card px-3 py-2 text-sm">
                 <span className="font-medium tabular-nums">{slotTime(g.localStart)}</span>
                 <span className="text-muted-foreground">
                   {" · "}
@@ -163,17 +163,14 @@ async function FindATime({
 
 export default function AvailabilityPage({ searchParams }: PageProps<"/availability">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Find a time</h1>
-        <p className="text-sm text-muted-foreground">
-          Free start times for a service, from working hours, breaks, leave, holidays, rooms and the
-          booking rules.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Find a time"
+        description="Free start times for a service, from working hours, breaks, leave, holidays, rooms and the booking rules."
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <FindATime searchParams={searchParams} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

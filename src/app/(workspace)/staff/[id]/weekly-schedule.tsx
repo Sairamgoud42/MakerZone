@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { DAY_LABEL } from "@/app/_components/working-hours-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { ActionResult } from "@/lib/http/action-result";
 import {
   scheduleSchema,
@@ -14,8 +15,6 @@ import {
   type ScheduleInput,
 } from "@/modules/appointments";
 import { WEEKDAYS, type Weekday, type WorkingHours } from "@/modules/tenants";
-
-const SELECT = "h-8 rounded-md border border-input bg-transparent px-2 text-sm";
 
 export interface ScheduleBranch {
   id: string;
@@ -149,7 +148,7 @@ export function WeeklySchedule({
           ))}
         </div>
       )}
-      <div className="divide-y rounded-lg border">
+      <div className="divide-y rounded-xl border bg-card">
         {WEEKDAYS.map((day) => {
           const dayShifts = shifts.filter((s) => s.weekday === day);
           const dayBreaks = breaks.filter((b) => b.weekday === day);
@@ -170,19 +169,19 @@ export function WeeklySchedule({
                       onChange={(p) => patch(setShifts, s.key, p)}
                     />
                     {multiBranch ? (
-                      <select
+                      <NativeSelect
                         aria-label={`${DAY_LABEL[day]} shift ${i + 1} branch`}
-                        className={SELECT}
+
                         value={s.branchId}
                         disabled={disabled}
                         onChange={(e) => patch(setShifts, s.key, { branchId: e.target.value })}
                       >
                         {branches.map((b) => (
-                          <option key={b.id} value={b.id}>
+                          <NativeSelectOption key={b.id} value={b.id}>
                             at {b.name}
-                          </option>
+                          </NativeSelectOption>
                         ))}
-                      </select>
+                      </NativeSelect>
                     ) : null}
                     {!disabled && (
                       <Button

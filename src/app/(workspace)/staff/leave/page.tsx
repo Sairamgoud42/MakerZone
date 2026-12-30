@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { canDecideLeave, todayIn, type StaffLeave } from "@/modules/appointments";
 import { getBusinessTimeZone, listLeave } from "@/modules/appointments/server";
 import { listStaff } from "@/modules/core/server";
@@ -41,49 +43,34 @@ async function Leave() {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Awaiting approval</h2>
-          </CardTitle>
-          <CardDescription>Requests that haven&apos;t ended yet.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LeaveList
-            items={items(requests)}
-            empty="No requests waiting."
-            onSetStatus={setLeaveStatusAction}
-          />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Upcoming leave</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <LeaveList
-            items={items(upcoming)}
-            empty="No approved leave ahead."
-            onSetStatus={setLeaveStatusAction}
-          />
-        </CardContent>
-      </Card>
+      <SectionCard
+        title="Awaiting approval"
+        description={<>Requests that haven&apos;t ended yet.</>}
+      >
+        <LeaveList
+          items={items(requests)}
+          empty="No requests waiting."
+          onSetStatus={setLeaveStatusAction}
+        />
+      </SectionCard>
+      <SectionCard title="Upcoming leave">
+        <LeaveList
+          items={items(upcoming)}
+          empty="No approved leave ahead."
+          onSetStatus={setLeaveStatusAction}
+        />
+      </SectionCard>
     </>
   );
 }
 
 export default function LeavePage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/staff" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Staff
-      </Link>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">Leave</h1>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader title="Leave" breadcrumbs={[{ label: "Staff", href: "/staff" }]} />
+      <Suspense fallback={<CardSkeleton />}>
         <Leave />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
 import { listConsultationTypes } from "@/modules/clinic/server";
 import { getBusinessCurrency, listServices } from "@/modules/core/server";
 
@@ -28,9 +31,9 @@ async function ConsultationTypes() {
   ]);
   if (services.length === 0) {
     return (
-      <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">
+      <EmptyState>
         No services yet. Add your consultations as services first, with their duration and fee.
-      </p>
+      </EmptyState>
     );
   }
   const kinds = new Map(types.map((t) => [t.serviceId, t.kind]));
@@ -51,20 +54,20 @@ async function ConsultationTypes() {
 
 export default function ConsultationTypesPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/services" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Services
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">Consultation types</h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">
-          Choose which services are consultations. The kind shows in a patient&apos;s visits; the
-          duration, fee, tax and doctors are the service&apos;s own.
-        </p>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <PageHeader
+        title="Consultation types"
+        description={
+          <>
+            Choose which services are consultations. The kind shows in a patient&apos;s visits; the
+            duration, fee, tax and doctors are the service&apos;s own.
+          </>
+        }
+        breadcrumbs={[{ label: "Services", href: "/services" }]}
+      />
+      <Suspense fallback={<CardSkeleton />}>
         <ConsultationTypes />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }

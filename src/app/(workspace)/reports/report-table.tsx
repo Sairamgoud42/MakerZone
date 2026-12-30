@@ -5,6 +5,17 @@
  */
 import type { ReactNode } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
 export interface ReportColumn {
   label: string;
   numeric?: boolean;
@@ -15,8 +26,23 @@ export interface ReportRow {
   cells: ReactNode[];
 }
 
-const cell = (numeric: boolean | undefined) =>
-  `px-4 py-2 ${numeric ? "text-right tabular-nums whitespace-nowrap" : ""}`;
+const numeric = (is: boolean | undefined) =>
+  is ? "text-right tabular-nums whitespace-nowrap" : undefined;
+
+/** A row's cells; the first is its header. */
+function Cells({ values, columns }: { values: ReactNode[]; columns: ReportColumn[] }) {
+  return values.map((value, i) =>
+    i === 0 ? (
+      <th key={i} scope="row" className="px-4 py-2.5 text-left [font-weight:inherit]">
+        {value}
+      </th>
+    ) : (
+      <TableCell key={i} className={numeric(columns[i]?.numeric)}>
+        {value}
+      </TableCell>
+    ),
+  );
+}
 
 export function ReportTable({
   id,
@@ -46,55 +72,33 @@ export function ReportTable({
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
       </div>
       {rows.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">{empty}</p>
+        <EmptyState>{empty}</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table aria-labelledby={id} className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                {columns.map((c) => (
-                  <th key={c.label} scope="col" className={`${cell(c.numeric)} font-medium`}>
-                    {c.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.key} className="border-t hover:bg-muted/30">
-                  {row.cells.map((value, i) =>
-                    i === 0 ? (
-                      <th key={i} scope="row" className={`${cell(false)} font-normal`}>
-                        {value}
-                      </th>
-                    ) : (
-                      <td key={i} className={cell(columns[i]?.numeric)}>
-                        {value}
-                      </td>
-                    ),
-                  )}
-                </tr>
+        <Table aria-labelledby={id}>
+          <TableHeader>
+            <TableRow>
+              {columns.map((c) => (
+                <TableHead key={c.label} scope="col" className={numeric(c.numeric)}>
+                  {c.label}
+                </TableHead>
               ))}
-            </tbody>
-            {total && (
-              <tfoot className="border-t-2 font-medium">
-                <tr>
-                  {total.map((value, i) =>
-                    i === 0 ? (
-                      <th key={i} scope="row" className={cell(false)}>
-                        {value}
-                      </th>
-                    ) : (
-                      <td key={i} className={cell(columns[i]?.numeric)}>
-                        {value}
-                      </td>
-                    ),
-                  )}
-                </tr>
-              </tfoot>
-            )}
-          </table>
-        </div>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.key}>
+                <Cells values={row.cells} columns={columns} />
+              </TableRow>
+            ))}
+          </TableBody>
+          {total && (
+            <TableFooter>
+              <TableRow>
+                <Cells values={total} columns={columns} />
+              </TableRow>
+            </TableFooter>
+          )}
+        </Table>
       )}
     </section>
   );

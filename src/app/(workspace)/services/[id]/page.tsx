@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
 import { LinkTable, type LinkRow } from "@/app/(workspace)/_components/link-table";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardSkeleton } from "@/components/shared/loading-state";
+import { PageContainer } from "@/components/shared/page-container";
+import { PageHeader } from "@/components/shared/page-header";
+import { SectionCard } from "@/components/shared/section-card";
 import { isAppError } from "@/lib/errors";
 import { listServiceStaff } from "@/modules/appointments/server";
 import { priceAtBranch } from "@/modules/core";
@@ -76,28 +78,25 @@ async function ServiceStaff({
   const version = initial.map((l) => `${l.id}:${l.durationOverride}:${l.priceOverride}`).join();
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Performed by</h2>
-        </CardTitle>
-        <CardDescription>
+    <SectionCard
+      title="Performed by"
+      description={
+        <>
           Who can be booked for this service. Give a duration or price only where someone&apos;s
           differs.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <LinkTable
-          key={version}
-          rows={rows}
-          initial={initial}
-          currency={currency}
-          disabled={!canEdit}
-          noun="staff"
-          onSave={saveServiceStaffAction.bind(null, service.id)}
-        />
-      </CardContent>
-    </Card>
+        </>
+      }
+    >
+      <LinkTable
+        key={version}
+        rows={rows}
+        initial={initial}
+        currency={currency}
+        disabled={!canEdit}
+        noun="staff"
+        onSave={saveServiceStaffAction.bind(null, service.id)}
+      />
+    </SectionCard>
   );
 }
 
@@ -125,39 +124,33 @@ async function ServiceDetails({ params, searchParams }: PageProps<"/services/[id
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{service.name}</h1>
-        {access.canDelete && <DeleteService id={service.id} name={service.name} />}
-      </div>
+      <PageHeader
+        title={service.name}
+        breadcrumbs={[{ label: "Services", href: "/services" }]}
+        actions={access.canDelete && <DeleteService id={service.id} name={service.name} />}
+      />
       {created && (
         <p role="status" className="text-sm text-success">
           Service added.
         </p>
       )}
       {mode === "branchesOnly" && (
-        <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
           You can choose whether your branch offers this service, and at what price. The rest of the
           catalogue is managed by an admin.
         </p>
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h2>Details</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ServiceForm
-            service={service}
-            categories={categories}
-            branches={branches}
-            taxRates={tax.taxRates}
-            pricesIncludeTax={tax.pricesIncludeTax}
-            currencySymbol={currencySymbol(currency)}
-            mode={mode}
-          />
-        </CardContent>
-      </Card>
+      <SectionCard title="Details">
+        <ServiceForm
+          service={service}
+          categories={categories}
+          branches={branches}
+          taxRates={tax.taxRates}
+          pricesIncludeTax={tax.pricesIncludeTax}
+          currencySymbol={currencySymbol(currency)}
+          mode={mode}
+        />
+      </SectionCard>
       {ctx.enabledModules.has("appointments") && ctx.permissions.has("core.staff.view") && (
         <ServiceStaff ctx={ctx} service={service} currency={currency} />
       )}
@@ -167,13 +160,10 @@ async function ServiceDetails({ params, searchParams }: PageProps<"/services/[id
 
 export default function ServicePage(props: PageProps<"/services/[id]">) {
   return (
-    <div className="flex flex-col gap-6 px-4 py-8 sm:px-8">
-      <Link href="/services" className="text-sm text-muted-foreground hover:text-foreground">
-        ← Services
-      </Link>
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <PageContainer>
+      <Suspense fallback={<CardSkeleton />}>
         <ServiceDetails {...props} />
       </Suspense>
-    </div>
+    </PageContainer>
   );
 }
