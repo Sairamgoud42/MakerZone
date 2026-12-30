@@ -37,3 +37,9 @@ export {
   submitFeedback,
   type FeedbackCaller,
 } from "./services/feedback";
+export {
+  getCustomerReminderSettings,
+  listUpcomingCustomerDates,
+  runCustomerReminders,
+  setCustomerReminderSettings,
+} from "./services/reminders";

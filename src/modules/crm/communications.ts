@@ -73,7 +73,10 @@ const MESSAGE_LABEL: Readonly<Record<string, string>> = {
   "booking.received": "Online booking received",
   "booking.deposit_refund": "Deposit refunded",
   "booking.deposit_refunded": "Late payment refunded",
+  "customer.anniversary": "Anniversary greeting",
+  "customer.birthday": "Birthday greeting",
   "customer.login_code": "Sign-in code for My bookings",
+  "customer.revisit": "Re-visit reminder",
 };
 
 /** "Appointment reminder"; one not named here reads from its key ("booking.moved" → "Booking moved"). */

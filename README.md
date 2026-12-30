@@ -819,6 +819,26 @@ After a completed visit the customer can be asked for a rating of 1 to 5 stars a
 - **Who:** seeing answers needs `crm.note.view` and `core.customer.view`. Changing the settings needs `crm.note.update` (Owner, Admin, Branch Manager, Sales). Needs the CRM module.
 - **Tests:** pgTAP `089_customer_feedback`; `tests/integration/crm-feedback.test.ts`; unit and component tests.
 
+### Birthdays and reminders (Task 11.10)
+
+A business can wish its customers a happy birthday and anniversary, and remind those who haven't been back for a while (FR-CRM-08). It sets this up under **Customers → Birthdays and reminders** (`/customers/reminders`). The same page lists the birthdays and anniversaries of the next 7 days. Code: `src/modules/crm` (`reminders.ts`, `services/reminders.ts`); migration `20270111090000`.
+
+| Endpoint                                        | Does                                                                                                                                                 | Permission        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `GET /api/v1/customer-reminders/settings`       | `{ birthday, anniversary, revisit, revisitAfterDays, sendHour }`                                                                                     | `crm.note.view`   |
+| `PUT /api/v1/customer-reminders/settings`       | any of those: each kind on or off, `revisitAfterDays` 7–365 (45), `sendHour` 6–21 (10); audited (`customer_reminders.settings_changed`)              | `crm.note.update` |
+| `GET /api/v1/customer-reminders/upcoming?days=` | `{ data }`: birthdays and anniversaries in the next 1–31 days (7), today first, with `years` (how old they turn) and `marketingConsent`; at most 200 | `crm.note.view`   |
+| `GET /api/internal/crm/reminders` (scheduler)   | the job, **hourly**: `{ businesses, birthdays, anniversaries, revisits }`                                                                            | `CRON_SECRET`     |
+
+- **Off by default.** Each kind is turned on by itself.
+- **Who gets them:** only customers who agreed to marketing messages (`marketing_consent`), and who aren't deleted. They go by email, and by WhatsApp (else SMS) to a phone. Each channel is used only when it is on, the customer accepts it and a template is registered, as for feedback requests.
+- **Birthday and anniversary** (`customer.birthday`, `customer.anniversary`): on the day, in the business's time zone, once a year. Someone born on 29 February is greeted on 28 February in other years.
+- **Re-visit** (`customer.revisit`): `revisitAfterDays` after the customer's last completed appointment, once per visit. None is sent if they have booked again since. It says which branch and when.
+- **When:** the job runs hourly and does each business once a day, from its `sendHour`. Re-visits missed while the job didn't run are caught up, up to 7 days. Greetings are never sent late. Running the job again, or twice at once, sends nothing twice.
+- **The texts:** a business can rewrite the three emails in **Settings → Notifications**. The platform has SMS and WhatsApp texts for all three, which go out once registered. The messages show in the customer's contact history (Task 11.6).
+- **Who:** seeing needs `crm.note.view` (and `core.customer.view` for the dates). Changing needs `crm.note.update`. Needs the CRM module.
+- **Tests:** pgTAP `092_customer_reminders`; `tests/integration/customer-reminders.test.ts`; unit and component tests.
+
 ## Dashboard figures
 
 The dashboard's "How it's going" section (FR-RPT-01, Task 8.2) with the Reports & Analytics module (Growth and up) and `reporting.report.view` (Owner, Admin, Branch Manager, Accountant, Inventory Manager, Sales; not Staff). Without the module, those who see the subscription get a line saying where to find it (turn it on, or see plans). Code: `src/modules/reporting` (`dashboard.ts`, `services/dashboard.ts`), `src/app/(workspace)/dashboard/` and migration `20261208120000_dashboard_summary`.

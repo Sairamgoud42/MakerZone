@@ -74,7 +74,9 @@ do $$ begin perform pg_temp.login('00000000-0000-0000-0000-000000007701'); end $
 select results_eq(
   $$ select x ->> 'event_key', x ->> 'channel', x ->> 'locale', x -> 'custom' = 'null'::jsonb
      from jsonb_array_elements(public.list_notification_templates(pg_temp.id('t1'))) x $$,
-  $$ values ('appointment.reminder', 'email', 'en', true), ('booking.received', 'email', 'en', true) $$,
+  $$ values ('appointment.reminder', 'email', 'en', true), ('booking.received', 'email', 'en', true),
+           -- Task 11.10
+           ('customer.anniversary', 'email', 'en', true), ('customer.birthday', 'email', 'en', true), ('customer.revisit', 'email', 'en', true) $$,
   'the emails customers get, on their default text');
 select ok((pg_temp.entry('appointment.reminder') -> 'variables')
             @> '["app_url", "business_name", "customer_name", "date", "time"]',
