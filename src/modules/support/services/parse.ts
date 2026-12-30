@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { AppError } from "@/lib/errors";
 
+import { ATTACHMENT_TYPES } from "../attachments";
 import {
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
@@ -75,6 +76,18 @@ const threadFields = {
       created_at: z.string(),
     }),
   ),
+  attachments: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      mime: z.enum(ATTACHMENT_TYPES),
+      size_bytes: z.number(),
+      author_type: z.enum(["member", "support"]),
+      author_name: z.string().nullable(),
+      is_internal: z.boolean(),
+      created_at: z.string(),
+    }),
+  ),
 };
 
 type Summary = z.infer<z.ZodObject<typeof summaryFields>>;
@@ -122,6 +135,16 @@ const toThread = (t: Thread): TicketThread => ({
     to: e.to,
     actorType: e.actor_type,
     createdAt: e.created_at,
+  })),
+  attachments: t.attachments.map((a) => ({
+    id: a.id,
+    name: a.name,
+    mime: a.mime,
+    sizeBytes: a.size_bytes,
+    authorType: a.author_type,
+    authorName: a.author_name,
+    isInternal: a.is_internal,
+    createdAt: a.created_at,
   })),
 });
 

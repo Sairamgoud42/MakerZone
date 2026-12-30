@@ -1945,8 +1945,27 @@ A business asks MakerZone for help under **Help → Support** (`/support`); plat
 - **Satisfaction:** once resolved or closed, the business rates the help 1–5 with an optional comment. Support sees it on the ticket.
 - **Who, in a business:** `support.ticket.create` opens tickets and replies. `support.ticket.view` sees one's own tickets. `support.ticket.update` (Owner, Business Admin) sees, closes and rates all the business's tickets. Support works whatever the subscription's state: a business whose plan lapsed may need help most. Platform admins (Super and Support Admins, with MFA) see and manage every ticket.
 - **The dashboard:** "Open support tickets" now counts tickets not resolved or closed.
-- **Later:** attachments with signed URLs (Task 12.2); FAQs and the help centre (Task 12.3).
+- **Later:** FAQs and the help centre (Task 12.3).
 - **Tests:** pgTAP `093_support_tickets`; `tests/integration/support-tickets.test.ts`; unit and component tests.
+
+### Ticket attachments (Task 12.2)
+
+Either side adds screenshots or PDFs under **Files** on the ticket. Code: `src/modules/support/attachments.ts` and `services/attachments.ts`; the list and picker in `src/components/support/ticket-attachments.tsx`; migration `20270113090000`.
+
+| Endpoint                                                                    | Does                                                                                                       | Who                     |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `POST /api/v1/support/tickets/{id}/attachments/upload-url`                  | `{ mime, size }` → `{ path, uploadUrl, token, bucket, maxBytes }`: PUT the file there, straight to Storage | `support.ticket.create` |
+| `POST /api/v1/support/tickets/{id}/attachments`                             | `{ path, name? }` → 201 `{ id }`: adds the uploaded file; the same path again gives the same id; audited   | `support.ticket.create` |
+| `GET /api/v1/support/tickets/{id}/attachments/{attachmentId}/content`       | 302 to a 5-minute signed URL; `?download=1` saves it under its name; support's internal files: 404         | `support.ticket.view`   |
+| `POST /api/v1/admin/support/tickets/{id}/attachments/upload-url`            | as above, for support                                                                                      | platform admin with MFA |
+| `POST /api/v1/admin/support/tickets/{id}/attachments`                       | `{ path, name?, internal? }` → 201 `{ id }`: with `internal: true` only support sees it; audited           | platform admin with MFA |
+| `GET /api/v1/admin/support/tickets/{id}/attachments/{attachmentId}/content` | 302 to a 5-minute signed URL to any file on the ticket                                                     | platform admin with MFA |
+
+- **What:** PDF, PNG, JPEG or WebP, up to 10 MB each, 20 a ticket. A closed ticket takes no more (409); its files can still be downloaded. The ticket (`GET …/tickets/{id}`) lists them under `attachments`.
+- **Checked twice:** the browser checks the type, size and first bytes before uploading. The server checks the path is the ticket's folder, reads the first bytes from Storage (MIME sniffing) and deletes an upload that isn't what its type says (422). The database records the type and size Storage saw, not what the caller said.
+- **Where:** the private `tenant-files` bucket under `{tenant}/support/{ticket}/`. Members can't reach that folder with their own session; every download goes through the API and a signed URL.
+- **Not the business's storage:** ticket files are kept apart from `public.files` and don't count towards the plan's file storage, so a business whose storage is full can still send a screenshot.
+- **Tests:** pgTAP `094_support_attachments`; `tests/integration/support-attachments.test.ts`; unit and component tests.
 
 ## Security
 

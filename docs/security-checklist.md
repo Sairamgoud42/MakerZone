@@ -190,7 +190,7 @@ pgTAP checks this on every PR:
 
 Roles are permission-based (`004_rbac`), and a new member gets only what their role grants. Functions use `security definer` only where they must, with an empty `search_path`.
 
-**Support tickets** (Task 12.1) are service-only tables, reached through functions. A business sees its own tickets, never support's internal notes or who a ticket is assigned to. Platform support sees every ticket only with MFA (aal2), and its replies, notes and changes are audited (pgTAP `093_support_tickets`, `tests/integration/support-tickets.test.ts`). The new-ticket form asks people not to send passwords or card numbers.
+**Support tickets** (Task 12.1) are service-only tables, reached through functions. A business sees its own tickets, never support's internal notes or who a ticket is assigned to. Platform support sees every ticket only with MFA (aal2), and its replies, notes and changes are audited (pgTAP `093_support_tickets`, `tests/integration/support-tickets.test.ts`). The new-ticket form asks people not to send passwords or card numbers. **Ticket attachments** (Task 12.2) live in the private bucket under `{tenant}/support/{ticket}/`, which members can't reach with their own session. Uploads go to a signed URL for one path the database picked. Before a file is recorded the server checks the path and its first bytes and deletes anything that isn't a PDF or an allowed image; the type and size come from Storage. Downloads are 5-minute signed URLs made after the database said who may see the file, and support's internal files never reach the business (pgTAP `094_support_attachments`, `tests/integration/support-attachments.test.ts`).
 
 ## Webhook security
 

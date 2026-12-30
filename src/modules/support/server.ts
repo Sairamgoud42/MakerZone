@@ -16,3 +16,11 @@ export {
   adminUpdateTicket,
   listSupportAgents,
 } from "./services/admin-tickets";
+export {
+  addAttachment,
+  adminAddAttachment,
+  adminAttachmentLink,
+  adminPrepareAttachment,
+  attachmentLink,
+  prepareAttachment,
+} from "./services/attachments";

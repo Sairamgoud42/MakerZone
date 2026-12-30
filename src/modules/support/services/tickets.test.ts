@@ -85,6 +85,18 @@ const THREAD = {
       created_at: "2026-12-30T05:00:00+00:00",
     },
   ],
+  attachments: [
+    {
+      id: "a-1",
+      name: "invoice.pdf",
+      mime: "application/pdf",
+      size_bytes: 2048,
+      author_type: "member",
+      author_name: "Sam Staff",
+      is_internal: false,
+      created_at: "2026-12-30T05:01:00+00:00",
+    },
+  ],
 };
 
 describe("schemas", () => {
@@ -191,6 +203,18 @@ describe("for the business", () => {
       },
     ]);
     expect(ticket.events[0]).toMatchObject({ event: "created", actorType: "member" });
+    expect(ticket.attachments).toEqual([
+      {
+        id: "a-1",
+        name: "invoice.pdf",
+        mime: "application/pdf",
+        sizeBytes: 2048,
+        authorType: "member",
+        authorName: "Sam Staff",
+        isInternal: false,
+        createdAt: "2026-12-30T05:01:00+00:00",
+      },
+    ]);
   });
 
   it("opens, replies, closes and rates", async () => {

@@ -30,7 +30,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- Customer reminders (11.10): through get_customer_reminder_settings() / queue_customer_reminders().
   ('public.customer_reminder_settings'),
   -- Support tickets (12.1): through create_support_ticket() / admin_list_support_tickets() and the rest.
-  ('public.support_tickets'), ('public.support_ticket_messages'), ('public.support_ticket_events');
+  ('public.support_tickets'), ('public.support_ticket_messages'), ('public.support_ticket_events'),
+  -- Ticket attachments (12.2): through prepare_support_attachment() / support_attachment_file() and the rest.
+  ('public.support_ticket_attachments');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

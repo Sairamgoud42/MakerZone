@@ -4744,6 +4744,64 @@ export type Database = {
           },
         ];
       };
+      support_ticket_attachments: {
+        Row: {
+          author_id: string | null;
+          author_type: string;
+          created_at: string;
+          id: string;
+          is_internal: boolean;
+          mime: string;
+          original_name: string | null;
+          path: string;
+          size_bytes: number;
+          tenant_id: string;
+          ticket_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string | null;
+          author_type: string;
+          created_at?: string;
+          id?: string;
+          is_internal?: boolean;
+          mime: string;
+          original_name?: string | null;
+          path: string;
+          size_bytes: number;
+          tenant_id: string;
+          ticket_id: string;
+        };
+        Update: {
+          author_id?: string | null;
+          author_type?: string;
+          created_at?: string;
+          id?: string;
+          is_internal?: boolean;
+          mime?: string;
+          original_name?: string | null;
+          path?: string;
+          size_bytes?: number;
+          tenant_id?: string;
+          ticket_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_attachments_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_ticket_attachments_ticket_fkey";
+            columns: ["tenant_id", "ticket_id"];
+            isOneToOne: false;
+            referencedRelation: "support_tickets";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       support_ticket_events: {
         Row: {
           actor_id: string | null;
@@ -5797,8 +5855,16 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
+      add_support_attachment: {
+        Args: { p_data: Json; p_tenant_id: string; p_ticket_id: string };
+        Returns: string;
+      };
       admin_add_platform_user: {
         Args: { p_email: string; p_reason: string; p_role: string };
+        Returns: string;
+      };
+      admin_add_support_attachment: {
+        Args: { p_data: Json; p_ticket_id: string };
         Returns: string;
       };
       admin_assign_plan: {
@@ -5863,6 +5929,10 @@ export type Database = {
         Returns: Json;
       };
       admin_messaging_credits: { Args: { p_tenant_id: string }; Returns: Json };
+      admin_prepare_support_attachment: {
+        Args: { p_data: Json; p_ticket_id: string };
+        Returns: Json;
+      };
       admin_remove_limit_override: {
         Args: { p_metric: string; p_reason: string; p_tenant_id: string };
         Returns: undefined;
@@ -5945,6 +6015,10 @@ export type Database = {
         Returns: undefined;
       };
       admin_support_agents: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_support_attachment_file: {
+        Args: { p_attachment_id: string; p_ticket_id: string };
+        Returns: Json;
+      };
       admin_support_ticket: { Args: { p_ticket_id: string }; Returns: Json };
       admin_update_module: { Args: { p_changes: Json; p_key: string }; Returns: Json };
       admin_update_platform_user: {
@@ -6306,6 +6380,10 @@ export type Database = {
         Returns: Json;
       };
       prepare_file_upload: { Args: { p_data: Json; p_tenant_id: string }; Returns: Json };
+      prepare_support_attachment: {
+        Args: { p_data: Json; p_tenant_id: string; p_ticket_id: string };
+        Returns: Json;
+      };
       provider_plan: {
         Args: {
           p_amount_minor: number;
@@ -6618,6 +6696,10 @@ export type Database = {
         Returns: Json;
       };
       subscriptions_to_stop: { Args: Record<PropertyKey, never>; Returns: Json };
+      support_attachment_file: {
+        Args: { p_attachment_id: string; p_tenant_id: string; p_ticket_id: string };
+        Returns: Json;
+      };
       support_ticket: {
         Args: { p_tenant_id: string; p_ticket_id: string };
         Returns: Json;

@@ -8,6 +8,7 @@ import { CardSkeleton } from "@/components/shared/loading-state";
 import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { TicketAttachments } from "@/components/support/ticket-attachments";
 import { TicketStatusBadge } from "@/components/support/ticket-status";
 import { TicketThread } from "@/components/support/ticket-thread";
 import { isAppError } from "@/lib/errors";
@@ -27,7 +28,7 @@ export const metadata: Metadata = { title: "Support ticket" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** One ticket: the conversation, a reply, closing and rating it (Task 12.1). */
+/** One ticket: the conversation, its files, a reply, closing and rating it (Tasks 12.1–12.2). */
 async function Ticket({ params }: { params: PageProps<"/support/[id]">["params"] }) {
   const { id } = await params;
   const ctx = await requireWorkspacePage(`/support/${id}`);
@@ -72,6 +73,21 @@ async function Ticket({ params }: { params: PageProps<"/support/[id]">["params"]
           side="member"
           timeZone={timeZone}
         />
+        {(canReply || ticket.attachments.length > 0) && (
+          <SectionCard
+            title="Files"
+            description={canReply ? "Screenshots or documents that show the problem." : undefined}
+          >
+            <TicketAttachments
+              attachments={ticket.attachments}
+              side="member"
+              timeZone={timeZone}
+              apiBase={`/api/v1/support/tickets/${ticket.id}`}
+              tenantId={ctx.tenant.id}
+              canAdd={canReply}
+            />
+          </SectionCard>
+        )}
         {canReply && (
           <SectionCard title="Reply">
             <ReplyForm ticketId={ticket.id} reopens={ticket.status === "resolved"} />
