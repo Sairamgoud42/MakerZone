@@ -4744,6 +4744,182 @@ export type Database = {
           },
         ];
       };
+      support_ticket_events: {
+        Row: {
+          actor_id: string | null;
+          actor_type: string;
+          created_at: string;
+          event: string;
+          from_value: string | null;
+          id: string;
+          tenant_id: string;
+          ticket_id: string;
+          to_value: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          actor_type: string;
+          created_at?: string;
+          event: string;
+          from_value?: string | null;
+          id?: string;
+          tenant_id: string;
+          ticket_id: string;
+          to_value?: string | null;
+        };
+        Update: {
+          actor_id?: string | null;
+          actor_type?: string;
+          created_at?: string;
+          event?: string;
+          from_value?: string | null;
+          id?: string;
+          tenant_id?: string;
+          ticket_id?: string;
+          to_value?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_ticket_events_ticket_fkey";
+            columns: ["tenant_id", "ticket_id"];
+            isOneToOne: false;
+            referencedRelation: "support_tickets";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      support_ticket_messages: {
+        Row: {
+          author_id: string | null;
+          author_type: string;
+          body: string;
+          created_at: string;
+          id: string;
+          is_internal: boolean;
+          tenant_id: string;
+          ticket_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string | null;
+          author_type: string;
+          body: string;
+          created_at?: string;
+          id?: string;
+          is_internal?: boolean;
+          tenant_id: string;
+          ticket_id: string;
+        };
+        Update: {
+          author_id?: string | null;
+          author_type?: string;
+          body?: string;
+          created_at?: string;
+          id?: string;
+          is_internal?: boolean;
+          tenant_id?: string;
+          ticket_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_ticket_messages_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "support_ticket_messages_ticket_fkey";
+            columns: ["tenant_id", "ticket_id"];
+            isOneToOne: false;
+            referencedRelation: "support_tickets";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      support_tickets: {
+        Row: {
+          assigned_to: string | null;
+          category: string;
+          closed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          first_response_at: string | null;
+          id: string;
+          last_activity_at: string;
+          number: number;
+          priority: string;
+          rated_at: string | null;
+          rating: number | null;
+          rating_comment: string | null;
+          resolved_at: string | null;
+          sla_due_at: string;
+          status: string;
+          subject: string;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assigned_to?: string | null;
+          category: string;
+          closed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          first_response_at?: string | null;
+          id?: string;
+          last_activity_at?: string;
+          number?: never;
+          priority?: string;
+          rated_at?: string | null;
+          rating?: number | null;
+          rating_comment?: string | null;
+          resolved_at?: string | null;
+          sla_due_at: string;
+          status?: string;
+          subject: string;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          assigned_to?: string | null;
+          category?: string;
+          closed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          first_response_at?: string | null;
+          id?: string;
+          last_activity_at?: string;
+          number?: never;
+          priority?: string;
+          rated_at?: string | null;
+          rating?: number | null;
+          rating_comment?: string | null;
+          resolved_at?: string | null;
+          sla_due_at?: string;
+          status?: string;
+          subject?: string;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "support_tickets_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       tags: {
         Row: {
           created_at: string;
@@ -5678,6 +5854,10 @@ export type Database = {
       admin_list_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_platform_users: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_settings: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_list_support_tickets: {
+        Args: { p_assigned?: string; p_limit?: number; p_offset?: number; p_search?: string; p_state?: string; p_tenant_id?: string };
+        Returns: Json;
+      };
       admin_list_tenants: {
         Args: { p_cursor?: string; p_limit?: number; p_search?: string; p_status?: string };
         Returns: Json;
@@ -5686,6 +5866,10 @@ export type Database = {
       admin_remove_limit_override: {
         Args: { p_metric: string; p_reason: string; p_tenant_id: string };
         Returns: undefined;
+      };
+      admin_reply_support_ticket: {
+        Args: { p_body: string; p_internal?: boolean; p_status?: string; p_ticket_id: string };
+        Returns: string;
       };
       admin_reset_platform_user_mfa: {
         Args: { p_reason: string; p_user_id: string };
@@ -5760,10 +5944,22 @@ export type Database = {
         Args: { p_reason: string; p_status: string; p_tenant_id: string };
         Returns: undefined;
       };
+      admin_support_agents: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      admin_support_ticket: {
+        Args: { p_ticket_id: string };
+        Returns: Json;
+      };
       admin_update_module: { Args: { p_changes: Json; p_key: string }; Returns: Json };
       admin_update_platform_user: {
         Args: { p_is_active: boolean; p_reason: string; p_role: string; p_user_id: string };
         Returns: undefined;
+      };
+      admin_update_support_ticket: {
+        Args: { p_changes: Json; p_ticket_id: string };
+        Returns: Json;
       };
       admin_usage_alerts: { Args: { p_limit?: number }; Returns: Json };
       apply_subscription_event: {
@@ -5829,6 +6025,10 @@ export type Database = {
         Args: { p_branch_id: string; p_tenant_id: string };
         Returns: undefined;
       };
+      close_support_ticket: {
+        Args: { p_tenant_id: string; p_ticket_id: string };
+        Returns: undefined;
+      };
       commit_import_job: { Args: { p_job_id: string }; Returns: Json };
       complete_notification: {
         Args: { p_id: string; p_in_app?: Json; p_provider_message_id?: string };
@@ -5884,6 +6084,10 @@ export type Database = {
       };
       create_staff: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_staff_break: { Args: { p_break: Json; p_staff_id: string }; Returns: string };
+      create_support_ticket: {
+        Args: { p_tenant_id: string; p_ticket: Json };
+        Returns: string;
+      };
       create_tax_rate: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       customer_bookings: {
         Args: { p_customer_id: string; p_tenant_id: string };
@@ -6050,6 +6254,10 @@ export type Database = {
       };
       list_notification_templates: { Args: { p_tenant_id: string }; Returns: Json };
       list_roles: { Args: { p_tenant_id: string }; Returns: Json };
+      list_support_tickets: {
+        Args: { p_limit?: number; p_offset?: number; p_state?: string; p_tenant_id: string };
+        Returns: Json;
+      };
       list_trial_plans: { Args: Record<PropertyKey, never>; Returns: Json };
       log_customer_contact: {
         Args: { p_contact: Json; p_customer_id: string; p_tenant_id: string };
@@ -6133,6 +6341,10 @@ export type Database = {
       public_site_by_hostname: { Args: { p_hostname: string }; Returns: Json };
       public_site_by_slug: { Args: { p_slug: string }; Returns: Json };
       queue_customer_reminders: { Args: { p_now?: string }; Returns: Json };
+      rate_support_ticket: {
+        Args: { p_rating: Json; p_tenant_id: string; p_ticket_id: string };
+        Returns: undefined;
+      };
       record_auth_event: {
         Args: {
           p_email?: string;
@@ -6213,6 +6425,10 @@ export type Database = {
       rename_tag: {
         Args: { p_name: string; p_tag_id: string; p_tenant_id: string };
         Returns: undefined;
+      };
+      reply_support_ticket: {
+        Args: { p_body: string; p_tenant_id: string; p_ticket_id: string };
+        Returns: string;
       };
       report_appointments: {
         Args: {
@@ -6408,6 +6624,10 @@ export type Database = {
         Returns: Json;
       };
       subscriptions_to_stop: { Args: Record<PropertyKey, never>; Returns: Json };
+      support_ticket: {
+        Args: { p_tenant_id: string; p_ticket_id: string };
+        Returns: Json;
+      };
       take_rate_limits: { Args: { p_limits: Json }; Returns: number };
       upcoming_customer_dates: {
         Args: { p_days?: number; p_tenant_id: string };

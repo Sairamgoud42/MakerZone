@@ -395,6 +395,7 @@ const registry: Registry = {
   }),
   support: mod("support", {
     name: "Support & Help Centre",
+    navTitle: "Help",
     kind: "platform",
     release: "CR",
     requires: ["platform"],
@@ -402,6 +403,8 @@ const registry: Registry = {
     permissions: permissionsOf("support", {
       ticket: "VCU",
     }),
+    // Asking MakerZone for help (Task 12.1).
+    nav: [{ label: "Support", href: "/support", permission: "support.ticket.view" }],
   }),
 };
 

@@ -59,6 +59,18 @@ export const USER_NOTIFICATION_EVENTS = [
     channels: ["in_app"],
   },
   {
+    key: "support.ticket_replied",
+    label: "Support replies",
+    description: "MakerZone support replied to a ticket you opened. The email always comes.",
+    channels: ["in_app"],
+  },
+  {
+    key: "support.ticket_resolved",
+    label: "Support tickets resolved",
+    description: "MakerZone support resolved a ticket you opened. The email always comes.",
+    channels: ["in_app"],
+  },
+  {
     key: "usage.warning",
     label: "Nearing a plan limit",
     description: "The business has used most of something its plan allows.",

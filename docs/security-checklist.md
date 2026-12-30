@@ -190,6 +190,8 @@ pgTAP checks this on every PR:
 
 Roles are permission-based (`004_rbac`), and a new member gets only what their role grants. Functions use `security definer` only where they must, with an empty `search_path`.
 
+**Support tickets** (Task 12.1) are service-only tables, reached through functions. A business sees its own tickets, never support's internal notes or who a ticket is assigned to. Platform support sees every ticket only with MFA (aal2), and its replies, notes and changes are audited (pgTAP `093_support_tickets`, `tests/integration/support-tickets.test.ts`). The new-ticket form asks people not to send passwords or card numbers.
+
 ## Webhook security
 
 - **Razorpay** (`POST /api/webhooks/razorpay`, task 9.1):

@@ -141,8 +141,12 @@ async function Dashboard() {
           <StatCard
             label="Open support tickets"
             icon={LifeBuoy}
-            value={d.billing.openTickets}
-            note="Tracked once support is live"
+            value={d.billing.openTickets === null ? null : number.format(d.billing.openTickets)}
+            note={
+              <Link href="/support" className="underline">
+                Open the queue
+              </Link>
+            }
           />
         </div>
       </section>

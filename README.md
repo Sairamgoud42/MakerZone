@@ -1919,6 +1919,35 @@ The script uses `.env.local`, so it acts on the dev project, and it is audited. 
 
 **Supabase setup:** TOTP MFA must be enabled (Authentication → Multi-Factor → Authenticator app). It is on by default in cloud projects; for local and CI it is in `supabase/config.jsonc`. MFA attempts are recorded in `audit.auth_events` (`mfa_verified`, `mfa_failed`).
 
+## Support tickets (Task 12.1)
+
+A business asks MakerZone for help under **Help → Support** (`/support`); platform support answers under **Support** in the admin portal (`/support` on the admin host). Code: `src/modules/support`; the thread and status badges in `src/components/support`; migration `20270112090000`.
+
+| Endpoint                                                                | Does                                                                                                                                                                        | Who                     |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `GET /api/v1/support/tickets?state=active\|done&page=`                  | `{ items, total, page, pageSize }`: the caller's tickets (all the business's with `support.ticket.update`), latest activity first, 25 a page                                | `support.ticket.view`   |
+| `POST /api/v1/support/tickets`                                          | `{ category, priority?, subject, body }` → 201 `{ id }`; audited (`support.ticket_created`)                                                                                 | `support.ticket.create` |
+| `GET /api/v1/support/tickets/{id}`                                      | the ticket with its conversation and history, without internal notes; support signs as "MakerZone support"                                                                  | `support.ticket.view`   |
+| `PATCH /api/v1/support/tickets/{id}`                                    | `{ status: "closed" }`; 204                                                                                                                                                 | `support.ticket.view`   |
+| `POST /api/v1/support/tickets/{id}/comments`                            | `{ body }` → 201 `{ id }`; a resolved ticket opens again, a closed one: 409                                                                                                 | `support.ticket.create` |
+| `PUT /api/v1/support/tickets/{id}/rating`                               | `{ rating (1–5), comment? }`, once resolved or closed; 204                                                                                                                  | `support.ticket.view`   |
+| `GET /api/v1/admin/support/tickets?state=&assigned=&tenantId=&q=&page=` | every business's tickets with `counts: { active, overdue, unassigned }`; `state` active (default), done or all; `assigned` me or none; `q` a subject, a business or `#1042` | platform admin with MFA |
+| `GET /api/v1/admin/support/tickets/{id}`                                | the ticket with internal notes                                                                                                                                              | platform admin with MFA |
+| `PATCH /api/v1/admin/support/tickets/{id}`                              | any of `{ status, priority, assignedTo }` (a platform admin, or null); 200 with the ticket; audited (`support.ticket_updated`)                                              | platform admin with MFA |
+| `POST /api/v1/admin/support/tickets/{id}/comments`                      | `{ body, internal?, status? }` → 201 `{ id }`: a reply (`status` pending_customer by default, pending_internal or resolved) or an internal note; audited                    | platform admin with MFA |
+| `GET /api/v1/admin/support/agents`                                      | `{ data: [{ userId, name, role }] }`: who a ticket can be assigned to                                                                                                       | platform admin with MFA |
+
+- **A ticket:** a category (billing, technical, account, feature request, other), a priority (low, normal, high, urgent), a subject (3–200 characters) and a first message (up to 5000). Numbers count from 1001 across the platform (`#1042`).
+- **Statuses:** `open` → `pending_internal` (waiting on support) / `pending_customer` (waiting on the business) → `resolved` → `closed`. A reply from the business moves it to waiting on support, and opens a resolved one again. A public reply from support moves it to waiting on the business unless support picks otherwise. A closed ticket takes no replies; support can reopen it by changing its status.
+- **Internal notes** are for platform support only. The business never gets them, nor who a ticket is assigned to.
+- **Reply times (SLA, CR basic):** support's first public reply is due within 4 hours (urgent), 8 (high), 24 (normal) or 72 (low). Changing the priority before then moves the due time. The admin list puts overdue unanswered tickets first, then by due time.
+- **Told:** the person who opened the ticket, by email and in the app, when support replies (`support.ticket_replied`) or resolves it (`support.ticket_resolved`). They may turn off the in-app ones; the emails always come.
+- **Satisfaction:** once resolved or closed, the business rates the help 1–5 with an optional comment. Support sees it on the ticket.
+- **Who, in a business:** `support.ticket.create` opens tickets and replies. `support.ticket.view` sees one's own tickets. `support.ticket.update` (Owner, Business Admin) sees, closes and rates all the business's tickets. Support works whatever the subscription's state: a business whose plan lapsed may need help most. Platform admins (Super and Support Admins, with MFA) see and manage every ticket.
+- **The dashboard:** "Open support tickets" now counts tickets not resolved or closed.
+- **Later:** attachments with signed URLs (Task 12.2); FAQs and the help centre (Task 12.3).
+- **Tests:** pgTAP `093_support_tickets`; `tests/integration/support-tickets.test.ts`; unit and component tests.
+
 ## Security
 
 [docs/security-checklist.md](docs/security-checklist.md) goes through every control in requirements §26.1. For each, it gives the status and the evidence. It ends with a **Before production** list of settings to make in the Supabase, Vercel and GitHub dashboards. Review it before each production release.
