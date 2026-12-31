@@ -23,11 +23,11 @@ import { resolveHost } from "@/modules/tenants/server";
 
 const SITES_PREFIX = "/sites";
 const ADMIN_PREFIX = "/super-admin";
-/** Served on the admin host as they are: sign-in pages and API routes. */
-const ADMIN_PASSTHROUGH = /^\/(api|auth|login|forgot-password|reset-password)(\/|$)/;
+/** Served on the admin host as they are: sign-in pages, the legal pages and API routes. */
+const ADMIN_PASSTHROUGH = /^\/(api|auth|login|forgot-password|reset-password|legal)(\/|$)/;
 const HELP_PREFIX = "/help";
-/** Served on the help host as they are: the help centre's own links and API routes. */
-const HELP_PASSTHROUGH = /^\/(api|help)(\/|$)/;
+/** Served on the help host as they are: the help centre's own links, the legal pages and API routes. */
+const HELP_PASSTHROUGH = /^\/(api|help|legal)(\/|$)/;
 
 const under = (pathname: string, prefix: string) =>
   pathname === prefix || pathname.startsWith(`${prefix}/`);

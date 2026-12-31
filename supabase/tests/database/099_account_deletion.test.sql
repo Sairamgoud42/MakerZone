@@ -305,6 +305,9 @@ begin
   insert into public.appointment_feedback (tenant_id, customer_id, appointment_id, token_hash, requested_at, expires_at)
   values (p_tenant, v_customer, p_tenant, md5('f' || p_slug) || md5('f' || p_slug), now(), now() + interval '7 days');
   insert into public.customer_reminder_settings (tenant_id, birthday_enabled) values (p_tenant, true);
+  -- Consent (12.8): the unsubscribe link of a marketing message.
+  insert into public.customer_consent_links (tenant_id, customer_id, token_hash, expires_at)
+  values (p_tenant, v_customer, md5('u' || p_slug), now() + interval '400 days');
   insert into public.customer_login_codes (tenant_id, phone_e164, customer_id, channel, code_hash, expires_at)
   values (p_tenant, '+919800000001', v_customer, 'sms', 'x', now() + interval '5 minutes');
   insert into public.customer_sessions (tenant_id, customer_id, token_hash, expires_at)

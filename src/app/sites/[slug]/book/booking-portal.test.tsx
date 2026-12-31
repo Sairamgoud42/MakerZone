@@ -198,9 +198,19 @@ describe("BookingPortal", () => {
     // Another booking starts afresh, with a new idempotency key.
     fireEvent.click(within(done).getByRole("button", { name: "Book another appointment" }));
     fireEvent.click(await screen.findByRole("button", { name: "10:30 AM" }));
+    // Offers only when ticked (Task 12.8), with the business's privacy notice.
+    expect(screen.getByRole("link", { name: "privacy notice" }).getAttribute("href")).toBe(
+      "/privacy",
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: /Send me offers and birthday greetings from Glow Salon/,
+      }),
+    );
     fireEvent.click(submit());
     await screen.findByRole("region", { name: "Booking requested" });
     expect(bookings[1]!.idempotencyKey).not.toBe(bookings[0]!.idempotencyKey);
+    expect(bookings[1]!.marketingConsent).toBe(true);
   });
 
   it("asks for a staff member's times, and moves day by day", async () => {

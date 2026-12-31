@@ -66,15 +66,22 @@ export function renderEmail(
   template: Template,
   variables: Variables,
   branding: Branding = {},
+  /** A last line in small print, e.g. a marketing email's unsubscribe link (Task 12.8). */
+  footer?: string,
 ): RenderedEmail {
   const subject = renderText(template.subject, variables)
     .replace(/[\r\n]+/g, " ")
     .trim();
-  const text = renderText(template.body, variables);
-  const paragraphs = text
-    .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 16px">${linkify(p).replaceAll("\n", "<br>")}</p>`)
-    .join("");
+  const body = renderText(template.body, variables);
+  const text = footer ? `${body}\n\n--\n${footer}` : body;
+  const paragraphs =
+    body
+      .split(/\n{2,}/)
+      .map((p) => `<p style="margin:0 0 16px">${linkify(p).replaceAll("\n", "<br>")}</p>`)
+      .join("") +
+    (footer
+      ? `<p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#6b7280">${linkify(footer)}</p>`
+      : "");
   const html = emailHtml(
     { name: branding.businessName, colour: branding.primaryColour, logoUrl: branding.logoUrl },
     paragraphs,

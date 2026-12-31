@@ -5,7 +5,7 @@ import { findSiteBySlug } from "@/modules/tenants/server";
 import { sendEmail } from "@/services/email";
 import { MessagingProviderError, sendSms, sendWhatsApp } from "@/services/messaging";
 
-import { dispatchNotifications, siteUrl } from "./dispatcher";
+import { dispatchNotifications, siteUrl, unsubscribeLinks } from "./dispatcher";
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
@@ -268,6 +268,62 @@ describe("dispatchNotifications", () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ text: `Rate it: ${siteUrl("glow")}/feedback/abc` }),
     );
+  });
+
+  it("adds the unsubscribe link and one-click headers to marketing (Task 12.8)", async () => {
+    vi.mocked(findSiteBySlug).mockResolvedValue(null);
+    const token = "A".repeat(32);
+    respond([
+      {
+        ...base,
+        id: "n-1",
+        channel: "email",
+        event_key: "customer.birthday",
+        payload: { unsubscribe_token: token },
+        template: { subject: "Happy birthday", body: "From {{business_name}}" },
+        branding: { ...base.branding, slug: "glow" },
+      },
+      {
+        ...base,
+        id: "n-2",
+        channel: "sms",
+        event_key: "customer.birthday",
+        recipient_phone: "+919800000001",
+        payload: { unsubscribe_token: token },
+        template: { ...reminder("dlt-1"), body: "Stop: {{unsubscribe_url}}" },
+        branding: { ...base.branding, slug: "glow" },
+      },
+    ]);
+    vi.mocked(sendEmail).mockResolvedValue({ id: "em_1" });
+    vi.mocked(sendSms).mockResolvedValue({ id: "sms_1" });
+    await dispatchNotifications();
+
+    const page = `${siteUrl("glow")}/unsubscribe/${token}`;
+    expect(unsubscribeLinks("glow", token)).toEqual({
+      page,
+      oneClick: `${siteUrl("glow")}/api/public/unsubscribe/${token}`,
+    });
+    const email = vi.mocked(sendEmail).mock.calls[0][0];
+    expect(email.text).toContain(`Unsubscribe or choose what you get: ${page}`);
+    expect(email.headers).toEqual({
+      "List-Unsubscribe": `<${siteUrl("glow")}/api/public/unsubscribe/${token}>`,
+      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    });
+    expect(vi.mocked(sendSms).mock.calls[0][0]).toMatchObject({
+      variables: { unsubscribe_url: page },
+      text: `Stop: ${page}`,
+    });
+  });
+
+  it("adds nothing to other messages, nor for a malformed token", async () => {
+    expect(unsubscribeLinks("glow", "short")).toBeNull();
+    expect(unsubscribeLinks(null, "A".repeat(32))).toBeNull();
+    respond([{ ...base, id: "n-1", channel: "email" }]);
+    vi.mocked(sendEmail).mockResolvedValue({ id: "em_1" });
+    await dispatchNotifications();
+    const email = vi.mocked(sendEmail).mock.calls[0][0];
+    expect(email.headers).toBeUndefined();
+    expect(email.text).not.toContain("Unsubscribe");
   });
 
   it("shows the business's logo when it has one (Task 12.5)", async () => {

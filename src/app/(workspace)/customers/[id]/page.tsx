@@ -31,6 +31,7 @@ import {
 import { formatPhone } from "@/modules/customers";
 import { getCustomer } from "@/modules/customers/server";
 import { getCustomerChannels } from "@/modules/notifications/server";
+import { getCustomerConsentHistory } from "@/modules/privacy/server";
 import { listCustomerMemberships } from "@/modules/salon/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
@@ -38,6 +39,7 @@ import { CustomerForm } from "../customer-form";
 import { FeedbackList } from "../feedback/feedback-list";
 import { CustomerGroups } from "../groups/group-controls";
 import { CustomerCommunications } from "./customer-communications";
+import { CustomerConsent } from "./customer-consent";
 import { CustomerDocuments } from "./customer-documents";
 import { CustomerFollowUps } from "./customer-follow-ups";
 import { CustomerHistory } from "./customer-history";
@@ -123,6 +125,7 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
     notes,
     tags,
     allTags,
+    consent,
   ] = await Promise.all([
     getBusinessTimeZone(ctx.client, ctx.tenant.id),
     getBusinessCurrency(ctx.client, ctx.tenant.id),
@@ -134,6 +137,8 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
     seesNotes ? listCustomerNotes(ctx.client, ctx.tenant.id, customer.id) : null,
     seesNotes ? listCustomerTags(ctx.client, ctx.tenant.id, customer.id) : null,
     seesNotes && active && can("crm.note.create") ? listTags(ctx.client, ctx.tenant.id) : [],
+    // Their consent record (Task 12.8).
+    getCustomerConsentHistory(ctx.client, ctx.tenant.id, customer.id),
   ]);
   const [groups, allGroups, followUps, assignees, communications, feedback] = seesNotes
     ? await Promise.all([
@@ -272,6 +277,9 @@ async function CustomerDetails({ params, searchParams }: PageProps<"/customers/[
               timeZone={timeZone}
               canEdit={canEdit}
             />
+          </SectionCard>
+          <SectionCard title="Consent record">
+            <CustomerConsent history={consent} timeZone={timeZone} />
           </SectionCard>
           {memberships && (
             <SectionCard title="Memberships">

@@ -878,6 +878,101 @@ export type Database = {
           },
         ];
       };
+      customer_consent_events: {
+        Row: {
+          customer_id: string;
+          granted: boolean;
+          id: string;
+          purpose: string;
+          recorded_at: string;
+          recorded_by: string | null;
+          source: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          customer_id: string;
+          granted: boolean;
+          id?: string;
+          purpose: string;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          source: string;
+          tenant_id: string;
+        };
+        Update: {
+          customer_id?: string;
+          granted?: boolean;
+          id?: string;
+          purpose?: string;
+          recorded_at?: string;
+          recorded_by?: string | null;
+          source?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_consent_events_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_consent_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      customer_consent_links: {
+        Row: {
+          created_at: string;
+          customer_id: string;
+          expires_at: string;
+          id: string;
+          tenant_id: string;
+          token_hash: string;
+          used_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          customer_id: string;
+          expires_at: string;
+          id?: string;
+          tenant_id: string;
+          token_hash: string;
+          used_at?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          customer_id?: string;
+          expires_at?: string;
+          id?: string;
+          tenant_id?: string;
+          token_hash?: string;
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_consent_links_customer_fkey";
+            columns: ["tenant_id", "customer_id"];
+            isOneToOne: false;
+            referencedRelation: "customers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "customer_consent_links_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       customer_contacts: {
         Row: {
           author_name: string | null;
@@ -1442,6 +1537,7 @@ export type Database = {
           gender: string | null;
           id: string;
           marketing_consent: boolean;
+          marketing_consent_source: string | null;
           notes: string | null;
           phone_e164: string | null;
           source: string;
@@ -1465,6 +1561,7 @@ export type Database = {
           gender?: string | null;
           id?: string;
           marketing_consent?: boolean;
+          marketing_consent_source?: string | null;
           notes?: string | null;
           phone_e164?: string | null;
           source?: string;
@@ -1487,6 +1584,7 @@ export type Database = {
           gender?: string | null;
           id?: string;
           marketing_consent?: boolean;
+          marketing_consent_source?: string | null;
           notes?: string | null;
           phone_e164?: string | null;
           source?: string;
@@ -2679,6 +2777,34 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      legal_acceptances: {
+        Row: {
+          accepted_at: string;
+          document: string;
+          id: string;
+          source: string;
+          user_id: string;
+          version: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string;
+          document: string;
+          id?: string;
+          source: string;
+          user_id: string;
+          version: string;
+        };
+        Update: {
+          accepted_at?: string;
+          document?: string;
+          id?: string;
+          source?: string;
+          user_id?: string;
+          version?: string;
+        };
+        Relationships: [];
       };
       membership_redemptions: {
         Row: {
@@ -5962,6 +6088,7 @@ export type Database = {
     };
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
+      accept_legal_documents: { Args: { p_versions: Json }; Returns: Json };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
       account_deletion: { Args: { p_tenant_id: string }; Returns: Json };
       account_deletion_files_removed: {
@@ -6260,6 +6387,7 @@ export type Database = {
         Args: { p_key_id: string; p_key_secret: string; p_tenant_id: string };
         Returns: undefined;
       };
+      consent_preferences: { Args: { p_tenant_id: string; p_token: string }; Returns: Json };
       create_appointment: {
         Args: { p_appointment: Json; p_tenant_id: string };
         Returns: string;
@@ -6326,6 +6454,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      customer_consent_history: { Args: { p_customer_id: string; p_tenant_id: string }; Returns: Json };
       customer_login_start: {
         Args: { p_phone: string; p_tenant_id: string };
         Returns: Json;
@@ -6478,6 +6607,7 @@ export type Database = {
         Returns: Json;
       };
       issue_subscription_invoices: { Args: { p_limit?: number }; Returns: Json };
+      legal_status: { Args: Record<PropertyKey, never>; Returns: Json };
       list_custom_domains: { Args: { p_tenant_id: string }; Returns: Json };
       list_customer_memberships: {
         Args: { p_customer_id: string; p_usable?: boolean };
@@ -6539,6 +6669,7 @@ export type Database = {
         Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
         Returns: Json;
       };
+      platform_legal_details: { Args: Record<PropertyKey, never>; Returns: Json };
       platform_notice: { Args: Record<PropertyKey, never>; Returns: Json };
       portal_book: {
         Args: { p_booking: Json; p_ip?: unknown; p_tenant_id: string };
@@ -6609,6 +6740,10 @@ export type Database = {
           p_user_id?: string;
         };
         Returns: string;
+      };
+      record_booking_marketing_consent: {
+        Args: { p_appointment_id: string; p_tenant_id: string };
+        Returns: boolean;
       };
       record_commission_export: {
         Args: {
@@ -6816,6 +6951,10 @@ export type Database = {
         Args: { p_kind: string; p_path: string; p_tenant_id: string };
         Returns: string;
       };
+      set_consent_preferences: {
+        Args: { p_choices: Json; p_tenant_id: string; p_token: string };
+        Returns: Json;
+      };
       set_consultation_type: {
         Args: { p_kind: string; p_service_id: string; p_tenant_id: string };
         Returns: undefined;
@@ -6878,6 +7017,7 @@ export type Database = {
         Args: { p_deposit_id: string; p_payment?: Json };
         Returns: string;
       };
+      site_privacy_notice: { Args: { p_tenant_id: string }; Returns: Json };
       slug_availability: { Args: { p_slug: string }; Returns: string };
       start_subscription_checkout: {
         Args: { p_billing_cycle: string; p_plan_key: string; p_tenant_id: string };

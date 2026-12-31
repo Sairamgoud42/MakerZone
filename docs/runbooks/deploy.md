@@ -31,6 +31,7 @@ These are the owner's decisions. The facts were checked against the vendors' pag
 | Domain                | The platform domain, with `app.`, `admin.` and a wildcard `*.` for business sites. A wildcard on Vercel needs Vercel's nameservers, or `_acme-challenge` delegated to Vercel.                                                                                                                           |
 | Notification schedule | At least every 5 minutes. Either a Vercel Cron job (`crons` in `vercel.json`, Pro), or Supabase `pg_cron` + `pg_net`. See the [monitoring runbook](monitoring.md#setup).                                                                                                                                |
 | Email, errors         | Resend with the sending domain verified. Sentry's free plan ([monitoring runbook](monitoring.md#setup)).                                                                                                                                                                                                |
+| Legal texts           | The Terms of Service, the Privacy Policy and the business privacy notice are plain-English drafts (Task 12.8). A lawyer reviews them; then they are published as a new version, and the grievance officer and email are set in Super Admin → Settings.                                                  |
 
 ## First release
 

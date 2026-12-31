@@ -38,7 +38,10 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- Data exports (12.6): through request_data_export() / list_data_exports() and the job functions.
   ('public.data_requests'),
   -- The deletion audit (12.7): through admin_account_deletion() and the job functions.
-  ('audit.deletion_audit');
+  ('audit.deletion_audit'),
+  -- Terms and consent (12.8): through legal_status() / customer_consent_history() / consent_preferences().
+  ('platform.legal_documents'), ('public.legal_acceptances'), ('public.customer_consent_events'),
+  ('public.customer_consent_links');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

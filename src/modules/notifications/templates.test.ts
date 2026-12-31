@@ -58,6 +58,15 @@ describe("renderEmail", () => {
     const unsafe = renderEmail(template, {}, { businessName: "Glow", logoUrl: "javascript:x" });
     expect(unsafe.html).not.toContain("<img");
   });
+
+  it("ends with the footer in small print, escaped and linked (Task 12.8)", () => {
+    const footer = "From <Glow>. Unsubscribe: https://glow.makerzone.in/unsubscribe/abc";
+    const email = renderEmail({ subject: "Offer", body: "20% off" }, {}, {}, footer);
+    expect(email.text).toBe(`20% off\n\n--\n${footer}`);
+    expect(email.html).toContain("From &lt;Glow&gt;. Unsubscribe: <a href=");
+    expect(email.html.indexOf("20% off")).toBeLessThan(email.html.indexOf("Unsubscribe"));
+    expect(renderEmail({ subject: "Offer", body: "20% off" }, {}).text).toBe("20% off");
+  });
 });
 
 describe("renderInApp", () => {

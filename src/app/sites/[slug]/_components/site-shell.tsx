@@ -50,6 +50,13 @@ export function SiteShell({
         </div>
         {children}
       </main>
+      <footer className="border-t">
+        <div className={cn(width, "flex h-12 items-center text-xs text-muted-foreground")}>
+          <Link href="/privacy" className="hover:underline">
+            Privacy notice
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -2,6 +2,14 @@
 import "server-only";
 
 export {
+  getConsentPreferences,
+  getCustomerConsentHistory,
+  getSitePrivacyNotice,
+  recordBookingMarketingConsent,
+  setConsentPreferences,
+  type ConsentCaller,
+} from "./services/consent";
+export {
   adminCancelAccountDeletion,
   cancelAccountDeletion,
   getAccountDeletion,
@@ -14,6 +22,7 @@ export {
   type DeletionJobDeps,
 } from "./services/deletion-job";
 export { dataExportPartLink, listDataExports, requestDataExport } from "./services/exports";
+export { acceptLegalDocuments, getLegalStatus, getPlatformLegalDetails } from "./services/legal";
 export {
   runDataExports,
   startDataExportSoon,

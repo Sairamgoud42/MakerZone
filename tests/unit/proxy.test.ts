@@ -66,7 +66,7 @@ describe("proxy (admin host)", () => {
     expect(forwarded.headers?.get("x-mz-host-kind")).toBe("admin");
   });
 
-  it.each(["/login", "/api/v1/admin/me", "/auth/confirm", "/forgot-password"])(
+  it.each(["/login", "/api/v1/admin/me", "/auth/confirm", "/forgot-password", "/legal/terms"])(
     "serves %s as it is",
     async (path) => {
       resolveHost.mockResolvedValue(adminHost);
@@ -74,6 +74,15 @@ describe("proxy (admin host)", () => {
       expect(response.headers.get("x-middleware-rewrite")).toBeNull();
     },
   );
+
+  it("serves the legal pages as they are on the help host too (Task 12.8)", async () => {
+    resolveHost.mockResolvedValue({ kind: "marketing", hostname: "help.makerzone.in" });
+    const help = (path: string) => proxy(new NextRequest(`http://help.makerzone.in${path}`));
+    expect((await help("/legal/privacy")).headers.get("x-middleware-rewrite")).toBeNull();
+    expect((await help("/billing")).headers.get("x-middleware-rewrite")).toBe(
+      "http://help.makerzone.in/help/billing",
+    );
+  });
 
   it("keeps /super-admin unreachable from other hosts", async () => {
     resolveHost.mockResolvedValue({ kind: "workspace", hostname: "app.makerzone.in" });

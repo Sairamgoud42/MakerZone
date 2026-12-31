@@ -102,6 +102,7 @@ export function BookingPortal({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
+  const [offers, setOffers] = useState(false);
   // A token works once: a new widget (key) after every attempt.
   const [captcha, setCaptcha] = useState<{ key: number; token?: string }>({ key: 0 });
   // One per booking: a retried request books once.
@@ -138,6 +139,7 @@ export function BookingPortal({
           phone,
           ...(email.trim() ? { email } : {}),
           ...(notes.trim() ? { notes } : {}),
+          ...(offers ? { marketingConsent: true } : {}),
           idempotencyKey: idempotencyKey.current,
           ...(captcha.token ? { captchaToken: captcha.token } : {}),
         },
@@ -478,6 +480,23 @@ export function BookingPortal({
               onChange={(e) => setNotes(e.target.value)}
             />
           </div>
+          <label htmlFor="portal-offers" className="flex items-start gap-2 text-sm">
+            <input
+              id="portal-offers"
+              type="checkbox"
+              className="mt-0.5 size-4 accent-primary"
+              checked={offers}
+              onChange={(e) => setOffers(e.target.checked)}
+            />
+            <span>Send me offers and birthday greetings from {business.name} (optional).</span>
+          </label>
+          <p className="text-xs text-muted-foreground">
+            {business.name} uses your details for this booking and its reminders. See its{" "}
+            <a href="/privacy" target="_blank" className="underline underline-offset-4">
+              privacy notice
+            </a>
+            .
+          </p>
         </fieldset>
       </div>
 

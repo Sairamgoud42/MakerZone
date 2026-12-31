@@ -32,6 +32,10 @@ export const signUpSchema = z.object({
     .max(200, { error: "Use at most 200 characters." }),
   email: emailSchema,
   password: passwordSchema,
+  /** The Terms of Service and the Privacy Policy, accepted (Task 12.8). */
+  acceptLegal: z.literal(true, {
+    error: "Agree to the Terms of Service and the Privacy Policy to create an account.",
+  }),
 });
 
 export const signInSchema = z.object({

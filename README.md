@@ -2098,6 +2098,30 @@ A business's owner can delete the business and its data: **Settings → Your dat
 - **Not deleted:** the owners' and team's own MakerZone sign-ins (they may belong to other businesses).
 - **Tests:** pgTAP `099_account_deletion`; `tests/integration/account-deletion.test.ts` (asking, cancelling and a whole deletion); unit tests for the job and the services; `tests/e2e/account-deletion.spec.ts`.
 
+## Privacy policy, terms and consent (Task 12.8)
+
+MakerZone's Terms of Service and Privacy Policy, what each user accepted, and the consent record of each business's customers (§26.2, India's DPDP Act 2023). Code: `src/modules/privacy` (`legal.ts`, `consent.ts`, `services/legal.ts`, `services/consent.ts`); pages `src/app/legal`, `src/app/sites/[slug]/privacy` and `src/app/sites/[slug]/unsubscribe/[token]`; migration `20270119090000`.
+
+| Endpoint                               | Does                                                                                                                                          | Who                               |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `/legal/terms`, `/legal/privacy`       | the documents, with their version and the grievance contact (Super Admin → Settings)                                                          | anyone, on every platform host    |
+| `<business site>/privacy`              | the business's privacy notice for its customers, written from what it uses (offers, feedback)                                                 | anyone                            |
+| `<business site>/unsubscribe/<token>`  | the customer's choices: offers and greetings, and each channel the business uses. Opening it changes nothing                                  | the customer, with the link       |
+| `GET /api/public/consent/{token}`      | `{ data: { businessName, customerName, marketing, channels } }`; 404 for another business's or an expired link                                | the business's own host           |
+| `PUT /api/public/consent/{token}`      | `{ marketing?, email?, sms?, whatsapp? }` → `{ data }`; 422 for a channel the business doesn't use or can't reach them on; 429 `RATE_LIMITED` | the business's own host           |
+| `POST /api/public/unsubscribe/{token}` | the email's one-click unsubscribe (RFC 8058): withdraws marketing consent, 200. `GET` sends a visit to the page (303)                         | mail apps, on the business's host |
+| `GET /api/v1/customers/{id}/consent`   | `{ marketing: { granted, source, since }, events }`: the customer's consent record, newest first (latest 100)                                 | `core.customer.view`              |
+
+- **Accepting the documents:** sign-up needs the box ticked; the versions accepted travel in the sign-up's metadata and `handle_new_user()` records them in `legal_acceptances` (source `signup`). Anyone who hasn't accepted the current versions (a new version, or an account made another way, e.g. an invitation) sees a banner in the workspace until they press **Accept** (`accept_legal_documents`, source `prompt`). It doesn't block the workspace. The versions are dates: `LEGAL_DOCUMENTS` in `src/modules/privacy/legal.ts` and `platform.legal_documents`.
+- **A new version:** change the page's text, its `version` in `legal.ts` and add the row to `platform.legal_documents` in a migration. Everyone is asked again.
+- **Customers' consent record** (`customer_consent_events`, append-only): every change to marketing consent (`customers.marketing_consent`) or to a channel (`notification_preferences`), with how it was given or withdrawn (`staff`, `import`, `booking`, `portal`, `link`, `reply`) and who recorded it. Shown on the customer's page and included in the data export. `customers.marketing_consent_source` says how the current consent was given (blank for consent recorded before 12.8).
+- **Unsubscribe links:** birthday, anniversary and re-visit messages (the marketing ones) get a link of their own (`customer_consent_links`: only the token's hash is stored; it lasts 400 days). Emails end with "Unsubscribe or choose what you get" and carry `List-Unsubscribe` and `List-Unsubscribe-Post`, so mail apps show their own unsubscribe button. SMS and WhatsApp templates can use `{{unsubscribe_url}}`. Withdrawing marketing consent cancels the customer's queued marketing messages at once.
+- **Online booking:** an optional, unticked "Send me offers and birthday greetings" box records consent from the booking (source `booking`), and the form links to the business's privacy notice.
+- **The business's privacy notice** names it as the data fiduciary, MakerZone as its processor (linking to MakerZone's policy, also on white-label sites), what is kept and why, and how to use the customer's rights. Businesses can't write their own yet.
+- **Before production:** have a lawyer review both documents (the pages say they are drafts), and set **Super Admin → Settings → Privacy Policy: grievance officer / grievance email** (without the email, the support email is shown).
+- **Not done:** SMS STOP replies (WhatsApp STOP works, [Task 10.4](#delivery-reports-task-104)); preference toggles in the customer portal (the link's page is the preference centre); a business's own privacy policy text or URL.
+- **Tests:** pgTAP `100_privacy_consent`; `tests/integration/consent.test.ts`; unit tests for the services, routes, the dispatcher's footer and headers, the banner, the consent form and the consent record; `tests/e2e/legal.spec.ts`.
+
 ## Security
 
 [docs/security-checklist.md](docs/security-checklist.md) goes through every control in requirements §26.1. For each, it gives the status and the evidence. It ends with a **Before production** list of settings to make in the Supabase, Vercel and GitHub dashboards. Review it before each production release.

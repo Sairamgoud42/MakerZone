@@ -112,6 +112,31 @@ export const SETTINGS = {
         .nullable(),
     ),
   },
+  // Named in the Privacy Policy as whom to write to about personal data
+  // (Task 12.8, DPDP Act). Without the email, the support email is shown.
+  "legal.grievance_officer": {
+    label: "Privacy Policy: grievance officer (name and title)",
+    kind: "text",
+    schema: optionalText(
+      z
+        .string()
+        .trim()
+        .max(200)
+        .regex(/^[^\r\n]*$/, { error: "One line." }),
+    ),
+  },
+  "legal.grievance_email": {
+    label: "Privacy Policy: grievance email",
+    kind: "text",
+    schema: z.preprocess(
+      (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+      z
+        .string()
+        .trim()
+        .pipe(z.email({ error: "Enter an email address." }))
+        .nullable(),
+    ),
+  },
   "ops.maintenance_banner": {
     label: "Maintenance banner",
     kind: "banner",

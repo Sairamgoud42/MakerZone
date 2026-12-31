@@ -62,6 +62,23 @@ export function siteUrl(slug: string): string {
   return `${app.protocol}//${slug}.${publicEnv.NEXT_PUBLIC_PLATFORM_DOMAIN}${app.port ? `:${app.port}` : ""}`;
 }
 
+/**
+ * A marketing message's links (Task 12.8): the page where the customer
+ * chooses what they get, and the one-click unsubscribe the mail app's own
+ * button posts to (RFC 8058). Null without a token or a site.
+ */
+export function unsubscribeLinks(
+  slug: string | null | undefined,
+  token: unknown,
+): { page: string; oneClick: string } | null {
+  if (!slug || typeof token !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(token)) return null;
+  const site = siteUrl(slug);
+  return {
+    page: `${site}/unsubscribe/${token}`,
+    oneClick: `${site}/api/public/unsubscribe/${token}`,
+  };
+}
+
 /** A failure retrying cannot fix (no template, no address). */
 class PermanentError extends Error {}
 
@@ -140,11 +157,17 @@ async function deliver(notification: Claimed): Promise<string | null> {
   if (!notification.template) {
     throw new PermanentError(`no template for ${notification.event_key} (${notification.channel})`);
   }
+  const unsubscribe = unsubscribeLinks(
+    notification.branding?.slug,
+    notification.payload.unsubscribe_token,
+  );
   const variables = {
     app_url: publicEnv.NEXT_PUBLIC_APP_URL,
     business_name: notification.branding?.business_name ?? "",
     site_url: notification.branding?.slug ? siteUrl(notification.branding.slug) : "",
     ...notification.payload,
+    // For SMS and WhatsApp templates that link to it.
+    unsubscribe_url: unsubscribe?.page ?? "",
   };
   const admin = getSupabaseAdminClient();
 
@@ -169,17 +192,31 @@ async function deliver(notification: Claimed): Promise<string | null> {
   }
 
   if (!notification.recipient_email) throw new PermanentError("the recipient has no email address");
-  const email = renderEmail(notification.template, variables, {
-    businessName: notification.branding?.business_name,
-    primaryColour: notification.branding?.primary_colour,
-    logoUrl: await logoUrlOf(notification.branding?.slug),
-  });
+  const email = renderEmail(
+    notification.template,
+    variables,
+    {
+      businessName: notification.branding?.business_name,
+      primaryColour: notification.branding?.primary_colour,
+      logoUrl: await logoUrlOf(notification.branding?.slug),
+    },
+    // Marketing: how to stop it, which the business's own text can't leave out.
+    unsubscribe
+      ? `You get these because you agreed to hear from ${notification.branding?.business_name ?? "us"}. Unsubscribe or choose what you get: ${unsubscribe.page}`
+      : undefined,
+  );
   const { id } = await sendEmail({
     to: notification.recipient_email,
     ...email,
     tag: notification.event_key.replaceAll(".", "_"),
     fromName:
       notification.branding?.email_from_name ?? notification.branding?.business_name ?? undefined,
+    headers: unsubscribe
+      ? {
+          "List-Unsubscribe": `<${unsubscribe.oneClick}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        }
+      : undefined,
   });
   const { error } = await admin.rpc("complete_notification", {
     p_id: notification.id,

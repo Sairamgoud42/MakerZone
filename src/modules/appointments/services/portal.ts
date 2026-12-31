@@ -21,6 +21,7 @@ import "server-only";
 import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { recordBookingMarketingConsent } from "@/modules/privacy/server";
 import { verifyCaptcha } from "@/services/captcha";
 import { takeRateLimits, type RateLimit } from "@/services/rate-limit";
 
@@ -223,6 +224,12 @@ export async function bookOnline(
   });
   if (error) throw portalError(error);
   const r = data as unknown as BookingJson;
+  if (input.marketingConsent === true) {
+    // Best effort: the booking stands either way.
+    await recordBookingMarketingConsent(tenantId, r.id).catch((err: unknown) =>
+      logger.warn("booking marketing consent not recorded", { err, tenantId }),
+    );
+  }
   // The same booking again (its idempotency key), no longer held: book anew.
   if (r.status === "cancelled" && r.deposit && r.deposit.status !== "paid") {
     throw new AppError("CONFLICT", {
