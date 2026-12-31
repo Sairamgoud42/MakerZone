@@ -168,6 +168,7 @@ describe("findRegistryProblems", () => {
         "api_calls_per_month",
         "appointments_per_month",
         "branches",
+        "custom_domains",
         "customers",
         "orders_per_month",
         "products",

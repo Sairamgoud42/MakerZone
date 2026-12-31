@@ -233,6 +233,20 @@ test("a new business signs up, books, bills, takes payment and sees it in report
     await expect(page.getByText(/Free trial: \d+ days? left/)).toBeVisible();
   });
 
+  await test.step("start connecting the business's own domain", async () => {
+    await page.goto("/settings/domains");
+    await expect(page.getByTestId("free-address")).toContainText(".localhost");
+    const hostname = `book.flow-${run}.in`;
+    await page.getByRole("textbox", { name: "Domain" }).fill(hostname);
+    await page.getByRole("button", { name: "Add domain" }).click();
+    const added = page.getByTestId("custom-domain");
+    await expect(added).toContainText(hostname);
+    await expect(added.getByText("Waiting for the TXT record")).toBeVisible();
+    await expect(added.getByText(/^mz-verify-[0-9a-f]{32}$/)).toBeVisible();
+    // Growth allows one domain.
+    await expect(page.getByText(/You have added 1 of 1 domain your plan allows/)).toBeVisible();
+  });
+
   await test.step("sign out, and sign in again with the password", async () => {
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();

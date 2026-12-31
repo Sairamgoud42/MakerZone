@@ -75,6 +75,23 @@ describe("validateEnv", () => {
     ).toThrow(/the number's id \(digits\), not the phone number/);
   });
 
+  it("takes the Vercel domains token and project together, or neither (Task 12.4)", () => {
+    const keys = {
+      DOMAINS_VERCEL_TOKEN: "x".repeat(24),
+      DOMAINS_VERCEL_PROJECT_ID: "prj_abc123",
+    };
+    expect(() => validateEnv({ ...valid, ...keys })).not.toThrow();
+    expect(() =>
+      validateEnv({ ...valid, ...keys, DOMAINS_VERCEL_TEAM_ID: "team_xyz" }),
+    ).not.toThrow();
+    expect(() =>
+      validateEnv({ ...valid, DOMAINS_VERCEL_TOKEN: keys.DOMAINS_VERCEL_TOKEN }),
+    ).toThrow(/DOMAINS_VERCEL_TOKEN and DOMAINS_VERCEL_PROJECT_ID together/);
+    expect(() =>
+      validateEnv({ ...valid, ...keys, DOMAINS_VERCEL_PROJECT_ID: "makerzone" }),
+    ).toThrow(/DOMAINS_VERCEL_PROJECT_ID/);
+  });
+
   it("checks the delivery-report webhooks' secrets", () => {
     const meta = {
       WHATSAPP_APP_SECRET: "0123456789abcdef0123456789abcdef",

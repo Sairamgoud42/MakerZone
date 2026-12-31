@@ -189,6 +189,8 @@ const registry: Registry = {
       gauge("users", "Users"),
       gauge("branches", "Branches"),
       gauge("active_modules", "Active modules"),
+      // Custom domains not removed, pending ones too (Task 12.4).
+      gauge("custom_domains", "Custom domains"),
     ],
     nav: [
       {
@@ -197,6 +199,7 @@ const registry: Registry = {
         permission: "business_admin.settings.view",
       },
       { label: "Branding", href: "/settings/branding", permission: "business_admin.settings.view" },
+      { label: "Domains", href: "/settings/domains", permission: "business_admin.settings.view" },
       { label: "Tax", href: "/settings/tax", permission: "business_admin.settings.view" },
       {
         label: "Online payments",

@@ -363,7 +363,7 @@ The rest of the 10 onboarding steps (§8.A) are pages under `src/app/setup/`. Ow
 | `/setup/branch`   | 6: first branch: address, phone, GSTIN, opening hours                             | `update_branch()`                                       |
 | `/setup/team`     | 7: invite people (optional)                                                       | `create_invitation()`                                   |
 | `/setup/branding` | 8: app name, colours, theme (optional; logo upload comes in 5.9)                  | `update_tenant_branding()`                              |
-| `/setup/domain`   | 9: shows `<slug>.<platform domain>`; custom domains come later                    | nothing                                                 |
+| `/setup/domain`   | 9: shows `<slug>.<platform domain>`; own domains in Settings → Domains            | nothing                                                 |
 | `/setup/settings` | 10: time zone, currency, tax mode, invoice prefix, booking rules                  | `update_tenant_settings()`                              |
 
 - **Progress:** `public.onboarding_progress.steps` holds `done` or `skipped` per step, written by `complete_onboarding_step()`. Once all 10 steps have an entry, `completed_at` is set and audited.
@@ -1520,13 +1520,41 @@ The proxy (`src/proxy.ts`) resolves every request's Host header (§18.1):
 | `admin.<platform>`                                                           | Super Admin (Phase 4)                                       |
 | `<platform>`, `www.`, `help.`                                                | marketing; `help.`: [help centre](#help-centre-task-123)    |
 | `<slug>.<platform>`                                                          | that business's public site, if the business is active      |
-| a custom domain                                                              | its business's site, if the domain is verified and active   |
+| a [custom domain](#custom-domains-task-124)                                  | its business's site, if the domain is working (`active`)    |
 | anything else (`api.`, `a.b.`, unknown domains, failed lookups)              | `404 Site not found`: a host never falls back to a business |
 
 - **Platform domain:** `NEXT_PUBLIC_PLATFORM_DOMAIN` (default `localhost`). Locally, open `http://<slug>.localhost:3000`; browsers send `*.localhost` to your machine.
 - **Business sites:** served from `src/app/sites/[slug]` through a rewrite. That route can't be reached directly. Its home page is a placeholder that links to the [booking portal](#booking-portal) (`/book`) while the business takes bookings online; the store comes later.
 - **Lookups:** `public_site_by_slug` / `public_site_by_hostname` return public fields only. They are cached per server instance: found sites for 60 s, misses for 10 s, errors never. Call `invalidateHostCache()` after changing a slug, domain or status.
 - **Headers:** the proxy sets `x-mz-host-kind` and `x-mz-site-tenant-id` on the request after removing any copies the client sent.
+- **Main address:** a business that made a custom domain its main address has page visits on its other hosts sent there first (`src/lib/http/primary-host.ts`).
+
+## Custom domains (Task 12.4)
+
+A business can use its own domain (such as `book.glowsalon.in`) for its site, besides the free `<slug>.<platform>`, which keeps working. Owners and admins add one under **Settings → Domains**; support sees every business's under **Domains** in the admin portal. Code: `src/modules/tenants/domains.ts`, `services/domains.ts`, `services/domain-checks.ts`, the hosting adapter in `src/services/domains`; migration `20270115090000`.
+
+| Endpoint                                     | Does                                                                                                         | Who                              |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| `GET /api/v1/domains`                        | `{ domains, limit }`: each with its status, the TXT record to add, the DNS records to set and the last error | `business_admin.settings.view`   |
+| `POST /api/v1/domains`                       | `{ hostname }` → 201 `{ id }`; a pasted address (`https://…/path`) is fine; over the plan's limit: 402       | `business_admin.settings.manage` |
+| `DELETE /api/v1/domains/{id}`                | `{ status: "removed" }`, or `"removing"` while it is taken off the hosting provider; stops serving at once   | `business_admin.settings.manage` |
+| `POST /api/v1/domains/{id}/check`            | checks it now and returns it; at most every 30 seconds (429)                                                 | `business_admin.settings.manage` |
+| `PUT /api/v1/domains/primary`                | `{ domainId }` (null: the free address) → 204; a working domain only (409)                                   | `business_admin.settings.manage` |
+| `GET /api/v1/admin/domains?status=&q=&page=` | every business's, 50 a page, failing ones first, with counts; `status`: `all`, `problems` or a status        | platform admin with MFA          |
+| `POST /api/v1/admin/domains/{id}/check`      | checks it now → 204                                                                                          | platform admin with MFA          |
+| `DELETE /api/v1/admin/domains/{id}`          | `{ reason }` (3 to 500 characters) → `{ status }`; audited, and the owners are told the reason               | platform admin with MFA          |
+| `GET /api/internal/domains/check`            | the domain job: up to 20 due domains a run; `Authorization: Bearer $CRON_SECRET`; every 10 minutes           | the scheduler                    |
+
+- **Steps:** waiting for the TXT record (`pending_verification`) → verified, being connected to the hosting provider (`verified`) → waiting for DNS and the certificate (`ssl_pending`) → working (`active`). The job takes a domain as far as it can in one run, so a domain whose records are all in place works after one check.
+- **Proving it's theirs:** a TXT record `_makerzone-verify.<domain>` with a token shown on the page. The DNS records that point the domain here (a CNAME for a subdomain, A records for the top of the zone) come from the hosting provider, not from code, and show once it has answered. The hosting provider may ask for one more record if the domain was used on it before; the page lists that too.
+- **Checks:** new domains every 5 minutes for an hour, then every 30 minutes for a day, then every 6 hours for two weeks, then only on **Check now**. Working domains every 6 hours: the TXT record must still be there, the hosting provider must still have the domain and its DNS, and `https://<domain>/api/health` must answer as this app. On the first failure the owners are told (in-app and email); after 4 in a row the domain is **not in use** (and stops being the main address) and they are told again. It works again by itself once a check passes. A DNS lookup that fails (rather than finding no record) doesn't count against a domain.
+- **Main address:** making a working domain the main one sends page visits on the business's other addresses there (301, kept by browsers for an hour only; API calls and form posts are served where they arrive). Removing the domain, or it stopping working, makes the free address the main one again.
+- **Plans:** the `custom_domains` usage limit. Starter: none; Growth: 1; Professional: 3; Enterprise: unlimited (at most 10). Pending domains count. Changing the plan doesn't remove domains; a downgrade is refused while there are more than the new plan allows (the usual gauge check).
+- **Squatting:** a pending domain holds nothing. Another business may add the same domain, and whichever verifies the TXT record first gets it; the other's copy can't be verified and says so. A verified domain can't be added by anyone else.
+- **Hosting provider:** Vercel, with `DOMAINS_VERCEL_TOKEN` (a token that can manage the project's domains), `DOMAINS_VERCEL_PROJECT_ID` (`prj_…`) and, for a team project, `DOMAINS_VERCEL_TEAM_ID` (`team_…`). Without them, domains are verified but wait to be connected ("Waiting for MakerZone to connect the domain"), so nothing breaks before the account is set up.
+- **Locally:** under `next dev` without the Vercel settings, a stand-in connects domains at once, and `.test` domains pass the TXT check. Add `127.0.0.1 book.glow.test` to your hosts file, add `book.glow.test` in Settings → Domains, press **Check now**, and open `http://book.glow.test:3000`.
+- **Who:** `business_admin.settings.manage` (owners and admins) adds, removes and checks; anyone with `business_admin.settings.view` sees them. Every change is audited (`domain.added`, `domain.verified`, `domain.activated`, `domain.deactivated`, `domain.primary_set`, `domain.removal_requested`, `domain.removed`, `domain.removed_by_support`).
+- **Tests:** pgTAP `096_custom_domains`; `tests/integration/custom-domains.test.ts`; unit tests for the job's steps, the Vercel adapter (a stand-in `fetch`), the DNS and HTTPS checks and the redirect; component tests for the settings page.
 
 ## Access guard
 

@@ -5207,12 +5207,19 @@ export type Database = {
       };
       tenant_domains: {
         Row: {
+          activated_at: string | null;
           created_at: string;
           created_by: string | null;
+          dns_records: Json | null;
+          failed_checks: number;
+          failing_since: string | null;
           hostname: string;
           id: string;
           is_primary: boolean;
           last_checked_at: string | null;
+          last_error: string | null;
+          next_check_at: string | null;
+          provider_verification: Json | null;
           removed_at: string | null;
           ssl_status: string | null;
           status: string;
@@ -5224,12 +5231,19 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          activated_at?: string | null;
           created_at?: string;
           created_by?: string | null;
+          dns_records?: Json | null;
+          failed_checks?: number;
+          failing_since?: string | null;
           hostname: string;
           id?: string;
           is_primary?: boolean;
           last_checked_at?: string | null;
+          last_error?: string | null;
+          next_check_at?: string | null;
+          provider_verification?: Json | null;
           removed_at?: string | null;
           ssl_status?: string | null;
           status?: string;
@@ -5240,12 +5254,19 @@ export type Database = {
           verified_at?: string | null;
         };
         Update: {
+          activated_at?: string | null;
           created_at?: string;
           created_by?: string | null;
+          dns_records?: Json | null;
+          failed_checks?: number;
+          failing_since?: string | null;
           hostname?: string;
           id?: string;
           is_primary?: boolean;
           last_checked_at?: string | null;
+          last_error?: string | null;
+          next_check_at?: string | null;
+          provider_verification?: Json | null;
           removed_at?: string | null;
           ssl_status?: string | null;
           status?: string;
@@ -5855,6 +5876,7 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
+      add_custom_domain: { Args: { p_hostname: string; p_tenant_id: string }; Returns: string };
       add_support_attachment: {
         Args: { p_data: Json; p_tenant_id: string; p_ticket_id: string };
         Returns: string;
@@ -5907,6 +5929,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_list_custom_domains: {
+        Args: { p_limit?: number; p_offset?: number; p_query?: string; p_status?: string };
+        Returns: Json;
+      };
       admin_list_flags: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_help: { Args: Record<PropertyKey, never>; Returns: Json };
       admin_list_module_prices: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -5938,6 +5964,7 @@ export type Database = {
         Args: { p_data: Json; p_ticket_id: string };
         Returns: Json;
       };
+      admin_remove_custom_domain: { Args: { p_id: string; p_reason: string }; Returns: string };
       admin_remove_limit_override: {
         Args: { p_metric: string; p_reason: string; p_tenant_id: string };
         Returns: undefined;
@@ -5946,6 +5973,7 @@ export type Database = {
         Args: { p_body: string; p_internal?: boolean; p_status?: string; p_ticket_id: string };
         Returns: string;
       };
+      admin_request_domain_check: { Args: { p_id: string }; Returns: undefined };
       admin_reset_platform_user_mfa: {
         Args: { p_reason: string; p_user_id: string };
         Returns: undefined;
@@ -6089,6 +6117,7 @@ export type Database = {
       change_customer_group_members: { Args: { p_add?: string[]; p_group_id: string; p_remove?: string[]; p_tenant_id: string }; Returns: number };
       charge_message: { Args: { p_notification_id: string }; Returns: Json };
       check_usage_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
+      claim_domain_checks: { Args: { p_id?: string; p_limit?: number }; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
         Returns: Json;
@@ -6318,6 +6347,7 @@ export type Database = {
         Returns: Json;
       };
       issue_subscription_invoices: { Args: { p_limit?: number }; Returns: Json };
+      list_custom_domains: { Args: { p_tenant_id: string }; Returns: Json };
       list_customer_memberships: {
         Args: { p_customer_id: string; p_usable?: boolean };
         Returns: Json;
@@ -6463,6 +6493,7 @@ export type Database = {
         Args: { p_deposit_id: string; p_payment_id: string; p_refund_id: string };
         Returns: undefined;
       };
+      record_domain_check: { Args: { p_id: string; p_result: Json }; Returns: Json };
       record_export: {
         Args: { p_entity: string; p_format: string; p_rows: number; p_tenant_id: string };
         Returns: undefined;
@@ -6510,6 +6541,7 @@ export type Database = {
         Args: { p_kind: string; p_tenant_id: string };
         Returns: undefined;
       };
+      remove_custom_domain: { Args: { p_id: string; p_tenant_id: string }; Returns: string };
       remove_file: { Args: { p_file_id: string }; Returns: undefined };
       rename_customer_group: { Args: { p_group_id: string; p_name: string; p_tenant_id: string }; Returns: undefined };
       rename_tag: {
@@ -6568,6 +6600,10 @@ export type Database = {
       report_staff: {
         Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
         Returns: Json;
+      };
+      request_custom_domain_check: {
+        Args: { p_id: string; p_tenant_id: string };
+        Returns: undefined;
       };
       request_staff_leave: { Args: { p_leave: Json; p_staff_id: string }; Returns: string };
       reschedule_appointment: {
@@ -6679,6 +6715,10 @@ export type Database = {
       };
       set_notification_channel: {
         Args: { p_channel: string; p_enabled: boolean; p_tenant_id: string };
+        Returns: undefined;
+      };
+      set_primary_custom_domain: {
+        Args: { p_id?: string; p_tenant_id: string };
         Returns: undefined;
       };
       set_service_staff: { Args: { p_service_id: string; p_staff: Json }; Returns: undefined };

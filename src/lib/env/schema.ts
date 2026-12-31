@@ -168,6 +168,23 @@ export const serverEnvSchema = z.object({
   WHATSAPP_WEBHOOK_VERIFY_TOKEN: optionalString(
     z.string().min(16, { error: "WHATSAPP_WEBHOOK_VERIFY_TOKEN must be at least 16 characters" }),
   ),
+  // Custom domains (Task 12.4) are attached to this Vercel project through the Vercel API: a
+  // token (Account → Tokens) that can manage the project's domains, the project's id (Project →
+  // Settings → General) and, for a team's project, the team's id. Token and project set together.
+  // Unset: domains are verified but not attached (in development they work without it).
+  DOMAINS_VERCEL_TOKEN: optionalString(
+    z.string().min(20, { error: "DOMAINS_VERCEL_TOKEN looks too short" }),
+  ),
+  DOMAINS_VERCEL_PROJECT_ID: optionalString(
+    z.string().regex(/^prj_[A-Za-z0-9]+$/, {
+      error: "DOMAINS_VERCEL_PROJECT_ID must be the project's id (prj_…)",
+    }),
+  ),
+  DOMAINS_VERCEL_TEAM_ID: optionalString(
+    z.string().regex(/^team_[A-Za-z0-9]+$/, {
+      error: "DOMAINS_VERCEL_TEAM_ID must be the team's id (team_…)",
+    }),
+  ),
   // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
   VERCEL_URL: optionalString(z.string()),
   VERCEL_BRANCH_URL: optionalString(z.string()),
@@ -231,6 +248,11 @@ export function validateEnv(source: Record<string, string | undefined>): void {
   if (Boolean(env.WHATSAPP_ACCESS_TOKEN) !== Boolean(env.WHATSAPP_PHONE_NUMBER_ID)) {
     throw new EnvError(
       "Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID together (the token and the number it sends from).",
+    );
+  }
+  if (Boolean(env.DOMAINS_VERCEL_TOKEN) !== Boolean(env.DOMAINS_VERCEL_PROJECT_ID)) {
+    throw new EnvError(
+      "Set DOMAINS_VERCEL_TOKEN and DOMAINS_VERCEL_PROJECT_ID together (the token and the project custom domains go to).",
     );
   }
   if (Boolean(env.WHATSAPP_APP_SECRET) !== Boolean(env.WHATSAPP_WEBHOOK_VERIFY_TOKEN)) {

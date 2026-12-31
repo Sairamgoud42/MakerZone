@@ -80,3 +80,50 @@ describe("proxy (admin host)", () => {
     expect((await proxy(request("/super-admin"))).status).toBe(404);
   });
 });
+
+describe("proxy (main custom domain, Task 12.4)", () => {
+  const withMain = { ...site, primaryHostname: "book.glow.in" };
+  const siteRequest = (path: string, init: { method?: string; host?: string } = {}) =>
+    new NextRequest(`https://glow.makerzone.in${path}`, {
+      method: init.method ?? "GET",
+      headers: { host: init.host ?? "glow.makerzone.in" },
+    });
+
+  it("sends page visits on the free address to the main domain, for an hour", async () => {
+    resolveHost.mockResolvedValue({
+      kind: "tenant",
+      hostname: "glow.makerzone.in",
+      site: withMain,
+    });
+    const response = await proxy(siteRequest("/book?service=cut"));
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("https://book.glow.in/book?service=cut");
+    expect(response.headers.get("cache-control")).toBe("private, max-age=3600");
+    expect(response.headers.get("x-request-id")).toBeTruthy();
+  });
+
+  it("serves the main domain itself, API calls and form posts where they arrive", async () => {
+    resolveHost.mockResolvedValue({ kind: "tenant", hostname: "book.glow.in", site: withMain });
+    expect((await proxy(siteRequest("/book", { host: "book.glow.in" }))).status).toBe(200);
+
+    resolveHost.mockResolvedValue({
+      kind: "tenant",
+      hostname: "glow.makerzone.in",
+      site: withMain,
+    });
+    expect((await proxy(siteRequest("/api/v1/public/site"))).status).toBe(200);
+    expect((await proxy(siteRequest("/book", { method: "POST" }))).status).toBe(200);
+  });
+
+  it("keeps the port in local development", async () => {
+    resolveHost.mockResolvedValue({
+      kind: "tenant",
+      hostname: "glow.localhost",
+      site: { ...site, primaryHostname: "book.glow.test" },
+    });
+    const response = await proxy(
+      new NextRequest("http://glow.localhost:3000/", { headers: { host: "glow.localhost:3000" } }),
+    );
+    expect(response.headers.get("location")).toBe("http://book.glow.test:3000/");
+  });
+});
