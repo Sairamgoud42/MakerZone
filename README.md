@@ -75,6 +75,7 @@ pnpm dev          # http://localhost:3000
 - **Tenant isolation** (§13.4 rule 9, the Phase 3 exit criterion) is covered three ways:
   - **pgTAP:** every tenant table, RLS and every function, as real users.
   - **The integration suite** (`tests/integration/tenant-isolation.test.ts`): two demo businesses whose members join through real invitations. It checks cross-business access through the API and PostgREST, header and cookie tampering, role escalation, read-only subscriptions, and suspended members and businesses.
+  - **The route sweep** (`tests/integration/route-sweep.test.ts`, Phase 12B): finds every API route from the files and calls each method as someone signed out, with a forged token, as another business's owner sending this business's header, and as that owner in their own business with this business's record ids. Nothing may break (5xx), only the last may succeed (for its own data), no answer may show the business's records, and the records are unchanged afterwards. A new route is swept without being listed.
   - **Unit tests:** the guard, the request context and the proxy's header stripping.
 - What to test at each layer is in §30 of the requirements doc.
 

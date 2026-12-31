@@ -297,6 +297,7 @@ Remove each entry when a fixed version lands (Dependabot will open the PR).
   - **pgTAP:** RLS, grants, isolation, and the permission checks inside RPCs.
   - **API integration tests** against a local Supabase, two tenants each. Covered:
     - cross-tenant reads and writes
+    - every API route, found from the files (`route-sweep.test.ts`): signed out, a forged token, another business's header and another business's record ids all get a refusal, never a 5xx or the records
     - role permissions
     - plan limits and module entitlements
     - admin MFA
