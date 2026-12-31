@@ -240,6 +240,7 @@ describe.skipIf(!INTEGRATION)("account deletion", () => {
       token: asha.token,
       params: { id: neem },
     });
-    expect(notAdmin.status).toBe(403);
+    // The admin portal doesn't reveal itself to others.
+    expect(notAdmin.status).toBe(404);
   });
 });
