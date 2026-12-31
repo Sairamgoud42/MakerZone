@@ -12,6 +12,7 @@ import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { PASSWORD_MIN_LENGTH, signUpSchema } from "@/modules/auth";
+import { LEGAL_DOCUMENTS } from "@/modules/privacy";
 
 import { signUpAction } from "../actions";
 
@@ -77,6 +78,42 @@ export function SignUpForm() {
         error={errors.password?.message}
         {...form.register("password")}
       />
+      <div className="flex flex-col gap-1">
+        <label htmlFor="signup-accept-legal" className="flex items-start gap-2 text-sm">
+          <input
+            id="signup-accept-legal"
+            type="checkbox"
+            className="mt-0.5 size-4 accent-primary"
+            aria-invalid={errors.acceptLegal ? true : undefined}
+            aria-describedby={errors.acceptLegal ? "signup-accept-legal-error" : undefined}
+            {...form.register("acceptLegal")}
+          />
+          <span>
+            I agree to the{" "}
+            <Link
+              href={LEGAL_DOCUMENTS.terms.href}
+              target="_blank"
+              className="underline underline-offset-4"
+            >
+              Terms of Service
+            </Link>{" "}
+            and the{" "}
+            <Link
+              href={LEGAL_DOCUMENTS.privacy.href}
+              target="_blank"
+              className="underline underline-offset-4"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </span>
+        </label>
+        {errors.acceptLegal && (
+          <p id="signup-accept-legal-error" className="text-sm text-destructive">
+            {errors.acceptLegal.message}
+          </p>
+        )}
+      </div>
       <Button type="submit" disabled={pending}>
         {pending ? "Creating account…" : "Create account"}
       </Button>

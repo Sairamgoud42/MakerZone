@@ -147,6 +147,8 @@ export const portalBookingSchema = z
       .optional(),
     /** The Turnstile token (required when the server has a CAPTCHA secret). */
     captchaToken: z.string().max(2048).optional(),
+    /** Ticked "send me offers and greetings" (Task 12.8); never assumed. */
+    marketingConsent: z.boolean().optional(),
   })
   .strict();
 export type PortalBookingInput = z.infer<typeof portalBookingSchema>;

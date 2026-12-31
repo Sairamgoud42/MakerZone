@@ -16,6 +16,7 @@ import { AppError } from "@/lib/errors";
 import type { RequestMeta } from "@/lib/http/request-meta";
 import { logger } from "@/lib/logger";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { LEGAL_VERSIONS } from "@/modules/privacy";
 import type { Database } from "@/types/database";
 
 import { recordAuthEvent } from "./auth-events";
@@ -90,7 +91,8 @@ export async function signUp(
     email: input.email,
     password: input.password,
     options: {
-      data: { full_name: input.fullName },
+      // The sign-up trigger records the versions accepted (Task 12.8).
+      data: { full_name: input.fullName, accepted_legal: LEGAL_VERSIONS },
       emailRedirectTo: options.emailRedirectTo,
     },
   });

@@ -4,6 +4,7 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
 vi.mock("@/services/rate-limit", () => ({ takeRateLimits: vi.fn() }));
 vi.mock("@/services/captcha", () => ({ verifyCaptcha: vi.fn() }));
+vi.mock("@/modules/privacy/server", () => ({ recordBookingMarketingConsent: vi.fn() }));
 const deposits = vi.hoisted(() => ({
   collectionAccountFor: vi.fn(),
   depositCheckout: vi.fn(),
@@ -14,6 +15,8 @@ vi.mock("./deposits", async (original) => ({
   ...deposits,
 }));
 
+import { logger } from "@/lib/logger";
+import { recordBookingMarketingConsent } from "@/modules/privacy/server";
 import { verifyCaptcha } from "@/services/captcha";
 import { takeRateLimits } from "@/services/rate-limit";
 
@@ -36,6 +39,7 @@ beforeEach(() => {
   for (const fn of Object.values(deposits)) fn.mockReset();
   vi.mocked(takeRateLimits).mockReset().mockResolvedValue(undefined);
   vi.mocked(verifyCaptcha).mockReset().mockResolvedValue(undefined);
+  vi.mocked(recordBookingMarketingConsent).mockReset().mockResolvedValue(true);
 });
 
 describe("getPortalBusiness", () => {
@@ -169,6 +173,25 @@ describe("bookOnline", () => {
       },
       p_ip: "203.0.113.7",
     });
+    expect(recordBookingMarketingConsent).not.toHaveBeenCalled();
+  });
+
+  it("records the customer's yes to offers, and books even when that fails (Task 12.8)", async () => {
+    const booked = { id: "a-1", status: "booked", start_at: "s", end_at: "e", local_start: "l" };
+    rpc.mockResolvedValue({ data: booked, error: null });
+    await bookOnline(T, { ...INPUT, marketingConsent: true }, IP);
+    expect(recordBookingMarketingConsent).toHaveBeenCalledWith(T, "a-1");
+
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+    vi.mocked(recordBookingMarketingConsent).mockRejectedValueOnce(new Error("db down"));
+    await expect(bookOnline(T, { ...INPUT, marketingConsent: true }, IP)).resolves.toMatchObject({
+      id: "a-1",
+    });
+    expect(warn).toHaveBeenCalledWith("booking marketing consent not recorded", expect.anything());
+
+    vi.mocked(recordBookingMarketingConsent).mockClear();
+    await bookOnline(T, { ...INPUT, marketingConsent: false }, IP);
+    expect(recordBookingMarketingConsent).not.toHaveBeenCalled();
   });
 
   it("books nothing over a limit or without a CAPTCHA", async () => {

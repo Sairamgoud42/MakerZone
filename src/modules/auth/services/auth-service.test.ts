@@ -60,10 +60,15 @@ describe("toAuthAppError", () => {
 });
 
 describe("signUp", () => {
-  const input = { fullName: "Asha Rao", email: "asha@example.com", password: "salon2026ok" };
+  const input = {
+    fullName: "Asha Rao",
+    email: "asha@example.com",
+    password: "salon2026ok",
+    acceptLegal: true as const,
+  };
   const options = { emailRedirectTo: "http://localhost:3000/auth/confirm?next=/" };
 
-  it("sends the name as metadata and the confirm link", async () => {
+  it("sends the name and the accepted Terms and Privacy Policy as metadata, and the confirm link", async () => {
     const auth = { signUp: vi.fn().mockResolvedValue({ data: { session: null }, error: null }) };
     await expect(signUp(fakeClient(auth), input, options)).resolves.toEqual({
       status: "verification_sent",
@@ -71,7 +76,13 @@ describe("signUp", () => {
     expect(auth.signUp).toHaveBeenCalledWith({
       email: "asha@example.com",
       password: "salon2026ok",
-      options: { data: { full_name: "Asha Rao" }, emailRedirectTo: options.emailRedirectTo },
+      options: {
+        data: {
+          full_name: "Asha Rao",
+          accepted_legal: { terms: "2026-12-31", privacy: "2026-12-31" },
+        },
+        emailRedirectTo: options.emailRedirectTo,
+      },
     });
   });
 

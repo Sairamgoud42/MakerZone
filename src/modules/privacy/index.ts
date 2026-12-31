@@ -1,8 +1,26 @@
 /**
- * Public API of the privacy module (§8.N): data exports (Task 12.6) and
- * account deletion (Task 12.7). Client-safe. Server code imports the services
+ * Public API of the privacy module (§8.N, §26.2): data exports (Task 12.6),
+ * account deletion (Task 12.7), and the Terms, Privacy Policy and customers'
+ * consent (Task 12.8). Client-safe. Server code imports the services
  * from "@/modules/privacy/server".
  */
+export {
+  CONSENT_PURPOSES,
+  CONSENT_PURPOSE_LABEL,
+  CONSENT_SOURCES,
+  CONSENT_SOURCE_LABEL,
+  MESSAGE_CHANNELS,
+  consentChoicesSchema,
+  consentTokenSchema,
+  type ConsentChoices,
+  type ConsentEvent,
+  type ConsentPreferences,
+  type ConsentPurpose,
+  type ConsentSource,
+  type CustomerConsentHistory,
+  type MessageChannel,
+  type SitePrivacyNotice,
+} from "./consent";
 export {
   ACCOUNT_DELETION_GRACE_DAYS,
   ACCOUNT_DELETION_STATUSES,
@@ -35,3 +53,15 @@ export {
   type DataExportStatus,
   type DataExportSummary,
 } from "./exports";
+export {
+  LEGAL_DOCUMENTS,
+  LEGAL_KINDS,
+  LEGAL_VERSIONS,
+  acceptLegalSchema,
+  legalDate,
+  type AcceptLegalInput,
+  type LegalDocumentStatus,
+  type LegalKind,
+  type LegalStatus,
+  type PlatformLegalDetails,
+} from "./legal";

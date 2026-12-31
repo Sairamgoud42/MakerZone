@@ -19,6 +19,9 @@ describe("parseSettingValue", () => {
       "12 Residency Road, Bengaluru 560025",
     ],
     ["billing.sac_code", "998315", "998315"],
+    ["legal.grievance_officer", " Asha Rao, Grievance Officer ", "Asha Rao, Grievance Officer"],
+    ["legal.grievance_email", "privacy@makerzone.in", "privacy@makerzone.in"],
+    ["legal.grievance_email", "", null],
   ] as const)("%s accepts %j", (key, value, expected) => {
     expect(parseSettingValue(key, value)).toEqual(expected);
   });
@@ -33,6 +36,8 @@ describe("parseSettingValue", () => {
     ["billing.seller_gstin", "29AAACM1234A1Z"],
     ["billing.seller_address", "x".repeat(301)],
     ["billing.sac_code", "12345"],
+    ["legal.grievance_officer", "Two\nlines"],
+    ["legal.grievance_email", "privacy"],
   ] as const)("%s rejects %j", (key, value) => {
     expect(() => parseSettingValue(key, value)).toThrow();
   });

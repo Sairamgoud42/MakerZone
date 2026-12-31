@@ -6,6 +6,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { LegalLinks } from "./legal/_components/legal-links";
+
 /** Signed in: straight to the workspace. Signed out: a short welcome. */
 async function Gate() {
   const supabase = await createSupabaseServerClient();
@@ -47,6 +49,9 @@ export default function Home() {
           <Gate />
         </Suspense>
       </main>
+      <footer className="px-6 py-4">
+        <LegalLinks />
+      </footer>
     </div>
   );
 }

@@ -20,6 +20,8 @@ export interface EmailMessage {
   tag?: string;
   /** Sender display name (e.g. the business); the address stays EMAIL_FROM's. */
   fromName?: string;
+  /** Extra headers, e.g. List-Unsubscribe on marketing emails (Task 12.8). */
+  headers?: Record<string, string>;
 }
 
 /** EMAIL_FROM with another display name: "Glow Salon <hello@makerzone.in>". */
@@ -60,6 +62,7 @@ export async function sendEmail(message: EmailMessage): Promise<{ id: string | n
       html: message.html,
       text: message.text,
       tags: message.tag ? [{ name: "category", value: message.tag }] : undefined,
+      headers: message.headers,
     }),
   });
 

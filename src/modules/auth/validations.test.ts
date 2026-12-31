@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { resetPasswordSchema, signInSchema, signUpSchema } from "./validations";
 
-const valid = { fullName: "Asha Rao", email: "  Asha@Example.COM ", password: "salon2026ok" };
+const valid = {
+  fullName: "Asha Rao",
+  email: "  Asha@Example.COM ",
+  password: "salon2026ok",
+  acceptLegal: true,
+};
 
 describe("signUpSchema", () => {
   it("trims and lowercases the email", () => {
@@ -27,11 +32,17 @@ describe("signUpSchema", () => {
     );
   });
 
+  it("requires the Terms and the Privacy Policy accepted", () => {
+    expect(signUpSchema.safeParse({ ...valid, acceptLegal: undefined }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...valid, acceptLegal: false }).success).toBe(false);
+  });
+
   it("requires a name and a valid email", () => {
     const result = signUpSchema.safeParse({
       fullName: "  ",
       email: "nope",
       password: "salon2026ok",
+      acceptLegal: true,
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((i) => i.path.join("."))).toEqual(["fullName", "email"]);

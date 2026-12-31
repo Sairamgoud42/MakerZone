@@ -5,14 +5,16 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 
 import { AccountMenu, AccountSwitcher } from "../_components/account-status";
+import { LegalBanner } from "./_components/legal-banner";
 import { UsageBanner } from "./_components/usage-banner";
 import { WorkspaceMobileNav, WorkspaceNav, WorkspaceTools } from "./_components/workspace-nav";
 
 /**
  * The business workspace (app.<platform>): sidebar navigation that follows the
  * business's modules and the user's permissions, a top bar with the business /
- * branch switcher, search and notifications, and a banner when the business
- * nears or reaches a plan limit. Each page checks access itself.
+ * branch switcher, search and notifications, a banner when the Terms or the
+ * Privacy Policy changed since the user accepted them, and one when the
+ * business nears or reaches a plan limit. Each page checks access itself.
  */
 export default function WorkspaceLayout({ children }: { children: ReactNode }) {
   const switcher = (
@@ -47,6 +49,9 @@ export default function WorkspaceLayout({ children }: { children: ReactNode }) {
         </Suspense>
       }
     >
+      <Suspense fallback={null}>
+        <LegalBanner />
+      </Suspense>
       <Suspense fallback={null}>
         <UsageBanner />
       </Suspense>
