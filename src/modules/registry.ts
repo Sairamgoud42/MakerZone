@@ -220,6 +220,8 @@ const registry: Registry = {
         href: "/settings/subscription",
         permission: "business_admin.subscription.view",
       },
+      // Owners only (the page says so to the rest); Task 12.6.
+      { label: "Your data", href: "/settings/data", permission: "business_admin.settings.view" },
     ],
   }),
   core: mod("core", {

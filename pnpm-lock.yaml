@@ -38,6 +38,9 @@ importers:
       exceljs:
         specifier: 4.4.0
         version: 4.4.0
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       lucide-react:
         specifier: ^1.96.0
         version: 1.96.0(@types/react@19.3.0)(react@19.3.0)
@@ -3525,8 +3528,8 @@ packages:
       picomatch:
         optional: true
 
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   figures@6.1.0:
     resolution: {integrity: sha512-d+l3qxjSesT4V7v2fh+QnmFnUWv9lSpjarhShNTgBOfA0ttejbQUAlHLitbjkoRiDulW0OPoQPYIGhIC8ohejg==}
@@ -9083,7 +9086,7 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fflate@0.8.3: {}
+  fflate@0.8.4: {}
 
   figures@6.1.0:
     dependencies:
@@ -9117,7 +9120,7 @@ snapshots:
     dependencies:
       brotli: 2.2.0
       dfa: 2.0.0
-      fflate: 0.8.3
+      fflate: 0.8.4
       restructure: 3.0.2
       unicode-properties: 2.0.2
       unicode-trie: 3.0.0
@@ -10132,7 +10135,7 @@ snapshots:
     dependencies:
       '@noble/ciphers': 2.4.0
       '@noble/hashes': 2.4.0
-      fflate: 0.8.3
+      fflate: 0.8.4
       fontkit: 3.0.0
       linebreak: 2.1.0
       png-js: 3.0.0
@@ -10155,7 +10158,7 @@ snapshots:
 
   png-js@3.0.0:
     dependencies:
-      fflate: 0.8.3
+      fflate: 0.8.4
 
   possible-typed-array-names@1.1.0: {}
 
@@ -10983,7 +10986,7 @@ snapshots:
 
   unicode-trie@3.0.0:
     dependencies:
-      fflate: 0.8.3
+      fflate: 0.8.4
 
   unicorn-magic@0.3.0: {}
 

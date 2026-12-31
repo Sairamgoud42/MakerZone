@@ -30,6 +30,7 @@ export const HELP_TOPIC_HINTS = [
   "settings.users",
   "settings.roles",
   "settings.domains",
+  "settings.data",
   "appointments",
   "calendar",
   "booking",

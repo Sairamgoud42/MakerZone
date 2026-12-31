@@ -17,6 +17,7 @@ import {
   Flag,
   Gauge,
   Globe,
+  HardDriveDownload,
   Hash,
   HeartPulse,
   IdCard,
@@ -73,6 +74,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/settings/roles": ShieldCheck,
   "/settings/modules": Blocks,
   "/settings/subscription": Layers,
+  "/settings/data": HardDriveDownload,
   // Both: a business asks for help, the admin portal answers.
   "/support": LifeBuoy,
   "/help": BookOpen,
