@@ -47,6 +47,17 @@ describe("renderEmail", () => {
     expect(email.subject).toBe("A line Bcc: evil@example.com");
     expect(email.html).not.toContain("url(x)");
   });
+
+  it("shows the business's logo above its name (Task 12.5), never a non-http one", () => {
+    const logoUrl = 'https://app.makerzone.in/api/branding/glow/logo?v=abc&x="1"';
+    const email = renderEmail(template, {}, { businessName: "Glow", logoUrl });
+    expect(email.html).toContain(
+      '<img src="https://app.makerzone.in/api/branding/glow/logo?v=abc&amp;x=&quot;1&quot;"',
+    );
+    expect(email.html.indexOf("<img")).toBeLessThan(email.html.indexOf("Glow</div>"));
+    const unsafe = renderEmail(template, {}, { businessName: "Glow", logoUrl: "javascript:x" });
+    expect(unsafe.html).not.toContain("<img");
+  });
 });
 
 describe("renderInApp", () => {

@@ -19,6 +19,7 @@ export {
   type SignUpResult,
 } from "./services/auth-service";
 export { recordAuthEvent, type AuthEvent, type AuthEventSubject } from "./services/auth-events";
+export { handleSendEmailHook, type SendEmailHookOutcome } from "./services/send-email-hook";
 export { getProfile, type Profile } from "./services/profile";
 export {
   SIGN_IN_EVENTS,

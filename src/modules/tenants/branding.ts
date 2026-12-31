@@ -91,3 +91,21 @@ export const brandingSettingsSchema = brandingSchema.extend({
   ),
 });
 export type BrandingSettingsInput = z.infer<typeof brandingSettingsSchema>;
+
+/**
+ * Where a business's logo or favicon is served (Task 12.5), on any of our
+ * hosts: GET /api/branding/{slug}/{kind}?v={version}. The version (from the
+ * public site) changes with the image, so the address can be cached long.
+ */
+export function brandingImagePath(slug: string, kind: BrandingFileKind, version: string): string {
+  return `/api/branding/${encodeURIComponent(slug)}/${kind}?v=${encodeURIComponent(version)}`;
+}
+
+/**
+ * The business's team sign-in (Task 12.5), on the app host: its name, logo and
+ * colour on our sign-in page. The business's own /login redirects here; the
+ * workspace stays on the app host, where the session cookies live.
+ */
+export function teamSignInPath(slug: string): string {
+  return `/login?business=${encodeURIComponent(slug)}`;
+}

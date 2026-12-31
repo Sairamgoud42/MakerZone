@@ -129,3 +129,18 @@ export async function writeActiveContextCookies(active: ActiveContext): Promise<
   if (active.branchId) store.set(BRANCH_COOKIE, active.branchId, COOKIE_OPTIONS);
   else store.delete(BRANCH_COOKIE);
 }
+
+/**
+ * After a business's team sign-in (Task 12.5): opens that business, if the
+ * user works there and it isn't already the remembered one. Otherwise the
+ * remembered choice stays. Only in Server Actions and Route Handlers.
+ */
+export async function preferWorkspace(client: Client, tenantId: string): Promise<void> {
+  if ((await readActiveContextCookies()).tenantId === tenantId) return;
+  const active = resolveActiveContext(await listWorkspaces(client), {
+    tenantId,
+    branchId: null,
+    explicit: false,
+  });
+  if (active?.tenantId === tenantId) await writeActiveContextCookies(active);
+}

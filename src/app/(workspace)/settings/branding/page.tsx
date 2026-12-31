@@ -5,7 +5,9 @@ import { CardSkeleton } from "@/components/shared/loading-state";
 import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { publicEnv } from "@/lib/env/public";
 import { AppError } from "@/lib/errors";
+import { teamSignInPath } from "@/modules/tenants";
 import { getBranding, requireAccess } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
@@ -31,6 +33,7 @@ async function BrandingSettingsPage() {
   const branding = await getBranding(ctx.client, ctx.tenant.id);
   const canEdit =
     ctx.permissions.has("business_admin.settings.update") && ctx.tenant.status === "active";
+  const signInUrl = `${publicEnv.NEXT_PUBLIC_APP_URL}${teamSignInPath(ctx.tenant.slug)}`;
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
@@ -43,7 +46,7 @@ async function BrandingSettingsPage() {
       )}
       <SectionCard
         title="Logo and favicon"
-        description="Shown on your booking page, store, emails and invoices. Changes apply as soon as you upload."
+        description="Shown on your site, booking page, team sign-in page, emails and invoices. Changes apply as soon as you upload."
         className="flex flex-col gap-6"
       >
         <ImageUpload
@@ -68,6 +71,22 @@ async function BrandingSettingsPage() {
           businessName={ctx.tenant.displayName}
           disabled={!canEdit}
         />
+      </SectionCard>
+      <SectionCard
+        title="Team sign-in page"
+        description="Share this link with your team. They sign in on a page with your logo, name and colour, and password reset emails they ask for there come from you."
+      >
+        <a
+          href={signInUrl}
+          data-testid="team-sign-in-link"
+          className="text-sm font-medium break-all underline-offset-4 hover:underline"
+        >
+          {signInUrl}
+        </a>
+        <p className="mt-2 text-sm text-muted-foreground">
+          /login on your own address leads there too, e.g. {ctx.tenant.slug}.
+          {publicEnv.NEXT_PUBLIC_PLATFORM_DOMAIN}/login.
+        </p>
       </SectionCard>
     </div>
   );

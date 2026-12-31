@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { logger } from "@/lib/logger";
 
-import { invalidateHostCache, resolveHost } from "./hostname-resolver";
+import { findSiteBySlug, invalidateHostCache, resolveHost } from "./hostname-resolver";
 
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc }) }));
@@ -56,10 +56,23 @@ describe("resolveHost", () => {
         primaryColour: "#e11d48",
         theme: "system",
         primaryHostname: null,
+        logoVersion: null,
+        faviconVersion: null,
       },
     });
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith("public_site_by_slug", { p_slug: "glow" });
+  });
+
+  it("names the logo and favicon versions (Task 12.5)", async () => {
+    rpc.mockResolvedValue({
+      data: { ...row, logo_version: "0123456789ab", favicon_version: "ba9876543210" },
+      error: null,
+    });
+    await expect(findSiteBySlug("glow")).resolves.toMatchObject({
+      logoVersion: "0123456789ab",
+      faviconVersion: "ba9876543210",
+    });
   });
 
   it("looks custom domains up by hostname", async () => {

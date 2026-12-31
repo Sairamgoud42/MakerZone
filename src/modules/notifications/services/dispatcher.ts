@@ -16,6 +16,7 @@ import { z } from "zod";
 import { publicEnv } from "@/lib/env/public";
 import { logger } from "@/lib/logger";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
+import { emailLogoUrl, findSiteBySlug } from "@/modules/tenants/server";
 import { sendEmail } from "@/services/email";
 import { MessagingProviderError, sendSms, sendWhatsApp } from "@/services/messaging";
 
@@ -171,6 +172,7 @@ async function deliver(notification: Claimed): Promise<string | null> {
   const email = renderEmail(notification.template, variables, {
     businessName: notification.branding?.business_name,
     primaryColour: notification.branding?.primary_colour,
+    logoUrl: await logoUrlOf(notification.branding?.slug),
   });
   const { id } = await sendEmail({
     to: notification.recipient_email,
@@ -185,6 +187,17 @@ async function deliver(notification: Claimed): Promise<string | null> {
   });
   if (error) throw new Error(`complete_notification: ${error.message}`);
   return id;
+}
+
+/** The business's logo for its emails (Task 12.5). Without it the email still goes. */
+async function logoUrlOf(slug: string | null | undefined): Promise<string | null> {
+  if (!slug) return null;
+  try {
+    const site = await findSiteBySlug(slug);
+    return site ? emailLogoUrl(site) : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function dispatchNotifications({ limit = 25 } = {}): Promise<DispatchSummary> {

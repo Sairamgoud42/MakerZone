@@ -6087,6 +6087,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      auth_email_branding: { Args: { p_slug: string; p_user_id: string }; Returns: Json };
       available_slots: {
         Args: {
           p_branch_id: string;
@@ -6098,6 +6099,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      branding_image: { Args: { p_kind: string; p_slug: string }; Returns: Json };
       calculate_tax: {
         Args: {
           p_branch_id: string;
@@ -6296,6 +6298,7 @@ export type Database = {
         Args: { p_doc_type?: string; p_tenant_id: string };
         Returns: Json;
       };
+      email_branding: { Args: { p_tenant_id: string }; Returns: Json };
       enqueue_notification: {
         Args: {
           p_channel: string;

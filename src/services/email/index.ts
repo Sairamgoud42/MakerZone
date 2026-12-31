@@ -74,12 +74,11 @@ export async function sendEmail(message: EmailMessage): Promise<{ id: string | n
   return { id: data.id ?? null };
 }
 
-/** Escapes text for safe use inside HTML email bodies. */
-export function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+export {
+  emailButton,
+  emailColour,
+  emailHtml,
+  emailParagraph,
+  escapeHtml,
+  type EmailBrand,
+} from "./html";

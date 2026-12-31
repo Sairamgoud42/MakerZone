@@ -25,6 +25,9 @@ export const metadata: Metadata = {
   },
   description:
     "Appointments, customers, billing and reports for salons, clinics and service businesses.",
+  // In public/ rather than app/: a business's site names its own favicon
+  // instead (src/app/sites/[slug]/layout.tsx), which app/favicon.ico would outrank.
+  icons: { icon: "/favicon.ico" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

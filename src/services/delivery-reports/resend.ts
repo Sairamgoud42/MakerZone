@@ -14,13 +14,18 @@
  * Used: email.delivered; email.bounced, email.failed and email.suppressed
  * (not delivered); email.complained (marked as spam). The rest are left out.
  */
-import { createHmac, timingSafeEqual } from "node:crypto";
+import {
+  WEBHOOK_TOLERANCE_SECONDS,
+  signedWebhookHeaders,
+  verifyWebhookSignature,
+  webhookKeys,
+} from "@/lib/http/standard-webhooks";
 
 import { clip, isObject, text, type Body } from "./shared";
 import type { DeliveryEvent, DeliveryStatus, DeliveryWebhookReceiver } from "./types";
 
 /** How far a signed timestamp may be from now. */
-export const RESEND_TOLERANCE_SECONDS = 5 * 60;
+export const RESEND_TOLERANCE_SECONDS = WEBHOOK_TOLERANCE_SECONDS;
 
 const STATUSES: Readonly<Record<string, DeliveryStatus>> = {
   "email.delivered": "delivered",
@@ -52,26 +57,14 @@ function reason(type: string, data: Body): string | null {
 }
 
 export function resendReceiver(config: ResendReceiverConfig): DeliveryWebhookReceiver {
-  const key = Buffer.from(config.secret.replace(/^whsec_/, ""), "base64");
+  const keys = webhookKeys(config.secret);
   const now = config.now ?? Date.now;
 
   return {
     provider: "resend",
 
     verify(rawBody, { headers }) {
-      const id = headers.get("svix-id");
-      const timestamp = headers.get("svix-timestamp");
-      const signatures = headers.get("svix-signature");
-      if (!id || !timestamp || !signatures || !/^[0-9]{1,12}$/.test(timestamp)) return false;
-      if (Math.abs(now() / 1000 - Number(timestamp)) > RESEND_TOLERANCE_SECONDS) return false;
-
-      const expected = createHmac("sha256", key).update(`${id}.${timestamp}.${rawBody}`).digest();
-      return signatures.split(" ").some((entry) => {
-        const [version, value] = entry.split(",");
-        if (version !== "v1" || !value) return false;
-        const given = Buffer.from(value, "base64");
-        return given.length === expected.length && timingSafeEqual(given, expected);
-      });
+      return verifyWebhookSignature(rawBody, signedWebhookHeaders(headers, "svix"), keys, now());
     },
 
     parse(rawBody, { headers }) {

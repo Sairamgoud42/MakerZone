@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { safeNextPath } from "@/lib/http";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getMfaStatus, needsMfaCode } from "@/modules/auth/server";
+import { slugSchema } from "@/modules/tenants";
 
 import { signOutFormAction } from "../../actions";
 import { LoginCodeForm } from "./login-code-form";
@@ -16,7 +17,9 @@ export const metadata: Metadata = { title: "Enter your code", robots: { index: f
 
 // /login/mfa?next=: the authenticator code after the password (Task 11.9).
 async function CodeStep({ searchParams }: PageProps<"/login/mfa">) {
-  const { next } = await searchParams;
+  const { next, business } = await searchParams;
+  // From a business's team sign-in (Task 12.5): it opens after the code.
+  const slug = slugSchema.safeParse(business);
   const target = safeNextPath(typeof next === "string" ? next : undefined);
   const client = await createSupabaseServerClient();
   const { data } = await client.auth.getClaims();
@@ -26,7 +29,11 @@ async function CodeStep({ searchParams }: PageProps<"/login/mfa">) {
 
   return (
     <div className="flex flex-col gap-4">
-      <LoginCodeForm factorId={status.verifiedFactorId} next={target} />
+      <LoginCodeForm
+        factorId={status.verifiedFactorId}
+        next={target}
+        business={slug.success ? slug.data : undefined}
+      />
       <form action={signOutFormAction}>
         <Button type="submit" variant="ghost" className="w-full text-muted-foreground">
           Not you? Sign out

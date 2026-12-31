@@ -7,6 +7,7 @@ import { sendEmail } from "@/services/email";
 import type { Database } from "@/types/database";
 
 import { invitationEmail } from "../emails/invitation-email";
+import { getEmailBranding } from "./branding";
 import {
   acceptInvitation,
   createInvitation,
@@ -18,6 +19,16 @@ import {
 vi.mock("@/services/email", async (original) => ({
   ...(await original<typeof import("@/services/email")>()),
   sendEmail: vi.fn(),
+}));
+vi.mock("./branding", async (original) => ({
+  ...(await original<typeof import("./branding")>()),
+  getEmailBranding: vi.fn().mockResolvedValue(null),
+}));
+vi.mock("@/lib/env/public", async (original) => ({
+  publicEnv: {
+    ...(await original<typeof import("@/lib/env/public")>()).publicEnv,
+    NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+  },
 }));
 
 const details = {
@@ -61,6 +72,41 @@ describe("createInvitation", () => {
       p_token_hash: hashToken(token),
     });
     expect(JSON.stringify(rpc.mock.calls)).not.toContain(token);
+  });
+
+  it("comes from the business, in its branding (Task 12.5)", async () => {
+    vi.mocked(getEmailBranding).mockResolvedValueOnce({
+      tenantId: "t-1",
+      slug: "glow",
+      name: "Glow Spa",
+      emailFromName: "Glow Spa Team",
+      primaryColour: "#0f766e",
+      logoVersion: "0123456789ab",
+    });
+    vi.mocked(sendEmail).mockResolvedValue({ id: "em_1" });
+    const rpc = vi.fn().mockResolvedValue({ data: details, error: null });
+    await createInvitation(client({ rpc }), "t-1", input);
+
+    expect(getEmailBranding).toHaveBeenCalledWith("t-1");
+    const sent = vi.mocked(sendEmail).mock.calls.at(-1)![0];
+    expect(sent.subject).toBe("Asha invited you to join Glow Spa");
+    expect(sent.fromName).toBe("Glow Spa Team");
+    expect(sent.html).toContain("http://localhost:3000/api/branding/glow/logo?v=0123456789ab");
+    expect(sent.html).toContain("background:#0f766e");
+    expect(sent.html + sent.text + sent.subject).not.toContain("MakerZone");
+  });
+
+  it("is MakerZone's plain email when the branding can't be read", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => {});
+    vi.mocked(getEmailBranding).mockRejectedValueOnce(new Error("db down"));
+    vi.mocked(sendEmail).mockResolvedValue({ id: "em_1" });
+    const rpc = vi.fn().mockResolvedValue({ data: details, error: null });
+    await expect(createInvitation(client({ rpc }), "t-1", input)).resolves.toMatchObject({
+      emailSent: true,
+    });
+    const sent = vi.mocked(sendEmail).mock.calls.at(-1)![0];
+    expect(sent.subject).toBe("Asha invited you to Glow Salon on MakerZone");
+    expect(sent.fromName).toBeUndefined();
   });
 
   it("keeps the invitation when the email fails (it can be resent)", async () => {
