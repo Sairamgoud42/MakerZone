@@ -19,6 +19,7 @@ import {
 } from "@/app/api/v1/account-deletion/route";
 import { POST as adminCancel } from "@/app/api/v1/admin/tenants/[id]/deletion/cancel/route";
 import { GET as adminDeletion } from "@/app/api/v1/admin/tenants/[id]/deletion/route";
+import { POST as postInvoice } from "@/app/api/v1/invoices/route";
 import { runAccountDeletions } from "@/modules/privacy/server";
 
 import {
@@ -87,27 +88,20 @@ describe.skipIf(!INTEGRATION)("account deletion", () => {
       .eq("is_default", true)
       .single();
     if (branch.error) throw branch.error;
-    const invoice = await db
-      .from("invoices")
-      .insert({
-        tenant_id: neem,
-        branch_id: branch.data.id,
-        customer_id: meena,
-        invoice_number: "INV-1",
-        financial_year: "2026-27",
-        invoice_date: "2027-01-10",
-        doc_type: "bill_of_supply",
-        currency: "INR",
-        tax_rounding: "line",
-        subtotal: 500,
-        grand_total: 500,
+    const invoice = await call(postInvoice, "/api/v1/invoices", {
+      token: asha.token,
+      tenantId: neem,
+      method: "POST",
+      body: {
+        branchId: branch.data.id,
+        customerId: meena,
+        billTo: { name: "Meena Rao", phone: "+919800000001" },
         notes: "Meena prefers mornings",
-        bill_to: { name: "Meena Rao", phone: "+919800000001" },
-      })
-      .select("id")
-      .single();
-    if (invoice.error) throw invoice.error;
-    invoiceId = invoice.data.id;
+        lines: [{ description: "Haircut", unitPrice: 500, qty: 1 }],
+      },
+    });
+    if (invoice.status !== 201) throw new Error(JSON.stringify(invoice.json));
+    invoiceId = invoice.json.id as string;
     path = `${neem}/core/customers/${randomUUID()}/${randomUUID()}.pdf`;
     const stored = await db.storage
       .from("tenant-files")

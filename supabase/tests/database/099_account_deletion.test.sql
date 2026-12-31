@@ -532,7 +532,10 @@ select is(
 select throws_ok(
   $$ select public.account_deletion_files_removed((pg_temp.deletion()).id, '{"tenant-files": 2}', true) $$,
   'MZ041', null, 'not done while files are left');
+-- What the storage API does (Supabase refuses other deletes from storage.objects).
+do $$ begin perform set_config('storage.allow_delete_query', 'true', true); end $$;
 delete from storage.objects where name like pg_temp.t1()::text || '/%';
+do $$ begin perform set_config('storage.allow_delete_query', 'false', true); end $$;
 select is(public.account_deletion_files_removed((pg_temp.deletion()).id, '{"tenant-files": 2}', false),
   '{"stage": "files"}', 'counted as they go');
 select is(public.account_deletion_files_removed((pg_temp.deletion()).id, '{"data-exports": 1}', true),
