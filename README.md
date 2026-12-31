@@ -2236,6 +2236,11 @@ It uses placeholder env values and needs no secrets. Three more jobs start a loc
 6. Keep **"Automatically expose System Environment Variables"** on (the default). That supplies `NEXT_PUBLIC_VERCEL_ENV` and the commit SHA.
 7. **Branch protection** (require the CI check before merging) needs GitHub Pro or a public repository. Until then, check that CI is green before merging.
 
+**Launch and operations** (Phase 12B):
+
+- [docs/runbooks/launch-checklist.md](docs/runbooks/launch-checklist.md): the go/no-go list for the commercial launch. It covers what is built and tested, and the pentest, legal and CA reviews, production set-up, content, people, launch day and sign-offs.
+- [docs/runbooks/operations.md](docs/runbooks/operations.md): running it afterwards. Contacts, routine checks, incident severity and steps, the breach process, playbooks and support tasks.
+
 ## Conventions
 
 - Branch from `main`; open a PR; CI must be green before you merge (not yet enforced by GitHub, see above).

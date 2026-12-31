@@ -20,6 +20,8 @@ Previews use the staging database, which only gets a PR's migrations once it is 
 
 ## Before the first release
 
+The [launch checklist](launch-checklist.md) is the go/no-go list around these steps: the security, legal and CA reviews, content and people.
+
 These are the owner's decisions. The facts were checked against the vendors' pages on 2026-12-10.
 
 | Decision              | Options and costs                                                                                                                                                                                                                                                                                       |
