@@ -36,7 +36,9 @@ insert into service_only values ('public.outbox_events'), ('public.webhook_event
   -- The help centre (12.3): through help_articles() / admin_save_help_article() and the rest.
   ('platform.help_categories'), ('platform.help_articles'), ('platform.faqs'),
   -- Data exports (12.6): through request_data_export() / list_data_exports() and the job functions.
-  ('public.data_requests');
+  ('public.data_requests'),
+  -- The deletion audit (12.7): through admin_account_deletion() and the job functions.
+  ('audit.deletion_audit');
 
 create temp table app_tables as
 select c.oid, n.nspname || '.' || c.relname as name, c.relrowsecurity

@@ -8,10 +8,11 @@ import { SectionCard } from "@/components/shared/section-card";
 import { AppError } from "@/lib/errors";
 import { getBusinessTimeZone } from "@/modules/appointments/server";
 import { DATA_EXPORT_DAYS, DATA_EXPORTS_PER_DAY, isExportOpen } from "@/modules/privacy";
-import { listDataExports } from "@/modules/privacy/server";
+import { getAccountDeletion, listDataExports } from "@/modules/privacy/server";
 import { requireAccess } from "@/modules/tenants/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
+import { AccountDeletionPanel } from "./account-deletion";
 import { DataExportList, RequestExportButton } from "./data-exports";
 
 export const metadata: Metadata = { title: "Your data" };
@@ -43,12 +44,14 @@ async function DataPage() {
         className="rounded-xl border bg-card p-3 text-sm text-muted-foreground"
         data-testid="owners-only"
       >
-        Only the business&apos;s owners can export its data. Ask an owner if you need a copy.
+        Only the business&apos;s owners can export or delete its data. Ask an owner if you need a
+        copy.
       </p>
     );
   }
-  const [exports, timeZone] = await Promise.all([
+  const [exports, deletion, timeZone] = await Promise.all([
     listDataExports(ctx.client, ctx.tenant.id),
+    getAccountDeletion(ctx.client, ctx.tenant.id),
     getBusinessTimeZone(ctx.client, ctx.tenant.id),
   ]);
   const open = exports.some(isExportOpen);
@@ -84,6 +87,13 @@ async function DataPage() {
       </SectionCard>
       <SectionCard title="Your exports" description="The latest 10.">
         <DataExportList exports={exports} timeZone={timeZone} />
+      </SectionCard>
+      <SectionCard
+        title="Delete this business"
+        description="Close your account and delete the business's data from MakerZone."
+        className="flex flex-col gap-4 border-destructive/30"
+      >
+        <AccountDeletionPanel state={deletion} timeZone={timeZone} />
       </SectionCard>
     </div>
   );

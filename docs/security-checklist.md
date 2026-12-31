@@ -11,27 +11,28 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 
 ## Controls
 
-| Control                                                 | Status     | Summary                                                                                                                                       |
-| ------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Secure sessions](#secure-sessions)                     | Partial    | SSR cookies (SameSite=Lax, Secure on Vercel), refreshed in the proxy, sign out everywhere. Not HttpOnly (by design). Session list is CR.      |
-| [MFA](#mfa)                                             | Done       | TOTP, enforced (aal2) for platform admins; optional for business members and then enforced by the database. Requiring it per business is ENT. |
-| [Password policy and reset](#password-policy-and-reset) | Partial    | Min 10, letters and digits locally; cloud settings and leaked-password check are actions.                                                     |
-| [Login attempt monitoring](#login-attempt-monitoring)   | Done (CR)  | Events in `audit.auth_events`, a 15-minute lockout after repeated failures, and each user's own activity. Alerts are ENT.                     |
-| [Rate limiting](#rate-limiting)                         | Partial    | Supabase Auth limits; Vercel WAF rules are an action; API-key limits are ADV.                                                                 |
-| [Input validation](#input-validation)                   | Done       | Zod at every boundary, database constraints behind it.                                                                                        |
-| [CSRF](#csrf)                                           | Done       | SameSite cookies, Origin/Fetch-Metadata check in `route()`, strict JSON, Server Actions.                                                      |
-| [XSS](#xss)                                             | Done       | React escaping, CSP on every page, no tenant HTML or CSS.                                                                                     |
-| [Secure file uploads](#secure-file-uploads)             | Partial    | Sniffing, size limits, private buckets, 5-minute signed URLs, tenant paths. No image re-encoding yet.                                         |
-| [Secrets](#secrets)                                     | Partial    | Env schema keeps secrets out of `NEXT_PUBLIC_`; rotation runbook written; secret scanning and a tested rotation are open.                     |
-| [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                         |
-| [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                     |
-| [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                             |
-| [Custom domains](#custom-domains)                       | Done       | TXT proof, first business to verify wins, re-checked every 6 hours; only working domains are served; the hosting token stays server-side.     |
-| [White label](#white-label)                             | Done       | Branding only for a business's own team in auth emails; signed Send Email Hook; images served without paths; no tenant HTML.                  |
-| [Data export](#data-export)                             | Done       | Owners only, past MFA; every table decided on (pgTAP); secrets left out; private bucket, 5-minute links; audited; deleted after 7 days.       |
-| [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                            |
-| [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                                 |
-| [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                                |
+| Control                                                 | Status     | Summary                                                                                                                                                                |
+| ------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Secure sessions](#secure-sessions)                     | Partial    | SSR cookies (SameSite=Lax, Secure on Vercel), refreshed in the proxy, sign out everywhere. Not HttpOnly (by design). Session list is CR.                               |
+| [MFA](#mfa)                                             | Done       | TOTP, enforced (aal2) for platform admins; optional for business members and then enforced by the database. Requiring it per business is ENT.                          |
+| [Password policy and reset](#password-policy-and-reset) | Partial    | Min 10, letters and digits locally; cloud settings and leaked-password check are actions.                                                                              |
+| [Login attempt monitoring](#login-attempt-monitoring)   | Done (CR)  | Events in `audit.auth_events`, a 15-minute lockout after repeated failures, and each user's own activity. Alerts are ENT.                                              |
+| [Rate limiting](#rate-limiting)                         | Partial    | Supabase Auth limits; Vercel WAF rules are an action; API-key limits are ADV.                                                                                          |
+| [Input validation](#input-validation)                   | Done       | Zod at every boundary, database constraints behind it.                                                                                                                 |
+| [CSRF](#csrf)                                           | Done       | SameSite cookies, Origin/Fetch-Metadata check in `route()`, strict JSON, Server Actions.                                                                               |
+| [XSS](#xss)                                             | Done       | React escaping, CSP on every page, no tenant HTML or CSS.                                                                                                              |
+| [Secure file uploads](#secure-file-uploads)             | Partial    | Sniffing, size limits, private buckets, 5-minute signed URLs, tenant paths. No image re-encoding yet.                                                                  |
+| [Secrets](#secrets)                                     | Partial    | Env schema keeps secrets out of `NEXT_PUBLIC_`; rotation runbook written; secret scanning and a tested rotation are open.                                              |
+| [Service-role key](#service-role-key)                   | Done       | `server-only` module, lint rule against importing it in pages, routes and components.                                                                                  |
+| [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                                              |
+| [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                                                      |
+| [Custom domains](#custom-domains)                       | Done       | TXT proof, first business to verify wins, re-checked every 6 hours; only working domains are served; the hosting token stays server-side.                              |
+| [White label](#white-label)                             | Done       | Branding only for a business's own team in auth emails; signed Send Email Hook; images served without paths; no tenant HTML.                                           |
+| [Data export](#data-export)                             | Done       | Owners only, past MFA; every table decided on (pgTAP); secrets left out; private bucket, 5-minute links; audited; deleted after 7 days.                                |
+| [Account deletion](#account-deletion)                   | Done       | Owners only, past MFA, typed confirmation, 30 days to cancel; children-first erase of every table; finance kept 8 years without customers; append-only deletion audit. |
+| [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                                                     |
+| [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                                                          |
+| [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                                                         |
 
 ## Secure sessions
 
@@ -232,6 +233,18 @@ Task 12.6 lets a business's owner download everything the business keeps here. A
 - **Where it is kept:** the private `data-exports` bucket, without policies (only the service role), under `<tenant>/<request>/part-n.zip`. A download is a 302 to a 5-minute signed link, made on each click after the owner check, with `no-store` and no referrer. Parts are deleted 7 days after the export is ready, and those of failed exports straight away.
 - **Limits and trail:** one export at a time and 3 a day per business. Asking, each download, finishing and failing are audited. Failures show the owner a fixed message; details go to the logs.
 - **In the files:** CSV cells that start with `=`, `+`, `-` or `@` get a leading `'` (CSV injection); uploaded files keep their bytes, under a name that can't leave its folder.
+
+## Account deletion
+
+Task 12.7 lets a business's owner delete the business and its data. It can't be undone, so:
+
+- **Owners only, on purpose:** `request_account_deletion` and `cancel_account_deletion` call `app_private.require_owner` (an active owner, past their authenticator). The owner types the business's web address name; the deletion waits 30 days, and every owner is told at once, 3 days before, and when it is cancelled. Super Admins (with MFA) can cancel it with a reason. Once it has started, it can't be stopped.
+- **The job only:** the job's functions (`claim_account_deletion`, `begin_account_deletion`, `account_deletion_objects`, `account_deletion_files_removed`, `erase_account_data`, `finish_account_deletion`, `fail_account_deletion`, `release_account_deletion`, `account_deletion_reminders`, `purge_account_deletions`) are service-role only, and `/api/internal/account-deletions/run` needs `CRON_SECRET`.
+- **The audit bypass:** `audit.logs`, `audit.auth_events`, the subscription events and system roles refuse deletes. They allow one only while the transaction's `app.erasing_tenant` setting names the row's business **and** the database user isn't `anon` or `authenticated`. Anyone can set a custom setting, so the role check is what keeps it to the job. An unset setting is read as "no" (`coalesce(..., false)`); pgTAP 004 and 099 check that system roles and audit rows still can't be deleted.
+- **One business's rows:** every delete filters by the deletion's own `tenant_id`; table names come from the catalogue (`pg_constraint`) and `app_private.data_export_tables`, quoted with `%I`, never from a request. pgTAP 099 checks that another business's rows are untouched.
+- **What is kept, and why:** invoices, payments and subscription records stay 8 years for tax law, without the customer: the link, notes, phone and email are removed, and the name and address stay only where GST needs them (B2B, or ₹50,000 and over). Then they are purged.
+- **The trail:** `audit.deletion_audit` is append-only (no update, delete or truncate, even for the job), outside the business's own data, and records who asked and cancelled, each step and the rows of each table deleted and kept.
+- **Files:** the business's objects in `tenant-files` and `data-exports` are removed before its rows; the job refuses to finish while any remain.
 
 ## Webhook security
 

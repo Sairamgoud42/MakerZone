@@ -2071,6 +2071,33 @@ A business's owner can take a copy of everything the business keeps here: **Sett
 - **Who:** active owners of an active business, past their authenticator (`app_private.require_owner`), also while the subscription is lapsed or read-only: the data is theirs. Other members see that only owners can export. Asking, each download, finishing and failing are audited (`data.export_requested`, `data.export_downloaded`, `data.export_ready`, `data.export_failed`). The owner who asked is told by email and in the app (`data_export.ready` / `data_export.failed`).
 - **Tests:** pgTAP `098_data_export`; `tests/integration/data-export.test.ts` (a whole export, downloaded and unzipped); unit tests for the job, the archive and the ZIP adapter; `tests/e2e/data-exports.spec.ts`.
 
+## Account deletion (Task 12.7)
+
+A business's owner can delete the business and its data: **Settings → Your data** (`/settings/data`) → **Delete this business** (§8.N, the right to erasure). The owner types the business's web address name to confirm. The deletion happens 30 days later, and until then any owner (or Super Admin) can cancel it. Code: `src/modules/privacy` (`deletion.ts`, `services/deletion.ts`, `services/deletion-job.ts`); migration `20270118090000`.
+
+| Endpoint                                          | Does                                                                                                                                             | Who                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `GET /api/v1/account-deletion`                    | `{ confirmWith, graceDays, deletion }`: the latest deletion, and the name to type                                                                | an owner, past MFA        |
+| `POST /api/v1/account-deletion`                   | `{ confirm, reason? }` → 201 the deletion, 30 days ahead. 422 `VALIDATION_FAILED` when `confirm` isn't the name, 409 `CONFLICT` when one is open | an owner, past MFA        |
+| `DELETE /api/v1/account-deletion`                 | cancels it, until it starts (404 when there is none, 409 once it has started)                                                                    | an owner, past MFA        |
+| `GET /api/v1/admin/tenants/{id}/deletion`         | `{ deletion, history }`: the stage, attempts, last error, counts, and the deletion audit                                                         | platform admins, with MFA |
+| `POST /api/v1/admin/tenants/{id}/deletion/cancel` | `{ reason }` (3–500 characters): cancels it for the owners                                                                                       | Super Admins, with MFA    |
+| `GET /api/internal/account-deletions/run`         | the job (below); `CRON_SECRET`, every hour                                                                                                       | the scheduler             |
+
+- **Asking:** the plan stops renewing (best effort; the job checks again), and every active owner is told by email and in the app (`account_deletion.scheduled`). They are reminded 3 days before (`account_deletion.reminder`) and told when it is cancelled (`account_deletion.cancelled`). A cancelled deletion doesn't renew the plan again: the owner chooses it again.
+- **The job, on the day:**
+  1. If the plan is billed by a provider and still renews, it asks the provider to stop. It waits for up to a day, then goes on (and records `subscription_not_stopped`).
+  2. It closes the business and its subscription, detaches custom domains, and stops any export.
+  3. It removes the business's files from Storage (`tenant-files`, `data-exports`), 100 at a time.
+  4. It deletes the business's rows, 2,000 at a time, children before parents (worked out from the foreign keys), including its audit log, sign-in events and feature flag rules.
+  5. It renames the business "Deleted business" (`deleted-<hash>` web address), and emails the owners a goodbye.
+  - Each run works for about 200 seconds and saves where it got to; the next run carries on. A failed step is tried again 15 minutes later.
+- **Kept for 8 years** (tax and accounting law): invoices and their lines, payments, the business's branches (the invoices' addresses), MakerZone's own subscription records, and custom domains until they are detached. Customers are removed from them: no customer link, notes or phone and email. The buyer's name and address stay only on B2B invoices (with a GSTIN) and invoices of ₹50,000 or more, as GST rules need them. After 8 years, `purge_account_deletions()` deletes them too.
+- **The deletion audit** (`audit.deletion_audit`) is append-only and kept: who asked and cancelled, each step, and how many rows of each table were deleted and kept. Super Admin shows it on the business's page.
+- **Only for the job:** the triggers that stop deleting audit rows and system roles let a delete through only while `app.erasing_tenant` names that business. Anyone can set that setting, so they also refuse signed-in users (`anon`, `authenticated`): only the job's functions, granted to the service role, pass.
+- **Not deleted:** the owners' and team's own MakerZone sign-ins (they may belong to other businesses).
+- **Tests:** pgTAP `099_account_deletion`; `tests/integration/account-deletion.test.ts` (asking, cancelling and a whole deletion); unit tests for the job and the services; `tests/e2e/account-deletion.spec.ts`.
+
 ## Security
 
 [docs/security-checklist.md](docs/security-checklist.md) goes through every control in requirements §26.1. For each, it gives the status and the evidence. It ends with a **Before production** list of settings to make in the Supabase, Vercel and GitHub dashboards. Review it before each production release.
