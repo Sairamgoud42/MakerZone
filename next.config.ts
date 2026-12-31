@@ -35,6 +35,8 @@ const nextConfig: NextConfig = {
       { source: "/:path((?!api/).*)", headers: pageSecurityHeaders(security) },
     ];
   },
+  // No "X-Powered-By: Next.js": the framework is nobody's business (ZAP 10037).
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
   // Development only: bottom left is where the sidebar's collapse button is.

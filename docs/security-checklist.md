@@ -33,7 +33,7 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 | [Privacy and consent](#privacy-and-consent)             | Done       | Terms and Privacy Policy accepted and versioned; append-only consent record; hashed, expiring unsubscribe links on the business's own host; one-click unsubscribe; withdrawal cancels queued marketing. Legal review: Action. |
 | [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                                                                                                            |
 | [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                                                                                                                 |
-| [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                                                                                                                |
+| [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, security E2E, and a weekly ZAP baseline scan. The pentest is open.                                                                                                                   |
 
 ## Secure sessions
 
@@ -139,7 +139,7 @@ Server Actions have Next.js's built-in Origin check.
   - Revisit nonces or hashes if Next.js supports them without dynamic rendering.
 - **Other headers.**
   - Pages: `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`. With Razorpay configured, `same-origin-allow-popups` instead: some payment methods (netbanking, card checks) continue in a popup that reports back to Checkout. Pages still can't be opened and controlled by another site.
-  - Every response, `/api` included: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone, geolocation and topics, and HSTS on Vercel.
+  - Every response, `/api` included: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a `Permissions-Policy` that turns off camera, microphone, geolocation and topics, and HSTS on Vercel. No `X-Powered-By` (`poweredByHeader: false`).
   - `/api/*` gets no CSP, so the browser's own PDF viewer still opens invoice PDFs.
 - **Evidence:** `src/lib/http/security-headers.test.ts`. E2E: `tests/e2e/security.spec.ts` checks the headers, and checks that the login page runs with **no CSP violations**.
 - **Help centre Markdown** (Task 12.3) is the only formatted text. `src/lib/markdown.ts` parses a small subset into a tree and `src/components/shared/markdown.tsx` renders it as React elements, so HTML in an article shows as text. Links keep only `http(s):`, `mailto:`, `/path` and `#anchor`; any other link (`javascript:`, `data:`, `//host`) stays plain text. Links to other sites open in a new tab with `rel="noopener noreferrer"`. Only platform admins with MFA write it (`src/lib/markdown.test.ts`, `src/components/shared/markdown.test.tsx`).
@@ -305,8 +305,21 @@ Remove each entry when a fixed version lands (Dependabot will open the PR).
     - security headers
     - CSP with no violations
     - cross-site POST refused
+- **OWASP ZAP baseline** (`.github/workflows/zap.yml`, weekly, by hand, and on PRs that change the headers or the rules). It scans a production build on a local stack, signed out:
+  - the platform (home, sign-in, sign-up, legal pages)
+  - the help centre
+  - the admin sign-in
+  - a made-up business's own site and booking page
+
+  It is a spider and a passive scan: no attacks, nothing leaves the runner. `.zap/rules.tsv` sorts the findings:
+  - **FAIL** (the scan fails): what this checklist promises. Framing refused, `nosniff`, a CSP and a `Permissions-Policy` everywhere, no `X-Powered-By` or server version, no permissive CORS, no mixed content, no debug errors, no session ids in URLs.
+  - **WARN** (in the report, for a person): the trade-offs above. These are `'unsafe-inline'` in the CSP; no `Cross-Origin-Embedder-Policy`, which would break Storage images and Razorpay's frames; and Turnstile's and Razorpay's scripts without SRI.
+  - **IGNORE**: what doesn't apply over http on localhost (HSTS, Secure cookies), CSRF tokens (JSON APIs refused cross-site by origin instead), and informational rules.
+
+  The reports are uploaded as `zap-reports`. `X-Powered-By: Next.js` (rule 10037), found while setting the scan up, is fixed.
+
 - **Open (CR):**
-  - an OWASP ZAP baseline scan against a Preview deployment
+  - a ZAP scan of a Preview or staging deployment, signed in, by a person (it needs the deployment and a test account)
   - a third-party penetration test before commercial launch
 
 ## Before production

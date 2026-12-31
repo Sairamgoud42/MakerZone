@@ -90,6 +90,7 @@ pnpm dev          # http://localhost:3000
   - With Docker and k6 on your machine: `pnpm supabase start`, build against the local stack, `pnpm start`, then `node --env-file=<local env> scripts/load/seed.mts` and `k6 run tests/load/api.js`. Use `--env LOAD_DURATION=5m --env LOAD_SCALE=3` for a longer, heavier run.
   - Against staging before launch (needs a person): make a business there by hand, and write its ids and its owner's token into the fixture. The seed refuses remote projects on purpose.
 
+- **Security scan** (OWASP ZAP baseline, `.github/workflows/zap.yml`): weekly, by hand, and on PRs that change the headers. It spiders the signed-out pages of a local build (the platform, help, admin sign-in and a business's site) and fails on the rules in `.zap/rules.tsv` marked FAIL. See the [security checklist](docs/security-checklist.md#security-testing).
 - What to test at each layer is in §30 of the requirements doc.
 
 ## Data fetching (TanStack Query)
