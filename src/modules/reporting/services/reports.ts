@@ -3,8 +3,9 @@
  * report_services and report_customers, each needing reporting.report.view
  * (customers also core.customer.view) and counting only the branches where
  * the caller may see reports. exportReport() lays a report out as sheets and
- * downloads it as Excel (every sheet) or CSV (the first), after
- * record_report_export checks reporting.report.export and audits it.
+ * downloads it as Excel (every sheet), CSV (the first) or PDF (every sheet,
+ * FR-RPT-07), after record_report_export checks reporting.report.export and
+ * audits it.
  */
 import "server-only";
 
@@ -14,14 +15,8 @@ import { z } from "zod";
 import type { Download } from "@/lib/http";
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/modules/core";
 import { formatPhone } from "@/modules/customers";
-import {
-  CONTENT_TYPES,
-  toCsv,
-  toXlsx,
-  type Cell,
-  type SpreadsheetFormat,
-  type XlsxSheet,
-} from "@/services/spreadsheets";
+import { renderPdf } from "@/services/pdf";
+import { CONTENT_TYPES, toCsv, toXlsx, type Cell, type XlsxSheet } from "@/services/spreadsheets";
 import type { Database } from "@/types/database";
 
 import {
@@ -31,6 +26,8 @@ import {
   type AppointmentsReport,
   type CustomersReport,
   type ReportInterval,
+  REPORT_LABELS,
+  type ReportExportFormat,
   type ReportKey,
   type ReportQuery,
   type Reports,
@@ -38,6 +35,7 @@ import {
   type ServicesReport,
   type StaffReport,
 } from "../reports";
+import { reportDocument } from "../pdf/report-document";
 import { parseResult, reportingError } from "./shared";
 
 type Client = SupabaseClient<Database>;
@@ -305,12 +303,33 @@ const periodCell = (period: string, by: ReportInterval) =>
 const hours = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
 const methodLabel = (method: string) => PAYMENT_METHOD_LABELS[method as PaymentMethod] ?? method;
 
-/** A sheet: its header row, then its rows; columns at least as wide as their names. */
-const sheet = (name: string, header: string[], rows: Cell[][]): XlsxSheet => ({
+/** How a column's numbers read in a PDF (a spreadsheet keeps them as numbers). */
+export type ReportColumnKind = "text" | "count" | "money" | "hours" | "percent";
+
+/** A report's table: a spreadsheet sheet, with what each column holds. */
+export interface ReportSheet extends XlsxSheet {
+  kinds: readonly ReportColumnKind[];
+  /** Its last row is the total. */
+  total: boolean;
+}
+
+/**
+ * A sheet: its header row, then its rows; columns at least as wide as their
+ * names. Columns are counts unless named in `kinds` (the first is text).
+ */
+const sheet = (
+  name: string,
+  header: string[],
+  rows: Cell[][],
+  kinds: Partial<Record<number, ReportColumnKind>> = {},
+  total = false,
+): ReportSheet => ({
   name,
   rows: [header, ...rows],
   widths: header.map((h, i) => (i === 0 ? 24 : Math.max(12, h.length + 4))),
   header: true,
+  kinds: header.map((_, i) => kinds[i] ?? (i === 0 ? "text" : "count")),
+  total,
 });
 
 const countColumns = ["Booked", "Completed", "Cancelled", "No-shows", "Online"];
@@ -322,7 +341,7 @@ const countCells = (c: AppointmentCounts): Cell[] => [
   c.online,
 ];
 
-const layouts: { [K in ReportKey]: (report: Reports[K]) => XlsxSheet[] } = {
+const layouts: { [K in ReportKey]: (report: Reports[K]) => ReportSheet[] } = {
   sales: (r: SalesReport) => [
     sheet(
       r.interval === "month" ? "Sales by month" : "Sales by day",
@@ -352,16 +371,20 @@ const layouts: { [K in ReportKey]: (report: Reports[K]) => XlsxSheet[] } = {
           r.totals.collected,
         ],
       ],
+      { 2: "money", 3: "money", 4: "money", 5: "money" },
+      true,
     ),
     sheet(
       "Payment methods",
       ["Method", "Payments", "Amount"],
       r.methods.map((m) => [methodLabel(m.method), m.payments, m.amount]),
+      { 2: "money" },
     ),
     sheet(
       "Branches",
       ["Branch", "Invoices", "Invoiced", "Collected", "Due"],
       r.branches.map((b) => [b.name, b.invoices, b.invoiced, b.collected, b.due]),
+      { 2: "money", 3: "money", 4: "money" },
     ),
   ],
 
@@ -373,6 +396,8 @@ const layouts: { [K in ReportKey]: (report: Reports[K]) => XlsxSheet[] } = {
         ...r.periods.map((p) => [periodCell(p.period, r.interval), ...countCells(p)]),
         ["Total", ...countCells(r.totals)],
       ],
+      {},
+      true,
     ),
     sheet(
       "Branches",
@@ -407,6 +432,7 @@ const layouts: { [K in ReportKey]: (report: Reports[K]) => XlsxSheet[] } = {
           busy === null ? null : Math.round(busy * 1000) / 10,
         ];
       }),
+      { 4: "money", 5: "hours", 6: "hours", 7: "percent" },
     ),
   ],
 
@@ -415,6 +441,7 @@ const layouts: { [K in ReportKey]: (report: Reports[K]) => XlsxSheet[] } = {
       "Services",
       ["Service", "Booked", "Done", "Sold", "Billed"],
       r.rows.map((s) => [s.name ?? "Other items", s.booked, s.done, s.sold, s.billed]),
+      { 4: "money" },
     ),
   ],
 
@@ -423,6 +450,7 @@ const layouts: { [K in ReportKey]: (report: Reports[K]) => XlsxSheet[] } = {
       "Customers",
       ["Customer", "Phone", "Visits", "Invoices", "Spent", "Last seen"],
       r.top.map((c) => [c.name, formatPhone(c.phone), c.visits, c.invoices, c.spent, c.lastAt]),
+      { 1: "text", 4: "money", 5: "text" },
     ),
     sheet(
       "Summary",
@@ -438,14 +466,68 @@ const layouts: { [K in ReportKey]: (report: Reports[K]) => XlsxSheet[] } = {
 };
 
 /** A report as sheets: the main table first (a CSV holds only that one). */
-export function reportSheets<K extends ReportKey>(report: K, data: Reports[K]): XlsxSheet[] {
-  const layout = layouts[report] as (r: Reports[K]) => XlsxSheet[];
+export function reportSheets<K extends ReportKey>(report: K, data: Reports[K]): ReportSheet[] {
+  const layout = layouts[report] as (r: Reports[K]) => ReportSheet[];
   return layout(data);
 }
 
 /** The main table's rows, without its header and total. */
-const dataRows = (report: ReportKey, sheets: XlsxSheet[]) =>
-  sheets[0].rows.length - 1 - (report === "sales" || report === "appointments" ? 1 : 0);
+const dataRows = (sheets: ReportSheet[]) => sheets[0].rows.length - 1 - (sheets[0].total ? 1 : 0);
+
+const LONG_DATE = (timeZone: string) =>
+  new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone });
+const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
+
+/** What a PDF names on top: the business's currency, zone and the branch. */
+async function pdfHeading(
+  client: Client,
+  tenantId: string,
+  report: ReportKey,
+  query: ReportQuery,
+  businessName: string,
+  now: Date,
+) {
+  const [settings, branch] = await Promise.all([
+    client
+      .from("tenant_settings")
+      .select("currency, timezone")
+      .eq("tenant_id", tenantId)
+      .maybeSingle(),
+    query.branchId
+      ? client
+          .from("tenant_branches")
+          .select("name")
+          .eq("tenant_id", tenantId)
+          .eq("id", query.branchId)
+          .maybeSingle()
+      : null,
+  ]);
+  if (settings.error) throw reportingError(settings.error);
+  if (branch?.error) throw reportingError(branch.error);
+  const timeZone = settings.data?.timezone ?? "Asia/Kolkata";
+  const days = LONG_DATE("UTC");
+  return {
+    businessName,
+    title: `${REPORT_LABELS[report]} report`,
+    period:
+      query.from === query.to
+        ? days.format(asDate(query.from))
+        : days.formatRange(asDate(query.from), asDate(query.to)),
+    scope: branch?.data?.name ?? "All branches",
+    generated: new Intl.DateTimeFormat("en-IN", {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone,
+    }).format(now),
+    currency: settings.data?.currency ?? "INR",
+  };
+}
+
+/** For the PDF's heading; Excel and CSV need nothing more. */
+export interface ReportExportOptions {
+  businessName: string;
+  now?: Date;
+}
 
 /** A report as a file: every sheet in Excel, the main table in CSV. Audited. */
 export async function exportReport(
@@ -453,11 +535,12 @@ export async function exportReport(
   tenantId: string,
   report: ReportKey,
   query: ReportQuery,
-  format: SpreadsheetFormat,
+  format: ReportExportFormat,
+  options: ReportExportOptions = { businessName: "" },
 ): Promise<Download & { rows: number }> {
   const data = await getReport(client, tenantId, report, query, { limit: EXPORT_CUSTOMERS });
   const sheets = reportSheets(report, data);
-  const rows = dataRows(report, sheets);
+  const rows = dataRows(sheets);
   const { error } = await client.rpc("record_report_export", {
     p_tenant_id: tenantId,
     p_report: report,
@@ -472,6 +555,18 @@ export async function exportReport(
   const fileName = `${report}-${query.from}-to-${query.to}.${format}`;
   if (format === "csv") {
     return { fileName, contentType: CONTENT_TYPES.csv, body: toCsv(sheets[0].rows), rows };
+  }
+  if (format === "pdf") {
+    const heading = await pdfHeading(
+      client,
+      tenantId,
+      report,
+      query,
+      options.businessName,
+      options.now ?? new Date(),
+    );
+    const body = await renderPdf(reportDocument(heading, sheets));
+    return { fileName, contentType: "application/pdf", body: new Uint8Array(body), rows };
   }
   return { fileName, contentType: CONTENT_TYPES.xlsx, body: await toXlsx(sheets), rows };
 }

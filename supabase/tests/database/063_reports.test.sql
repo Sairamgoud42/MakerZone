@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(33);
+select plan(34);
 
 -- A owns T1 (Main and North, on Asia/Kolkata) · B owns T2 · M manages Main ·
 -- R may only see reports (a role of the business's own: no customers, no
@@ -336,14 +336,20 @@ select lives_ok(
 select throws_ok(
   $$ select public.record_report_export(pg_temp.id('t1'), 'payroll', 'xlsx', pg_temp.d(-6), pg_temp.d(0), 7) $$,
   '22023', 'report: unknown report', 'a report we have');
-select throws_ok(
+select lives_ok(
   $$ select public.record_report_export(pg_temp.id('t1'), 'sales', 'pdf', pg_temp.d(-6), pg_temp.d(0), 7) $$,
-  '22023', 'format: csv or xlsx', 'as Excel or CSV');
+  'or as a PDF (FR-RPT-07)');
+select throws_ok(
+  $$ select public.record_report_export(pg_temp.id('t1'), 'sales', 'docx', pg_temp.d(-6), pg_temp.d(0), 7) $$,
+  '22023', 'format: csv, xlsx or pdf', 'as Excel, CSV or PDF');
 reset role;
 select results_eq(
   $$ select entity_type, entity_id, changes from audit.logs
-     where tenant_id = pg_temp.id('t1') and action = 'report.exported' $$,
-  $$ values ('report', 'sales', jsonb_build_object('format', 'xlsx', 'from', pg_temp.d(-6), 'to', pg_temp.d(0),
+     where tenant_id = pg_temp.id('t1') and action = 'report.exported'
+     order by changes ->> 'format' $$,
+  $$ values ('report', 'sales', jsonb_build_object('format', 'pdf', 'from', pg_temp.d(-6), 'to', pg_temp.d(0),
+                                                   'branch_id', null, 'rows', 7)),
+            ('report', 'sales', jsonb_build_object('format', 'xlsx', 'from', pg_temp.d(-6), 'to', pg_temp.d(0),
                                                    'branch_id', null, 'rows', 7)) $$,
   'downloads are audited: which report, how, for when and where');
 

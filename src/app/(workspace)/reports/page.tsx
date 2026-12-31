@@ -1,4 +1,4 @@
-import { Download, FileSpreadsheet } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -25,6 +25,7 @@ import {
   reportHasInterval,
   reportQuerySchema,
   todayIn,
+  type ReportExportFormat,
   type ReportInterval,
   type ReportKey,
   type ReportQuery,
@@ -172,7 +173,7 @@ async function ReportsLoader({
     for (const [key, value] of Object.entries(values)) if (value) query.set(key, value);
     return `/reports?${query}`;
   };
-  const download = (format: "xlsx" | "csv") => {
+  const download = (format: ReportExportFormat) => {
     const query = new URLSearchParams({ format, from, to, interval });
     if (branch) query.set("branchId", branch.id);
     return `/api/v1/reports/${report}/export?${query}`;
@@ -272,6 +273,12 @@ async function ReportsLoader({
                   <a href={download("csv")} download>
                     <Download aria-hidden />
                     CSV
+                  </a>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <a href={download("pdf")} download>
+                    <FileText aria-hidden />
+                    PDF
                   </a>
                 </Button>
               </div>

@@ -1,6 +1,6 @@
 /**
  * What each report shows (Task 8.3): a few totals as tiles, then the tables
- * that download as Excel or CSV. Server components; the figures come from
+ * that download as Excel, CSV or PDF. Server components; the figures come from
  * getReport().
  */
 import Link from "next/link";
