@@ -237,7 +237,7 @@ describe.skipIf(!INTEGRATION)("reports", () => {
     ]);
   });
 
-  it("downloads a report as CSV (the main table) or Excel (every table)", async () => {
+  it("downloads a report as CSV (the main table), Excel or PDF (every table)", async () => {
     const csv = await download("sales", `${period}&format=csv`);
     expect(csv.status).toBe(200);
     expect(csv.headers.get("content-disposition")).toBe(
@@ -256,8 +256,19 @@ describe.skipIf(!INTEGRATION)("reports", () => {
     expect(workbook.worksheets.map((s) => s.name)).toEqual(["Customers", "Summary"]);
     expect(workbook.worksheets[0].getRow(2).getCell(1).value).toBe("Priya");
 
-    const pdf = await download("sales", `${period}&format=pdf`);
-    expect(pdf.status).toBe(422);
+    // FR-RPT-07: a PDF, named like the others.
+    const pdf = await download("sales", `${period}&format=pdf&branchId=${main}`);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+    expect(pdf.headers.get("content-disposition")).toBe(
+      `attachment; filename="sales-${yesterday}-to-${today}.pdf"`,
+    );
+    const bytes = Buffer.from(await pdf.arrayBuffer());
+    expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    expect(bytes.toString("latin1")).toContain("(Fern)");
+
+    const word = await download("sales", `${period}&format=docx`);
+    expect(word.status).toBe(422);
   });
 
   it("asks for a report we have, dates that make sense, and a branch of the caller's", async () => {

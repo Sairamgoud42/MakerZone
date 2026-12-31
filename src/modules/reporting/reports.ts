@@ -1,8 +1,9 @@
 /**
  * Reports (Task 8.3, FR-RPT-02 – FR-RPT-06): sales, appointments, staff,
  * services and customers for the business's dates from..to, all branches the
- * caller may see reports for or one of them, on screen or downloaded as Excel
- * or CSV. Dates are the business's calendar dates (YYYY-MM-DD), never instants.
+ * caller may see reports for or one of them, on screen or downloaded as Excel,
+ * CSV or PDF (FR-RPT-07). Dates are the business's calendar dates
+ * (YYYY-MM-DD), never instants.
  */
 import { z } from "zod";
 
@@ -23,6 +24,14 @@ export const isReportKey = (value: unknown): value is ReportKey =>
   REPORT_KEYS.includes(value as ReportKey);
 
 export const reportKeySchema = z.enum(REPORT_KEYS, { error: "Use a report we have." });
+
+/** Excel has every table, CSV the main one, PDF every table to print or send. */
+export const REPORT_EXPORT_FORMATS = ["xlsx", "csv", "pdf"] as const;
+export type ReportExportFormat = (typeof REPORT_EXPORT_FORMATS)[number];
+
+export const reportExportFormatSchema = z
+  .enum(REPORT_EXPORT_FORMATS, { error: "Use xlsx, csv or pdf." })
+  .default("xlsx");
 
 /** Sales and appointments are split by day or by month. */
 export const REPORT_INTERVALS = ["day", "month"] as const;

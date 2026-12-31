@@ -2,4 +2,11 @@
 import "server-only";
 
 export { getDashboardSummary } from "./services/dashboard";
-export { exportReport, getReport, reportSheets } from "./services/reports";
+export {
+  exportReport,
+  getReport,
+  reportSheets,
+  type ReportColumnKind,
+  type ReportExportOptions,
+  type ReportSheet,
+} from "./services/reports";
