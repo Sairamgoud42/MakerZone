@@ -1679,6 +1679,8 @@ export type Database = {
       data_requests: {
         Row: {
           attempts: number;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
           completed_at: string | null;
           created_at: string;
           expires_at: string | null;
@@ -1687,8 +1689,12 @@ export type Database = {
           locked_until: string | null;
           parts: NonNullable<Json>;
           progress: NonNullable<Json>;
+          reason: string | null;
+          reminded_at: string | null;
           requested_at: string;
           requested_by: string | null;
+          retain_until: string | null;
+          scheduled_for: string | null;
           started_at: string | null;
           status: string;
           summary: NonNullable<Json>;
@@ -1699,6 +1705,8 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           attempts?: number;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           completed_at?: string | null;
           created_at?: string;
           expires_at?: string | null;
@@ -1707,8 +1715,12 @@ export type Database = {
           locked_until?: string | null;
           parts?: NonNullable<Json>;
           progress?: NonNullable<Json>;
+          reason?: string | null;
+          reminded_at?: string | null;
           requested_at?: string;
           requested_by?: string | null;
+          retain_until?: string | null;
+          scheduled_for?: string | null;
           started_at?: string | null;
           status?: string;
           summary?: NonNullable<Json>;
@@ -1718,6 +1730,8 @@ export type Database = {
         };
         Update: {
           attempts?: number;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
           completed_at?: string | null;
           created_at?: string;
           expires_at?: string | null;
@@ -1726,8 +1740,12 @@ export type Database = {
           locked_until?: string | null;
           parts?: NonNullable<Json>;
           progress?: NonNullable<Json>;
+          reason?: string | null;
+          reminded_at?: string | null;
           requested_at?: string;
           requested_by?: string | null;
+          retain_until?: string | null;
+          scheduled_for?: string | null;
           started_at?: string | null;
           status?: string;
           summary?: NonNullable<Json>;
@@ -5945,11 +5963,19 @@ export type Database = {
     Functions: {
       accept_invitation: { Args: { p_token_hash: string }; Returns: string };
       access_context: { Args: { p_tenant_id: string }; Returns: Json };
+      account_deletion: { Args: { p_tenant_id: string }; Returns: Json };
+      account_deletion_files_removed: {
+        Args: { p_done: boolean; p_id: string; p_removed: Json };
+        Returns: Json;
+      };
+      account_deletion_objects: { Args: { p_id: string; p_limit?: number }; Returns: Json };
+      account_deletion_reminders: { Args: { p_limit?: number }; Returns: number };
       add_custom_domain: { Args: { p_hostname: string; p_tenant_id: string }; Returns: string };
       add_support_attachment: {
         Args: { p_data: Json; p_tenant_id: string; p_ticket_id: string };
         Returns: string;
       };
+      admin_account_deletion: { Args: { p_tenant_id: string }; Returns: Json };
       admin_add_platform_user: {
         Args: { p_email: string; p_reason: string; p_role: string };
         Returns: string;
@@ -5961,6 +5987,10 @@ export type Database = {
       admin_assign_plan: {
         Args: { p_billing_cycle: string; p_plan_key: string; p_reason: string; p_tenant_id: string };
         Returns: string;
+      };
+      admin_cancel_account_deletion: {
+        Args: { p_reason: string; p_tenant_id: string };
+        Returns: Json;
       };
       admin_comp_subscription: {
         Args: { p_days: number; p_reason: string; p_tenant_id: string };
@@ -6168,6 +6198,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      begin_account_deletion: { Args: { p_id: string }; Returns: Json };
       branding_image: { Args: { p_kind: string; p_slug: string }; Returns: Json };
       calculate_tax: {
         Args: {
@@ -6179,6 +6210,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_account_deletion: { Args: { p_tenant_id: string }; Returns: Json };
       cancel_import_job: { Args: { p_job_id: string }; Returns: undefined };
       cancel_invoice: {
         Args: { p_invoice_id: string; p_reason: string };
@@ -6188,6 +6220,7 @@ export type Database = {
       change_customer_group_members: { Args: { p_add?: string[]; p_group_id: string; p_remove?: string[]; p_tenant_id: string }; Returns: number };
       charge_message: { Args: { p_notification_id: string }; Returns: Json };
       check_usage_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
+      claim_account_deletion: { Args: { p_lock_seconds?: number }; Returns: Json };
       claim_data_export: { Args: { p_lock_seconds?: number }; Returns: Json };
       claim_domain_checks: { Args: { p_id?: string; p_limit?: number }; Returns: Json };
       claim_notifications: {
@@ -6401,7 +6434,12 @@ export type Database = {
         };
         Returns: string;
       };
+      erase_account_data: { Args: { p_id: string; p_limit?: number }; Returns: Json };
       expire_data_exports: { Args: { p_limit?: number }; Returns: Json };
+      fail_account_deletion: {
+        Args: { p_error: string; p_id: string; p_retry_seconds?: number };
+        Returns: undefined;
+      };
       fail_data_export: { Args: { p_error: string; p_id: string }; Returns: string };
       fail_notification: {
         Args: { p_error: string; p_id: string; p_permanent?: boolean };
@@ -6412,6 +6450,7 @@ export type Database = {
         Args: { p_entity: string; p_tenant_id: string; p_values: Json };
         Returns: Json;
       };
+      finish_account_deletion: { Args: { p_id: string }; Returns: Json };
       finish_subscription_refund: {
         Args: { p_error?: string; p_provider_refund_id?: string; p_refund_id: string };
         Returns: Json;
@@ -6553,6 +6592,7 @@ export type Database = {
       };
       public_site_by_hostname: { Args: { p_hostname: string }; Returns: Json };
       public_site_by_slug: { Args: { p_slug: string }; Returns: Json };
+      purge_account_deletions: { Args: { p_limit?: number }; Returns: Json };
       queue_customer_reminders: { Args: { p_now?: string }; Returns: Json };
       rate_support_ticket: {
         Args: { p_rating: Json; p_tenant_id: string; p_ticket_id: string };
@@ -6629,6 +6669,7 @@ export type Database = {
       record_whatsapp_opt_out: { Args: { p_phone: string }; Returns: number };
       register_file: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       register_patient: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      release_account_deletion: { Args: { p_id: string }; Returns: undefined };
       release_deposit: { Args: { p_deposit_id: string }; Returns: undefined };
       remove_branding_file: {
         Args: { p_kind: string; p_tenant_id: string };
@@ -6692,6 +6733,10 @@ export type Database = {
       };
       report_staff: {
         Args: { p_branch_id?: string; p_from: string; p_tenant_id: string; p_to: string };
+        Returns: Json;
+      };
+      request_account_deletion: {
+        Args: { p_confirm: string; p_reason?: string; p_tenant_id: string };
         Returns: Json;
       };
       request_custom_domain_check: {

@@ -38,6 +38,7 @@ export {
   type RefundRun,
 } from "./services/plan-changes";
 export { chargeName, ensureProviderPlan, type Charge } from "./services/provider-plans";
+export { stopRenewal } from "./services/provider-subscriptions";
 export {
   RECONCILE_LIMIT,
   reconcileSubscriptions,

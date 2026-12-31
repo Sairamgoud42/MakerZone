@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { CardSkeleton } from "@/components/shared/loading-state";
 import { PageContainer } from "@/components/shared/page-container";
 import { isAppError } from "@/lib/errors";
+import type { AdminAccountDeletion } from "@/modules/privacy";
+import { getAdminAccountDeletion } from "@/modules/privacy/server";
 import {
   getEntitlements,
   getMessagingCredits,
@@ -24,6 +26,7 @@ import { TenantStatusBadge } from "../../_components/status-badge";
 import { dateTime, humanise } from "../../_lib/format";
 import { requireAdminPage } from "../../_lib/require-admin";
 import { CreditsPanel } from "./credits-panel";
+import { DeletionPanel } from "./deletion-panel";
 import { StatusActions } from "./status-actions";
 import { EntitlementsPanel } from "./entitlements-panel";
 import { SubscriptionPanel } from "./subscription-panel";
@@ -58,14 +61,19 @@ function Detail({
   sub,
   entitlements,
   credits,
+  deletion,
   canChange,
 }: {
   t: TenantDetail;
   sub: AdminSubscription;
   entitlements: AdminEntitlements;
   credits: AdminMessagingCredits;
+  deletion: AdminAccountDeletion;
   canChange: boolean;
 }) {
+  // A deleted business stays closed (the database refuses too).
+  const status = deletion.deletion?.status;
+  const deleted = status === "deleting" || status === "deleted" || status === "purged";
   const address = Object.values(t.tenant.address).filter(Boolean).join(", ");
 
   return (
@@ -79,7 +87,9 @@ function Detail({
             since {dateTime.format(new Date(t.tenant.status_changed_at))}
           </span>
         }
-        actions={canChange && <StatusActions tenantId={t.tenant.id} status={t.tenant.status} />}
+        actions={
+          canChange && !deleted && <StatusActions tenantId={t.tenant.id} status={t.tenant.status} />
+        }
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -149,6 +159,8 @@ function Detail({
 
         <CreditsPanel tenantId={t.tenant.id} data={credits} canChange={canChange} />
 
+        <DeletionPanel tenantId={t.tenant.id} data={deletion} canChange={canChange} />
+
         <Section title="Recent activity">
           {t.recent_activity.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nothing yet.</p>
@@ -189,12 +201,14 @@ async function Business({ params }: { params: Promise<{ id: string }> }) {
   let sub: AdminSubscription;
   let entitlements: AdminEntitlements;
   let credits: AdminMessagingCredits;
+  let deletion: AdminAccountDeletion;
   try {
-    [tenant, sub, entitlements, credits] = await Promise.all([
+    [tenant, sub, entitlements, credits, deletion] = await Promise.all([
       getTenant(ctx.client, id),
       getSubscription(ctx.client, id),
       getEntitlements(ctx.client, id),
       getMessagingCredits(ctx.client, id),
+      getAdminAccountDeletion(ctx.client, id),
     ]);
   } catch (error) {
     if (isAppError(error) && error.code === "NOT_FOUND") notFound();
@@ -206,6 +220,7 @@ async function Business({ params }: { params: Promise<{ id: string }> }) {
       sub={sub}
       entitlements={entitlements}
       credits={credits}
+      deletion={deletion}
       canChange={ctx.role === "super_admin"}
     />
   );
