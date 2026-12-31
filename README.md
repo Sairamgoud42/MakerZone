@@ -77,6 +77,19 @@ pnpm dev          # http://localhost:3000
   - **The integration suite** (`tests/integration/tenant-isolation.test.ts`): two demo businesses whose members join through real invitations. It checks cross-business access through the API and PostgREST, header and cookie tampering, role escalation, read-only subscriptions, and suspended members and businesses.
   - **The route sweep** (`tests/integration/route-sweep.test.ts`, Phase 12B): finds every API route from the files and calls each method as someone signed out, with a forged token, as another business's owner sending this business's header, and as that owner in their own business with this business's record ids. Nothing may break (5xx), only the last may succeed (for its own data), no answer may show the business's records, and the records are unchanged afterwards. A new route is swept without being listed.
   - **Unit tests:** the guard, the request context and the proxy's header stripping.
+- **Load tests** (k6, `tests/load/api.js`, Phase 12B): the four paths NFR-03 sets targets for, run at once at a steady rate:
+  - slot search: the desk's free times for a service (p95 under 500 ms)
+  - the booking portal on the business's own site: its offer (p95 under 400 ms) and free times (under 500 ms); each request comes from another address, as the portal's per-address limits count customers
+  - the calendar: a week of the branch's appointments (p95 under 400 ms)
+  - billing: a walk-in invoice, then its cash payment (p95 under 400 ms each)
+
+  Fewer than 1% of requests may fail. `scripts/load/seed.mts` makes the data through the API: a made-up business with 4 staff, 6 services, 200 customers and an appointment an hour per staff member over the next 7 days. It writes `tests/load/.fixture.json` (git-ignored).
+  - It refuses a Supabase or app that isn't on this machine, so it can't fill the dev or production project with test data.
+  - The workflow "Load test" (`.github/workflows/load.yml`) builds the app against a local stack, seeds it and runs k6 (about 22 requests a second for 2 minutes). Run it by hand from the Actions tab (`duration` and `scale` inputs). Pull requests that change the load test run it for 1 minute. The k6 summary is uploaded as `k6-summary`.
+  - It isn't a merge gate. A shared runner with the database on the same machine isn't production, so the numbers catch regressions (a slow query, a lock), not capacity.
+  - With Docker and k6 on your machine: `pnpm supabase start`, build against the local stack, `pnpm start`, then `node --env-file=<local env> scripts/load/seed.mts` and `k6 run tests/load/api.js`. Use `--env LOAD_DURATION=5m --env LOAD_SCALE=3` for a longer, heavier run.
+  - Against staging before launch (needs a person): make a business there by hand, and write its ids and its owner's token into the fixture. The seed refuses remote projects on purpose.
+
 - What to test at each layer is in §30 of the requirements doc.
 
 ## Data fetching (TanStack Query)

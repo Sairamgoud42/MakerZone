@@ -1,0 +1,114 @@
+# Load test (requirements §30 "Performance", NFR-03; README "Load tests"):
+# k6 against a production build on a local Supabase stack, seeded with a
+# made-up business (scripts/load/seed.mts). Run by hand from the Actions tab,
+# and on pull requests that change the load test itself.
+#
+# Not a merge gate: a shared runner with the database on the same machine is
+# not production, so the numbers catch regressions (a slow query, a lock),
+# not capacity. Only made-up data is used; the k6 summary is uploaded.
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration:
+        description: "How long each scenario runs (k6 duration, e.g. 2m)"
+        required: true
+        default: "2m"
+      scale:
+        description: "Multiplies every rate (1 = about 22 requests a second)"
+        required: true
+        default: "1"
+  pull_request:
+    paths:
+      - tests/load/**
+      - scripts/load/**
+      - .github/workflows/load.yml
+
+concurrency:
+  group: load-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  load:
+    name: k6 on a local stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Start local Supabase
+        run: pnpm supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      # The build inlines NEXT_PUBLIC_*, so point it at the local stack before building.
+      - name: Point the app at the local stack
+        run: |
+          eval "$(pnpm --silent supabase status -o env)"
+          if [ -z "${PUBLISHABLE_KEY:-}" ] || [ -z "${SECRET_KEY:-}" ]; then
+            echo "::error::supabase status did not report PUBLISHABLE_KEY / SECRET_KEY"
+            exit 1
+          fi
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: pnpm build
+
+      - name: Start the app
+        run: |
+          nohup pnpm start --port 3000 > "$RUNNER_TEMP/app.log" 2>&1 &
+          for _ in $(seq 60); do
+            curl -fsS http://localhost:3000/api/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "::error::The app did not answer /api/health in 2 minutes."
+          tail -50 "$RUNNER_TEMP/app.log"
+          exit 1
+
+      - name: Seed a made-up business
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/load/seed.mts
+
+      - uses: grafana/setup-k6-action@v1
+
+      # Pull requests run a shorter test: they check the test works.
+      - name: Run k6
+        env:
+          LOAD_DURATION: ${{ inputs.duration || '1m' }}
+          LOAD_SCALE: ${{ inputs.scale || '1' }}
+        run: k6 run --summary-export "$RUNNER_TEMP/k6-summary.json" tests/load/api.js
+
+      - name: Upload the k6 summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: k6-summary
+          path: ${{ runner.temp }}/k6-summary.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Errors the app logged
+        if: always()
+        run: grep -E '"level":"(error|fatal)"' "$RUNNER_TEMP/app.log" | tail -30 || echo "None."
+
+      - name: Stop local Supabase
+        if: always()
+        run: pnpm supabase stop --no-backup

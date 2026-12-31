@@ -44,6 +44,7 @@ yarn-error.log*
 /test-results-flows/
 /playwright-report-flows/
 /.flows-state.json
+/tests/load/.fixture.json
 /playwright/.cache/
 
 # vercel
