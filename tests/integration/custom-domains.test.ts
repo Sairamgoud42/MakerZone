@@ -93,7 +93,7 @@ describe.skipIf(!INTEGRATION)("custom domains", () => {
   const list = async (user: TestUser, tenantId: string) => {
     const res = await call(listDomains, "/api/v1/domains", as(user, tenantId));
     expect(res.status).toBe(200);
-    return res.json.data as { domains: Domain[]; limit: number };
+    return res.json as unknown as { domains: Domain[]; limit: number };
   };
   const add = (user: TestUser, tenantId: string, value: string) =>
     call(postDomain, "/api/v1/domains", {
@@ -158,31 +158,31 @@ describe.skipIf(!INTEGRATION)("custom domains", () => {
 
   it("refuses the same domain twice, and MakerZone's own addresses", async () => {
     const again = await add(kiran, studio, hostname);
-    expect(again.status).toBe(400);
+    expect(again.status).toBe(422);
     expect(again.json.error).toMatchObject({
       code: "VALIDATION_FAILED",
       message: "This domain is already added.",
     });
     const ours = await add(kiran, studio, "anything.localhost");
-    expect(ours.status).toBe(400);
+    expect(ours.status).toBe(422);
   });
 
   it("someone else may add it while it is unverified, but can't verify it first", async () => {
     // Pending domains hold nothing: a squatter can't block the real owner.
     const squat = await add(yash, other, hostname);
     expect(squat.status).toBe(201);
-    const squatId = (squat.json.data as { id: string }).id;
+    const squatId = (squat.json as unknown as { id: string }).id;
 
     // Kiran's TXT record is found first: verified, connected, working.
     const [mine] = (await list(kiran, studio)).domains;
     fake.txt = true;
     const checked = await check(kiran, studio, mine.id);
     expect(checked.status).toBe(200);
-    expect(checked.json.data).toMatchObject({ hostname, status: "active", lastError: null });
+    expect(checked.json).toMatchObject({ hostname, status: "active", lastError: null });
 
     // Yash's copy now can't be verified.
     const theirs = await check(yash, other, squatId);
-    expect(theirs.json.data).toMatchObject({
+    expect(theirs.json).toMatchObject({
       status: "pending_verification",
       lastError: "Another business has verified this domain.",
     });
@@ -229,7 +229,7 @@ describe.skipIf(!INTEGRATION)("custom domains", () => {
 
   it("only a working domain can be the main address", async () => {
     const second = await add(kiran, studio, `shop.${slug("kiran")}.in`);
-    const id = (second.json.data as { id: string }).id;
+    const id = (second.json as unknown as { id: string }).id;
     const res = await call(putPrimary, "/api/v1/domains/primary", {
       ...as(kiran, studio),
       method: "PUT",
@@ -244,7 +244,7 @@ describe.skipIf(!INTEGRATION)("custom domains", () => {
       params: { id },
     });
     expect(removed.status).toBe(200);
-    expect(removed.json.data).toEqual({ status: "removed" });
+    expect(removed.json).toEqual({ status: "removed" });
   });
 
   it("is hidden from people who aren't platform admins", async () => {
@@ -257,7 +257,7 @@ describe.skipIf(!INTEGRATION)("custom domains", () => {
       token: asha.token,
     });
     expect(res.status).toBe(200);
-    const page = res.json.data as {
+    const page = res.json as unknown as {
       items: (Domain & { business: { id: string } })[];
       total: number;
     };
@@ -279,7 +279,7 @@ describe.skipIf(!INTEGRATION)("custom domains", () => {
       params: { id: mine.id },
       body: { reason: "" },
     });
-    expect(noReason.status).toBe(400);
+    expect(noReason.status).toBe(422);
 
     const removed = await call(adminDelete, `/api/v1/admin/domains/${mine.id}`, {
       token: asha.token,
@@ -288,7 +288,7 @@ describe.skipIf(!INTEGRATION)("custom domains", () => {
       body: { reason: "The domain's owner asked us to." },
     });
     expect(removed.status).toBe(200);
-    expect(removed.json.data).toEqual({ status: "removing" });
+    expect(removed.json).toEqual({ status: "removing" });
 
     // It stops being the main address and serving at once.
     const [after] = (await list(kiran, studio)).domains;
