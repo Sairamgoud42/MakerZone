@@ -28,6 +28,7 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 | [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                             |
 | [Custom domains](#custom-domains)                       | Done       | TXT proof, first business to verify wins, re-checked every 6 hours; only working domains are served; the hosting token stays server-side.     |
 | [White label](#white-label)                             | Done       | Branding only for a business's own team in auth emails; signed Send Email Hook; images served without paths; no tenant HTML.                  |
+| [Data export](#data-export)                             | Done       | Owners only, past MFA; every table decided on (pgTAP); secrets left out; private bucket, 5-minute links; audited; deleted after 7 days.       |
 | [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                            |
 | [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                                 |
 | [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                                |
@@ -220,6 +221,17 @@ Task 12.5 shows a business's branding on its site, its team sign-in page, its in
 - **Images:** `GET /api/branding/{slug}/{kind}` serves only an active business's current logo or favicon (PNG, JPEG, WebP or ICO, checked at upload; never SVG), with its stored type and `nosniff`. The address names a version (an md5 prefix of the file's id), never a storage path; the bucket stays private and `branding_image` is service-role only.
 - **No tenant markup:** names, colours and logo URLs go into emails escaped (`src/services/email/html.ts`); a colour that isn't `#rrggbb` falls back to the default and a logo URL must be http(s). Pages show the logo as an `<img>` from our own host (CSP `img-src 'self'`).
 - **Team sign-in:** `?business=` only changes the page's look after the slug is checked (`slugSchema`) and found. After signing in, the business opens only if the person is a member of it (the usual workspace list); the session stays on the app host.
+
+## Data export
+
+Task 12.6 lets a business's owner download everything the business keeps here. An export is the business's whole customer list in one file, so:
+
+- **Owners only:** `request_data_export`, `list_data_exports` and `data_export_download` call `app_private.require_owner`: an active owner of an active business, past their authenticator (MZ030 otherwise). Admins and staff can't, whatever their role allows. The routes run the guard first, then the database checks again. The job's functions (`claim_data_export`, `data_export_plan`, `data_export_rows`, `data_export_files`, `save_data_export_progress`, `complete_data_export`, `fail_data_export`, `expire_data_exports`) are service-role only, and `/api/internal/data-exports/run` needs `CRON_SECRET`.
+- **One business's rows:** every read filters by the export's own `tenant_id`; the table names come from `app_private.data_export_tables` (written by migrations only), quoted with `%I`, never from a request. Rows are read in primary key order, by key, so nothing is skipped while the business keeps working.
+- **No secrets in it:** one-time codes and tokens (`token_hash`, `code_hash`, `verification_token`), sign-in sessions, idempotency keys, the message queue (its links sign people in) and the online payment keys are left out. pgTAP 098 fails when a table with a `tenant_id` isn't listed, so a new table is decided on, not exported by default. Support's internal notes and attachments stay out, as the business never sees them.
+- **Where it is kept:** the private `data-exports` bucket, without policies (only the service role), under `<tenant>/<request>/part-n.zip`. A download is a 302 to a 5-minute signed link, made on each click after the owner check, with `no-store` and no referrer. Parts are deleted 7 days after the export is ready, and those of failed exports straight away.
+- **Limits and trail:** one export at a time and 3 a day per business. Asking, each download, finishing and failing are audited. Failures show the owner a fixed message; details go to the logs.
+- **In the files:** CSV cells that start with `=`, `+`, `-` or `@` get a leading `'` (CSV injection); uploaded files keep their bytes, under a name that can't leave its folder.
 
 ## Webhook security
 

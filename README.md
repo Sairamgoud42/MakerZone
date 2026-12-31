@@ -2048,6 +2048,29 @@ Articles and common questions that answer the usual questions before anyone open
 - **Who:** any platform admin with MFA (Super or Support Admin) writes, and every change is audited (`help.category_*`, `help.article_*`, `help.faq_*`).
 - **Tests:** pgTAP `095_help_centre`; `tests/integration/help-centre.test.ts`; unit and component tests.
 
+## Data export (Task 12.6)
+
+A business's owner can take a copy of everything the business keeps here: **Settings → Your data** (`/settings/data`) → **Export all data** (§8.N, data portability). A background job writes it as ZIP files, and owners download them for 7 days. Code: `src/modules/privacy` (`exports.ts`, `services/exports.ts`, `services/export-job.ts`, `services/export-archive.ts`), the ZIP adapter `src/services/zip` (fflate); migration `20270117090000`.
+
+| Endpoint                                  | Does                                                                                                                              | Who                |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `POST /api/v1/data-exports`               | → 202 `{ id }`: asks for an export and starts the job. One at a time (409 `CONFLICT`), 3 in 24 hours (429 `RATE_LIMITED`)         | an owner, past MFA |
+| `GET /api/v1/data-exports`                | `{ exports: [{ id, status, requestedAt, requestedBy, completedAt, expiresAt, parts: [{ number, sizeBytes }], summary, error }] }` | an owner, past MFA |
+| `GET /api/v1/data-exports/{id}/parts/{n}` | 302 to a 5-minute signed link to part n, saved as `makerzone-<business>-<date>[-part-n-of-m].zip`; audited                        | an owner, past MFA |
+| `GET /api/internal/data-exports/run`      | the job (below); `CRON_SECRET`, every 5 minutes                                                                                   | the scheduler      |
+
+- **What is in it:**
+  - `README.txt`, `business.json`, and `team.csv` / `team.json` (names, emails, roles).
+  - `csv/<table>.csv` and `json/<table>.json` for every exported table, in key order. Big tables continue in `<table>-2.csv` and so on (50,000 rows or about 16 MB a file).
+  - The uploaded files under `files/<id>-<name>` (`csv/files.csv` says what each is for), and the business's support attachments under `support/`.
+  - `manifest.json`: the rows in each table, the files (and any whose stored copy is missing), and what is left out and why.
+  - CSV cells starting with `=`, `+`, `-` or `@` get a leading `'`, as in other exports; the JSON files have the exact values.
+- **Left out on purpose:** one-time codes, tokens and sign-in sessions, idempotency keys, the message queue and delivery logs, each member's own inbox and preferences, internal counters and daily totals (worked out from other tables), MakerZone's plan internals, and the business's online payment keys. Support's internal notes and assignments are left out, as the business never sees them.
+- **Every table is decided on:** `app_private.data_export_tables` lists each table with a `tenant_id`: exported or not, the columns left out, and a row filter. pgTAP 098 fails when a new table isn't listed, a listed column doesn't exist, or an exported table has no primary key. **Add new tables there.**
+- **The job:** each run deletes the files of exports past their 7 days (and of failed ones), then claims waiting exports one by one. It writes parts of up to 45 MB to the private `data-exports` bucket (no policies: only the service role reaches it), saving where it got to with each part. After about 200 seconds it uploads the part it was writing and hands over; the next run carries on in a new part, so an export of any size finishes over several runs. A run that fails is tried again from the last saved part, 2 minutes later; after 3 failed runs in a row, or a day of work, the export has failed. Asking for an export starts a 40-second run straight away, so a small business's export is ready in moments.
+- **Who:** active owners of an active business, past their authenticator (`app_private.require_owner`), also while the subscription is lapsed or read-only: the data is theirs. Other members see that only owners can export. Asking, each download, finishing and failing are audited (`data.export_requested`, `data.export_downloaded`, `data.export_ready`, `data.export_failed`). The owner who asked is told by email and in the app (`data_export.ready` / `data_export.failed`).
+- **Tests:** pgTAP `098_data_export`; `tests/integration/data-export.test.ts` (a whole export, downloaded and unzipped); unit tests for the job, the archive and the ZIP adapter; `tests/e2e/data-exports.spec.ts`.
+
 ## Security
 
 [docs/security-checklist.md](docs/security-checklist.md) goes through every control in requirements §26.1. For each, it gives the status and the evidence. It ends with a **Before production** list of settings to make in the Supabase, Vercel and GitHub dashboards. Review it before each production release.

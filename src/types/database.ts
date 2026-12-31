@@ -1676,6 +1676,75 @@ export type Database = {
           },
         ];
       };
+      data_requests: {
+        Row: {
+          attempts: number;
+          completed_at: string | null;
+          created_at: string;
+          expires_at: string | null;
+          id: string;
+          last_error: string | null;
+          locked_until: string | null;
+          parts: NonNullable<Json>;
+          progress: NonNullable<Json>;
+          requested_at: string;
+          requested_by: string | null;
+          started_at: string | null;
+          status: string;
+          summary: NonNullable<Json>;
+          tenant_id: string;
+          type: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          parts?: NonNullable<Json>;
+          progress?: NonNullable<Json>;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: string;
+          summary?: NonNullable<Json>;
+          tenant_id: string;
+          type: string;
+          updated_at?: string;
+        };
+        Update: {
+          attempts?: number;
+          completed_at?: string | null;
+          created_at?: string;
+          expires_at?: string | null;
+          id?: string;
+          last_error?: string | null;
+          locked_until?: string | null;
+          parts?: NonNullable<Json>;
+          progress?: NonNullable<Json>;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: string;
+          summary?: NonNullable<Json>;
+          tenant_id?: string;
+          type?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "data_requests_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       discount_approval_codes: {
         Row: {
           branch_id: string;
@@ -6119,6 +6188,7 @@ export type Database = {
       change_customer_group_members: { Args: { p_add?: string[]; p_group_id: string; p_remove?: string[]; p_tenant_id: string }; Returns: number };
       charge_message: { Args: { p_notification_id: string }; Returns: Json };
       check_usage_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
+      claim_data_export: { Args: { p_lock_seconds?: number }; Returns: Json };
       claim_domain_checks: { Args: { p_id?: string; p_limit?: number }; Returns: Json };
       claim_notifications: {
         Args: { p_limit?: number; p_lock_seconds?: number };
@@ -6137,6 +6207,10 @@ export type Database = {
         Returns: undefined;
       };
       commit_import_job: { Args: { p_job_id: string }; Returns: Json };
+      complete_data_export: {
+        Args: { p_id: string; p_parts: Json; p_summary: Json };
+        Returns: undefined;
+      };
       complete_notification: {
         Args: { p_id: string; p_in_app?: Json; p_provider_message_id?: string };
         Returns: undefined;
@@ -6264,6 +6338,19 @@ export type Database = {
         };
         Returns: Json;
       };
+      data_export_download: {
+        Args: { p_id: string; p_part: number; p_tenant_id: string };
+        Returns: Json;
+      };
+      data_export_files: {
+        Args: { p_after_created?: string; p_after_id?: string; p_id: string; p_limit?: number };
+        Returns: Json;
+      };
+      data_export_plan: { Args: { p_id: string }; Returns: Json };
+      data_export_rows: {
+        Args: { p_after?: Json; p_id: string; p_limit?: number; p_table: string };
+        Returns: Json;
+      };
       delete_commission_rule: { Args: { p_rule_id: string }; Returns: undefined };
       delete_customer: { Args: { p_customer_id: string }; Returns: undefined };
       delete_customer_contact: {
@@ -6314,6 +6401,8 @@ export type Database = {
         };
         Returns: string;
       };
+      expire_data_exports: { Args: { p_limit?: number }; Returns: Json };
+      fail_data_export: { Args: { p_error: string; p_id: string }; Returns: string };
       fail_notification: {
         Args: { p_error: string; p_id: string; p_permanent?: boolean };
         Returns: string;
@@ -6355,6 +6444,7 @@ export type Database = {
         Args: { p_customer_id: string; p_usable?: boolean };
         Returns: Json;
       };
+      list_data_exports: { Args: { p_tenant_id: string }; Returns: Json };
       list_feedback: {
         Args: {
           p_customer_id?: string;
@@ -6608,6 +6698,7 @@ export type Database = {
         Args: { p_id: string; p_tenant_id: string };
         Returns: undefined;
       };
+      request_data_export: { Args: { p_tenant_id: string }; Returns: string };
       request_staff_leave: { Args: { p_leave: Json; p_staff_id: string }; Returns: string };
       reschedule_appointment: {
         Args: { p_appointment_id: string; p_changes: Json };
@@ -6628,6 +6719,10 @@ export type Database = {
       };
       revoke_invitation: { Args: { p_invitation_id: string }; Returns: undefined };
       run_subscription_lifecycle: { Args: { p_now?: string }; Returns: Json };
+      save_data_export_progress: {
+        Args: { p_id: string; p_lock_seconds?: number; p_parts: Json; p_progress: Json };
+        Returns: undefined;
+      };
       save_notification_template: {
         Args: {
           p_body: string;

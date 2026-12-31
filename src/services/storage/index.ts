@@ -1,7 +1,7 @@
 /**
  * Storage adapter (§28: infrastructure adapters live in src/services). Signs
  * upload and download URLs, reads the first bytes of an object (MIME
- * sniffing) and removes objects.
+ * sniffing), reads and writes whole objects (data exports) and removes them.
  *
  * Uses the service role: members can't write or read tenant files with their
  * own session (except branding images), so the server does it, and only after
@@ -14,6 +14,9 @@ import { AppError } from "@/lib/errors";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const TENANT_BUCKET = "tenant-files";
+
+/** Data export ZIP files (Task 12.6): private, without policies. */
+export const DATA_EXPORT_BUCKET = "data-exports";
 
 /** Signed download links live this long (short, §21). */
 export const DOWNLOAD_URL_SECONDS = 5 * 60;
@@ -91,4 +94,29 @@ export async function removeObjects(bucket: string, paths: string[]): Promise<vo
   if (paths.length === 0) return;
   const { error } = await getSupabaseAdminClient().storage.from(bucket).remove(paths);
   if (error) throw storageError("removing objects", error);
+}
+
+/** A whole object, or null when there is no such object. Other failures throw. */
+export async function downloadObject(bucket: string, path: string): Promise<Uint8Array | null> {
+  const { data, error } = await getSupabaseAdminClient()
+    .storage.from(bucket)
+    .createSignedUrl(path, 60);
+  if (error || !data) return null;
+  const response = await fetch(data.signedUrl);
+  if (response.status === 404 || response.status === 400) return null;
+  if (!response.ok) throw storageError("downloading an object", `${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** Writes the object, replacing one already at the path. */
+export async function uploadObject(
+  bucket: string,
+  path: string,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<void> {
+  const { error } = await getSupabaseAdminClient()
+    .storage.from(bucket)
+    .upload(path, bytes, { contentType, upsert: true });
+  if (error) throw storageError("uploading an object", error);
 }
