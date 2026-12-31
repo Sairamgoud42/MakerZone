@@ -4,6 +4,7 @@ Who can read and write each table through the API (§13.4 rule 9). Source of tru
 
 - `supabase/tests/database/000_rls_everywhere.test.sql` checks every table, including future ones.
 - `008_rls.test.sql` checks tenant isolation as real users.
+- `101_rls_performance.test.sql` checks the [performance rules](#performance) on every policy, including future ones.
 
 ## Helpers
 
@@ -89,4 +90,23 @@ In the same migration:
 3. Write policies with the helpers above.
 4. Add a row to this file.
 
-`000_rls_everywhere` fails the build if the table has no RLS or no policy, or if it is granted to `anon`.
+`000_rls_everywhere` fails the build if the table has no RLS or no policy, or if it is granted to `anon`. `101_rls_performance` fails it if a policy breaks a rule below.
+
+## Performance
+
+A policy is part of every query on its table, so it must cost about the same for 10 rows as for 10 million. `101_rls_performance` checks these rules on every policy, and lists the offenders:
+
+1. **Helpers run once per statement.** Call `auth.*` and `app_private.*` inside a subquery: `user_id = (select auth.uid())`, `tenant_id in (select app_private.current_user_tenant_ids())`, `(select app_private.is_platform_admin())`. Postgres runs a subquery once (an InitPlan); a bare call runs once per row.
+2. **Helpers can be cached.** Functions in policies are `stable` or `immutable`, never volatile. `app_private` helpers are `security definer` with `set search_path = ''`, so they read memberships without RLS recursion.
+3. **The caller's column is indexed.** A column compared with `(select auth.uid())` leads an index (`tenant_users.user_id`, `profiles.user_id`, …).
+4. **Columns matched against a set are indexed.** `branch_id in (select app_private.branch_ids_with_permission(…))` needs an index that starts with the column, or has it right after `tenant_id`. The app always filters by tenant too.
+5. **One permissive policy per table, role and command.** Postgres ORs permissive policies and evaluates them all, so write one policy with `or`. Exception: `storage.objects` keeps one set per bucket, each limited to its bucket.
+
+The helpers' own lookups use indexes: `tenant_users (user_id, tenant_id) where status = 'active'`, the `user_roles` and `role_permissions` primary keys, and `platform_admins (user_id)`.
+
+**Review (Phase 12B).** Every policy was checked against these rules. Two fixes, in migration `20270121090000_rls_performance`:
+
+- `is_platform_admin()` was called bare in four platform policies (`plans`, `feature_flag_rules`, `platform_settings`, `platform_admins`). It is now wrapped.
+- `notification_preferences` had two SELECT policies (own rows, customers' rows). They are now one, `notification_preferences_select`. Who may read what is unchanged.
+
+The k6 load test (README, "Load tests") measures the result end to end.
