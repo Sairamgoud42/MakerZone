@@ -1,10 +1,18 @@
 /**
- * The invitation email. Plain, accessible HTML plus a text version.
- * Branded templates come with the notification service (Task 3.9).
+ * The invitation email: HTML plus a text version. It comes from the business
+ * (Task 12.5): its name, logo and colour, and its sender name. Without its
+ * branding (the lookup failed) it is MakerZone's plain email.
  */
 import "server-only";
 
-import { escapeHtml, type EmailMessage } from "@/services/email";
+import {
+  emailButton,
+  emailHtml,
+  emailParagraph,
+  escapeHtml,
+  type EmailBrand,
+  type EmailMessage,
+} from "@/services/email";
 
 export interface InvitationEmailData {
   to: string;
@@ -12,32 +20,32 @@ export interface InvitationEmailData {
   inviterName: string;
   acceptUrl: string;
   expiresAt: string;
+  /** The business's branding; null for the plain email. */
+  brand?: (EmailBrand & { name: string; fromName: string }) | null;
 }
 
 export function invitationEmail(data: InvitationEmailData): EmailMessage {
   const expires = new Date(data.expiresAt).toUTCString().replace(" GMT", " UTC");
-  const subject = `${data.inviterName} invited you to ${data.tenantName} on MakerZone`;
-  const tenant = escapeHtml(data.tenantName);
-  const inviter = escapeHtml(data.inviterName);
-  const url = escapeHtml(data.acceptUrl);
+  const brand = data.brand ?? null;
+  const name = brand?.name ?? data.tenantName;
+  const subject = brand
+    ? `${data.inviterName} invited you to join ${name}`
+    : `${data.inviterName} invited you to ${name} on MakerZone`;
+  const heading = brand ? `Join ${name}` : `Join ${name} on MakerZone`;
 
-  const html = `<!doctype html>
-<html lang="en">
-  <body style="margin:0;padding:24px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#111827">
-    <h1 style="font-size:20px;margin:0 0 16px">Join ${tenant} on MakerZone</h1>
-    <p style="margin:0 0 16px">${inviter} invited you to work with ${tenant}.</p>
-    <p style="margin:0 0 24px">
-      <a href="${url}" style="display:inline-block;background:#111827;color:#ffffff;padding:10px 16px;border-radius:6px;text-decoration:none">
-        Accept invitation
-      </a>
-    </p>
-    <p style="margin:0 0 8px;color:#4b5563;font-size:14px">The link works once and expires on ${escapeHtml(expires)}.</p>
-    <p style="margin:0;color:#4b5563;font-size:14px">If you were not expecting this, you can ignore this email.</p>
-  </body>
-</html>`;
+  const html = emailHtml(
+    brand ?? {},
+    `<h1 style="font-size:20px;margin:0 0 16px">${escapeHtml(heading)}</h1>` +
+      emailParagraph(`${data.inviterName} invited you to work with ${name}.`) +
+      emailButton(data.acceptUrl, "Accept invitation", brand ?? {}) +
+      emailParagraph(`The link works once and expires on ${expires}.`, true) +
+      emailParagraph("If you were not expecting this, you can ignore this email.", true),
+  );
 
   const text = [
-    `${data.inviterName} invited you to work with ${data.tenantName} on MakerZone.`,
+    brand
+      ? `${data.inviterName} invited you to work with ${name}.`
+      : `${data.inviterName} invited you to work with ${name} on MakerZone.`,
     "",
     `Accept the invitation: ${data.acceptUrl}`,
     "",
@@ -45,5 +53,5 @@ export function invitationEmail(data: InvitationEmailData): EmailMessage {
     "If you were not expecting this, you can ignore this email.",
   ].join("\n");
 
-  return { to: data.to, subject, html, text, tag: "invitation" };
+  return { to: data.to, subject, html, text, tag: "invitation", fromName: brand?.fromName };
 }

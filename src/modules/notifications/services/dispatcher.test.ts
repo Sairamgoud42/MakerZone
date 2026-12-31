@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { logger } from "@/lib/logger";
+import { findSiteBySlug } from "@/modules/tenants/server";
 import { sendEmail } from "@/services/email";
 import { MessagingProviderError, sendSms, sendWhatsApp } from "@/services/messaging";
 
@@ -9,6 +10,13 @@ import { dispatchNotifications, siteUrl } from "./dispatcher";
 const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => ({ rpc }) }));
 vi.mock("@/services/email", () => ({ sendEmail: vi.fn() }));
+vi.mock("@/modules/tenants/server", () => ({
+  findSiteBySlug: vi.fn(),
+  emailLogoUrl: (site: { slug: string; logoVersion: string | null }) =>
+    site.logoVersion
+      ? `https://app.test/api/branding/${site.slug}/logo?v=${site.logoVersion}`
+      : null,
+}));
 vi.mock("@/services/messaging", async () => ({
   ...(await vi.importActual<typeof import("@/services/messaging/types")>(
     "@/services/messaging/types",
@@ -260,6 +268,32 @@ describe("dispatchNotifications", () => {
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ text: `Rate it: ${siteUrl("glow")}/feedback/abc` }),
     );
+  });
+
+  it("shows the business's logo when it has one (Task 12.5)", async () => {
+    vi.mocked(findSiteBySlug).mockResolvedValue({
+      slug: "glow",
+      logoVersion: "0123456789ab",
+    } as Awaited<ReturnType<typeof findSiteBySlug>>);
+    respond([
+      { ...base, id: "n-1", channel: "email", branding: { ...base.branding, slug: "glow" } },
+    ]);
+    vi.mocked(sendEmail).mockResolvedValue({ id: "em_1" });
+    await dispatchNotifications();
+    expect(findSiteBySlug).toHaveBeenCalledWith("glow");
+    expect(vi.mocked(sendEmail).mock.calls[0][0].html).toContain(
+      '<img src="https://app.test/api/branding/glow/logo?v=0123456789ab"',
+    );
+  });
+
+  it("still sends when the logo can't be looked up", async () => {
+    vi.mocked(findSiteBySlug).mockRejectedValue(new Error("db down"));
+    respond([
+      { ...base, id: "n-1", channel: "email", branding: { ...base.branding, slug: "glow" } },
+    ]);
+    vi.mocked(sendEmail).mockResolvedValue({ id: "em_1" });
+    await expect(dispatchNotifications()).resolves.toMatchObject({ sent: 1 });
+    expect(vi.mocked(sendEmail).mock.calls[0][0].html).not.toContain("<img");
   });
 
   it("does nothing when nothing is due", async () => {

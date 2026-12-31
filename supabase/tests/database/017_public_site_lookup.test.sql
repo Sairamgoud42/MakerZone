@@ -32,7 +32,8 @@ set local role anon;
 select is(
   public.public_site_by_slug('Site-One') - 'tenant_id',
   jsonb_build_object('slug', 'site-one', 'display_name', 'Glow Salon', 'business_type', 'salon',
-    'primary_colour', '#e11d48', 'theme', 'system', 'primary_hostname', 'www.glowsalon.com'),
+    'primary_colour', '#e11d48', 'theme', 'system', 'primary_hostname', 'www.glowsalon.com',
+    'logo_version', null, 'favicon_version', null),
   'an active business is found by slug, with public fields only');
 select ok(
   not (public.public_site_by_slug('site-one') ?| array['legal_name', 'owner_user_id', 'pan', 'email', 'phone']),

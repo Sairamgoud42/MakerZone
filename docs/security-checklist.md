@@ -27,6 +27,7 @@ This checklist goes through the controls in requirements §26.1 one by one. For 
 | [Encryption](#encryption)                               | Done (MVP) | TLS and Supabase at-rest encryption, HSTS. Field-level encryption is ENT.                                                                     |
 | [Least privilege](#least-privilege)                     | Done       | RLS everywhere, no anon grants, checked by pgTAP.                                                                                             |
 | [Custom domains](#custom-domains)                       | Done       | TXT proof, first business to verify wins, re-checked every 6 hours; only working domains are served; the hosting token stays server-side.     |
+| [White label](#white-label)                             | Done       | Branding only for a business's own team in auth emails; signed Send Email Hook; images served without paths; no tenant HTML.                  |
 | [Webhook security](#webhook-security)                   | Partial    | Razorpay: HMAC on the raw body, stored once per event, replays limited. Messaging webhooks come with SMS/WhatsApp.                            |
 | [Dependency security](#dependency-security)             | Done       | Dependabot, `pnpm audit` in CI, an override for one advisory.                                                                                 |
 | [Security testing](#security-testing)                   | Partial    | Isolation and authorization tests in CI, plus security E2E. ZAP baseline and pentest are open.                                                |
@@ -208,6 +209,17 @@ Task 12.4 lets a business serve its site on its own domain. What keeps that safe
 - **Hosting token:** `DOMAINS_VERCEL_TOKEN` is server-only (env schema) and only sent to `api.vercel.com`. Vercel's error text is logged, not shown to businesses.
 - **Who:** only `business_admin.settings.manage` (owners and admins) changes a business's domains, checked by the guard and again in the database; the job's functions (`claim_domain_checks`, `record_domain_check`) are service-role only, and `/api/internal/domains/check` needs `CRON_SECRET`. Every change is audited.
 - **CAPTCHA:** the booking portal's Turnstile widget only works on the hostnames added to it, so each business's domain must be added there too (see the [deploy runbook](runbooks/deploy.md)).
+
+## White label
+
+Task 12.5 shows a business's branding on its site, its team sign-in page, its invitations and its auth emails. What keeps that safe:
+
+- **Auth emails go out signed in:** Supabase calls `POST /api/hooks/auth/send-email` with a Standard Webhooks signature (HMAC-SHA256 of `<id>.<timestamp>.<raw body>` with `SUPABASE_AUTH_EMAIL_HOOK_SECRET`), checked in constant time on the raw body before it is parsed; more than 5 minutes off is refused (a replay). A bad signature gets 401 and nothing is sent. Bodies over 64 KB are refused unread. Without the secret the route answers 404. The same verifier checks Resend's (Svix) delivery reports.
+- **No branded phishing:** anyone can ask for a password reset naming any business (`?business=` rides in the link). The hook brands the email only when the person it goes to is an active or invited member of that active business (`auth_email_branding`, service role only); everyone else gets MakerZone's. The business never chooses the text, the link or the recipient: Supabase does.
+- **Links unchanged:** the email's link is Supabase's own verify link with Supabase's `redirect_to` (already on its allow-list), so the hook can't send anyone elsewhere; the sign-in after a click is the same as before. Tokens and addresses are not logged.
+- **Images:** `GET /api/branding/{slug}/{kind}` serves only an active business's current logo or favicon (PNG, JPEG, WebP or ICO, checked at upload; never SVG), with its stored type and `nosniff`. The address names a version (an md5 prefix of the file's id), never a storage path; the bucket stays private and `branding_image` is service-role only.
+- **No tenant markup:** names, colours and logo URLs go into emails escaped (`src/services/email/html.ts`); a colour that isn't `#rrggbb` falls back to the default and a logo URL must be http(s). Pages show the logo as an `<img>` from our own host (CSP `img-src 'self'`).
+- **Team sign-in:** `?business=` only changes the page's look after the slug is checked (`slugSchema`) and found. After signing in, the business opens only if the person is a member of it (the usual workspace list); the session stays on the app host.
 
 ## Webhook security
 

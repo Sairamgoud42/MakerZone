@@ -32,6 +32,9 @@ export interface PublicSite {
   theme: "light" | "dark" | "system";
   /** The business's primary custom domain, if it has one (for canonical links). */
   primaryHostname: string | null;
+  /** Names the current logo / favicon (Task 12.5): brandingImagePath(); null without one. */
+  logoVersion: string | null;
+  faviconVersion: string | null;
 }
 
 export type HostContext =
@@ -47,6 +50,9 @@ const siteSchema = z
     primary_colour: z.string().nullable(),
     theme: z.enum(["light", "dark", "system"]),
     primary_hostname: z.string().nullable(),
+    // Optional: a database without migration 20270116090000 still resolves sites.
+    logo_version: z.string().nullish(),
+    favicon_version: z.string().nullish(),
   })
   .transform((s): PublicSite => ({
     tenantId: s.tenant_id,
@@ -56,6 +62,8 @@ const siteSchema = z
     primaryColour: s.primary_colour,
     theme: s.theme,
     primaryHostname: s.primary_hostname,
+    logoVersion: s.logo_version ?? null,
+    faviconVersion: s.favicon_version ?? null,
   }));
 
 let hostConfig: HostConfig | undefined;

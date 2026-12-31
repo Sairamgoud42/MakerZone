@@ -19,6 +19,7 @@ import type { Database } from "@/types/database";
 
 import { invitationEmail } from "../emails/invitation-email";
 import type { CreateInvitationInput, InvitationStatus } from "../validations";
+import { emailLogoUrl, getEmailBranding } from "./branding";
 
 type Client = SupabaseClient<Database>;
 
@@ -88,6 +89,24 @@ interface InvitationDetails {
 const acceptUrl = (token: string) =>
   `${publicEnv.NEXT_PUBLIC_APP_URL}/invitations/accept#token=${token}`;
 
+/** The business's branding for the email (Task 12.5); the plain email without it. */
+async function brandOf(tenantId: string) {
+  try {
+    const branding = await getEmailBranding(tenantId);
+    return (
+      branding && {
+        name: branding.name,
+        colour: branding.primaryColour,
+        logoUrl: emailLogoUrl(branding),
+        fromName: branding.emailFromName,
+      }
+    );
+  } catch (err) {
+    logger.warn("invitation email without branding", { tenant_id: tenantId, err });
+    return null;
+  }
+}
+
 async function deliver(details: InvitationDetails, token: string): Promise<boolean> {
   try {
     await sendEmail(
@@ -97,6 +116,7 @@ async function deliver(details: InvitationDetails, token: string): Promise<boole
         inviterName: details.inviter_name,
         acceptUrl: acceptUrl(token),
         expiresAt: details.expires_at,
+        brand: await brandOf(details.tenant_id),
       }),
     );
     return true;

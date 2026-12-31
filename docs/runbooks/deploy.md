@@ -45,6 +45,7 @@ In this order. Each step is done once.
    - password policy;
    - email confirmation;
    - custom SMTP through Resend (without it, Supabase sends only a few emails an hour);
+   - once the app is deployed, the [Send Email Hook](#branded-auth-emails-send-email-hook), so auth emails come from businesses to their teams;
    - TOTP MFA;
    - the rate limits.
 3. **Vercel:**
@@ -58,6 +59,7 @@ In this order. Each step is done once.
    - Domains: `app.<domain>`, `admin.<domain>` and `*.<domain>`.
    - Before businesses add their own domains (Task 12.4): `DOMAINS_VERCEL_TOKEN`, a Vercel access token scoped to the team that owns the production project, and `DOMAINS_VERCEL_PROJECT_ID`, that project's id (`prj_…`); for a team project also `DOMAINS_VERCEL_TEAM_ID` (`team_…`). The app adds and removes businesses' domains on the project with them. Without them, domains are verified but wait to be connected. Once set, add a test domain you control on staging (its own project and token) and check it reaches **Working**: the TXT record, the CNAME Vercel recommends, then HTTPS. Pro allows unlimited custom domains per project.
    - The Release workflow refuses to run until every one of these variables is set.
+   - Once the app is out, for the [Send Email Hook](#branded-auth-emails-send-email-hook): `SUPABASE_AUTH_EMAIL_HOOK_SECRET` (optional; the release doesn't check it).
    - Not needed until businesses pay for themselves (Phase 9; until then Super Admin assigns plans): `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. In Razorpay (after its KYC), use the live key pair, and add a webhook to `https://app.<domain>/api/webhooks/razorpay` with a secret of your own and the subscription and payment events. The app acts on `subscription.charged`, `authenticated`, `pending`, `halted`, `cancelled` and `completed`; the rest are stored and ignored. Previews and staging use the test-mode pair and a test-mode webhook.
      - The Content-Security-Policy allows Razorpay Checkout everywhere (Task 10.6: customers pay booking deposits into businesses' own Razorpay accounts, whether or not the platform's keys are set).
      - Before going live, pay once in test mode on staging from **Settings → Subscription**, with the browser console open. Check that the CSP blocks nothing, that the webhook arrives (`webhook_events` row `processed`), and that the plan shows as active. Razorpay doesn't publish the origins Checkout needs, so this is the check.
@@ -106,6 +108,22 @@ In this order. Each step is done once.
     2. Book an appointment and bill it.
     3. Confirm the emails arrive.
     4. Close the test business in Super Admin.
+
+## Branded auth emails (Send Email Hook)
+
+Task 12.5. Supabase hands each auth email (sign-up, password reset, email change, security notices) to the app, which sends it through Resend: in a business's branding when it goes to that business's team, else MakerZone's. Until this is on, Supabase sends its own emails, unbranded. Once per Supabase project (production, then staging with its own secret):
+
+1. Deploy a release with Task 12.5 first: the hook's URL must answer before Supabase calls it.
+2. Supabase dashboard → **Authentication → Hooks → Send Email** → **HTTPS**:
+   - URL: `https://app.<domain>/api/hooks/auth/send-email`;
+   - **Generate secret**, and copy it (`v1,whsec_…`).
+3. Vercel → production environment variables: `SUPABASE_AUTH_EMAIL_HOOK_SECRET` = that secret. Redeploy (the release workflow, or Vercel's redeploy of the current production deployment).
+4. Turn the hook on in Supabase.
+5. Check: on `app.<domain>/login?business=<a test business's slug>`, **Forgot password?** with the owner's address. The email comes from the business's sender name with its logo; the link signs in and opens **Choose a new password**. The same with an address outside the business comes as MakerZone's. Vercel's logs show "auth email sent" with `branded`.
+
+- **While it is on,** Supabase's SMTP settings are not used: Resend (`RESEND_API_KEY`, `EMAIL_FROM`) sends every auth email. Supabase's email rate limit still applies.
+- **If the app is down,** auth emails fail (Supabase gives the hook 5 seconds and doesn't retry a 500). To fall back, turn the hook off in Supabase: its own SMTP sends again at once.
+- **Rotating the secret:** generate a new one in Supabase, set `SUPABASE_AUTH_EMAIL_HOOK_SECRET` to `<new>|<old>` and redeploy, save the new one in Supabase, then drop the old one from the variable.
 
 ## Releasing
 

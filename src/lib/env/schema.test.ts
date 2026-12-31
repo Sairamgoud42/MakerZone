@@ -92,6 +92,19 @@ describe("validateEnv", () => {
     ).toThrow(/DOMAINS_VERCEL_PROJECT_ID/);
   });
 
+  it("checks the Send Email Hook's secret (Task 12.5)", () => {
+    const one = "v1,whsec_dGhlIHNlbmQgZW1haWwgaG9vayBrZXk=";
+    expect(() => validateEnv({ ...valid, SUPABASE_AUTH_EMAIL_HOOK_SECRET: one })).not.toThrow();
+    expect(() =>
+      validateEnv({ ...valid, SUPABASE_AUTH_EMAIL_HOOK_SECRET: `${one}|v1,whsec_b2xkZXI=` }),
+    ).not.toThrow();
+    for (const bad of ["whsec_dGhl", "v1,whsec_", "secret"]) {
+      expect(() => validateEnv({ ...valid, SUPABASE_AUTH_EMAIL_HOOK_SECRET: bad })).toThrow(
+        /SUPABASE_AUTH_EMAIL_HOOK_SECRET/,
+      );
+    }
+  });
+
   it("checks the delivery-report webhooks' secrets", () => {
     const meta = {
       WHATSAPP_APP_SECRET: "0123456789abcdef0123456789abcdef",

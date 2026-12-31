@@ -5,17 +5,26 @@
  * remove_branding_file, which check business_admin.settings.update and audit.
  *
  * The images live in the private tenant-files bucket, so they are shown
- * through short-lived signed URLs made here.
+ * through short-lived signed URLs made here. Customers, emails and the team
+ * sign-in page get them from /api/branding (Task 12.5), with the service role.
  */
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
+import { publicEnv } from "@/lib/env/public";
 import { AppError } from "@/lib/errors";
+import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { toAppErrorFromDatabase, type DatabaseErrorOptions } from "@/lib/supabase/errors";
 import type { Database } from "@/types/database";
 
-import { BRANDING_BUCKET, type BrandingFileKind, type BrandingSettingsInput } from "../branding";
+import {
+  BRANDING_BUCKET,
+  brandingImagePath,
+  type BrandingFileKind,
+  type BrandingSettingsInput,
+} from "../branding";
 
 type Client = SupabaseClient<Database>;
 
@@ -187,4 +196,89 @@ export async function removeBrandingFile(
     p_kind: kind,
   });
   if (error) throw brandingError(error);
+}
+
+// ── White label (Task 12.5): the service role, for public images and auth emails ──
+
+const imageSchema = z.object({ path: z.string(), mime: z.string(), version: z.string() });
+
+export interface PublicBrandingImage {
+  data: Uint8Array;
+  mime: string;
+  /** The current version: brandingImagePath() with it is cached long. */
+  version: string;
+}
+
+/**
+ * An active business's logo or favicon, for GET /api/branding/{slug}/{kind}.
+ * Null without one (or a business that isn't active).
+ */
+export async function readPublicBrandingImage(
+  slug: string,
+  kind: BrandingFileKind,
+): Promise<PublicBrandingImage | null> {
+  const admin = getSupabaseAdminClient();
+  const { data, error } = await admin.rpc("branding_image", { p_slug: slug, p_kind: kind });
+  if (error) throw brandingError(error);
+  if (data === null) return null;
+  const image = imageSchema.parse(data);
+  const file = await downloadBrandingImage(admin, image);
+  return file ? { ...file, version: image.version } : null;
+}
+
+const emailBrandingSchema = z
+  .object({
+    tenant_id: z.string(),
+    slug: z.string(),
+    name: z.string(),
+    email_from_name: z.string(),
+    primary_colour: z.string().nullable(),
+    logo_version: z.string().nullable(),
+  })
+  .transform((b) => ({
+    tenantId: b.tenant_id,
+    slug: b.slug,
+    name: b.name,
+    emailFromName: b.email_from_name,
+    primaryColour: b.primary_colour,
+    logoVersion: b.logo_version,
+  }));
+/** A business's branding on the emails we send for it: invitations, auth emails. */
+export type EmailBranding = z.output<typeof emailBrandingSchema>;
+
+/** An active business's email branding, for its team invitations; null otherwise. */
+export async function getEmailBranding(tenantId: string): Promise<EmailBranding | null> {
+  const { data, error } = await getSupabaseAdminClient().rpc("email_branding", {
+    p_tenant_id: tenantId,
+  });
+  if (error) throw brandingError(error);
+  return data === null ? null : emailBrandingSchema.parse(data);
+}
+
+/**
+ * The business's branding for an auth email to this user, or null: only for
+ * its own (active or invited) team, and while the business is active. Anyone
+ * may start a password reset naming any business, so nobody else's email
+ * wears its branding.
+ */
+export async function getAuthEmailBranding(
+  slug: string,
+  userId: string,
+): Promise<EmailBranding | null> {
+  const { data, error } = await getSupabaseAdminClient().rpc("auth_email_branding", {
+    p_slug: slug,
+    p_user_id: userId,
+  });
+  if (error) throw brandingError(error);
+  return data === null ? null : emailBrandingSchema.parse(data);
+}
+
+/** The logo's absolute URL, for emails; null without one. */
+export function emailLogoUrl(branding: {
+  slug: string;
+  logoVersion: string | null;
+}): string | null {
+  return branding.logoVersion
+    ? `${publicEnv.NEXT_PUBLIC_APP_URL}${brandingImagePath(branding.slug, "logo", branding.logoVersion)}`
+    : null;
 }

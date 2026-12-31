@@ -21,6 +21,7 @@ export {
 export {
   listWorkspaces,
   loadWorkspaceContext,
+  preferWorkspace,
   readActiveContextCookies,
   switchActiveContext,
   writeActiveContextCookies,
@@ -46,12 +47,18 @@ export { switchModule, type ModuleToggled } from "./services/modules";
 export { getSubscriptionOverview, type SubscriptionOverview } from "./services/subscription";
 export {
   downloadBrandingImage,
+  emailLogoUrl,
+  getAuthEmailBranding,
   getBranding,
+  getEmailBranding,
+  readPublicBrandingImage,
   removeBrandingFile,
   setBrandingFile,
   updateBrandingSettings,
   type Branding,
   type BrandingImage,
+  type EmailBranding,
+  type PublicBrandingImage,
 } from "./services/branding";
 export {
   getBusinessSettings,

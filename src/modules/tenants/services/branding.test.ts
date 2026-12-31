@@ -6,11 +6,21 @@ import type { Database } from "@/types/database";
 
 import {
   downloadBrandingImage,
+  emailLogoUrl,
+  getAuthEmailBranding,
   getBranding,
+  getEmailBranding,
+  readPublicBrandingImage,
   removeBrandingFile,
   setBrandingFile,
   updateBrandingSettings,
 } from "./branding";
+
+const admin = vi.hoisted(() => ({ client: null as unknown }));
+vi.mock("@/lib/supabase/admin", () => ({ getSupabaseAdminClient: () => admin.client }));
+vi.mock("@/lib/env/public", () => ({
+  publicEnv: { NEXT_PUBLIC_APP_URL: "https://app.makerzone.in" },
+}));
 
 const brandingRow = {
   app_name: "Glow",
@@ -189,5 +199,81 @@ describe("writes", () => {
     await expect(removeBrandingFile(c.client, "t-1", "favicon")).rejects.toSatisfy(
       (error: unknown) => isAppError(error) && error.code === expected,
     );
+  });
+});
+
+// ── White label (Task 12.5) ─────────────────────────────────────────────────
+
+const emailRow = {
+  tenant_id: "t-1",
+  slug: "glow",
+  name: "Glow",
+  email_from_name: "Glow Studio",
+  primary_colour: "#e11d48",
+  logo_version: "0123456789ab",
+};
+const emailBranding = {
+  tenantId: "t-1",
+  slug: "glow",
+  name: "Glow",
+  emailFromName: "Glow Studio",
+  primaryColour: "#e11d48",
+  logoVersion: "0123456789ab",
+};
+
+describe("readPublicBrandingImage", () => {
+  it("streams the current image of an active business, with its version", async () => {
+    const c = client({
+      rpc: {
+        data: { path: logoFile.path, mime: "image/png", version: "0123456789ab" },
+        error: null,
+      },
+    });
+    admin.client = c.client;
+    const image = await readPublicBrandingImage("glow", "logo");
+    expect(c.rpc).toHaveBeenCalledWith("branding_image", { p_slug: "glow", p_kind: "logo" });
+    expect(c.download).toHaveBeenCalledWith(logoFile.path);
+    expect(image).toEqual({
+      data: new Uint8Array([137, 80, 78, 71]),
+      mime: "image/png",
+      version: "0123456789ab",
+    });
+  });
+
+  it("is null without an image, or when storage has lost it", async () => {
+    admin.client = client().client;
+    await expect(readPublicBrandingImage("glow", "favicon")).resolves.toBeNull();
+    admin.client = client({
+      rpc: { data: { path: logoFile.path, mime: "image/png", version: "v" }, error: null },
+      download: { data: null, error: { message: "Object not found" } },
+    }).client;
+    await expect(readPublicBrandingImage("glow", "logo")).resolves.toBeNull();
+  });
+});
+
+describe("getEmailBranding / getAuthEmailBranding", () => {
+  it("reads a business's email branding", async () => {
+    const c = client({ rpc: { data: emailRow, error: null } });
+    admin.client = c.client;
+    await expect(getEmailBranding("t-1")).resolves.toEqual(emailBranding);
+    expect(c.rpc).toHaveBeenCalledWith("email_branding", { p_tenant_id: "t-1" });
+  });
+
+  it("reads it for an auth email only through the membership check", async () => {
+    const c = client({ rpc: { data: emailRow, error: null } });
+    admin.client = c.client;
+    await expect(getAuthEmailBranding("glow", "u-1")).resolves.toEqual(emailBranding);
+    expect(c.rpc).toHaveBeenCalledWith("auth_email_branding", { p_slug: "glow", p_user_id: "u-1" });
+    admin.client = client().client;
+    await expect(getAuthEmailBranding("glow", "u-2")).resolves.toBeNull();
+  });
+});
+
+describe("emailLogoUrl", () => {
+  it("is the logo's absolute address, or null without one", () => {
+    expect(emailLogoUrl(emailBranding)).toBe(
+      "https://app.makerzone.in/api/branding/glow/logo?v=0123456789ab",
+    );
+    expect(emailLogoUrl({ slug: "glow", logoVersion: null })).toBeNull();
   });
 });

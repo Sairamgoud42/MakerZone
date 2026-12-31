@@ -6,6 +6,7 @@
  * render as empty text. HTML email output escapes every value; there is no
  * way for a template or payload to inject markup (§18.3: no custom HTML).
  */
+import { emailHtml } from "@/services/email/html";
 
 export interface Template {
   subject: string;
@@ -15,6 +16,8 @@ export interface Template {
 export interface Branding {
   businessName?: string | null;
   primaryColour?: string | null;
+  /** The logo's absolute URL (Task 12.5), shown above the name. */
+  logoUrl?: string | null;
 }
 
 export type Variables = Readonly<Record<string, unknown>>;
@@ -39,7 +42,6 @@ function escapeHtml(value: string): string {
 }
 
 const URL_PATTERN = /\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g;
-const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Escaped text with http(s) links made clickable. */
 function linkify(text: string): string {
@@ -69,22 +71,14 @@ export function renderEmail(
     .replace(/[\r\n]+/g, " ")
     .trim();
   const text = renderText(template.body, variables);
-  const colour =
-    branding.primaryColour && HEX.test(branding.primaryColour) ? branding.primaryColour : "#111827";
   const paragraphs = text
     .split(/\n{2,}/)
     .map((p) => `<p style="margin:0 0 16px">${linkify(p).replaceAll("\n", "<br>")}</p>`)
     .join("");
-  const heading = branding.businessName
-    ? `<div style="border-bottom:3px solid ${colour};padding-bottom:12px;margin-bottom:20px;font-weight:600;font-size:18px">${escapeHtml(branding.businessName)}</div>`
-    : "";
-
-  const html =
-    `<!doctype html><html><body style="margin:0;background:#f6f7f9">` +
-    `<div style="max-width:560px;margin:0 auto;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.5;color:#111827;background:#ffffff">` +
-    heading +
-    paragraphs +
-    `</div></body></html>`;
+  const html = emailHtml(
+    { name: branding.businessName, colour: branding.primaryColour, logoUrl: branding.logoUrl },
+    paragraphs,
+  );
   return { subject, text, html };
 }
 

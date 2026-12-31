@@ -5,6 +5,7 @@ import type { Database } from "@/types/database";
 
 import {
   listWorkspaces,
+  preferWorkspace,
   readActiveContextCookies,
   switchActiveContext,
   writeActiveContextCookies,
@@ -49,6 +50,8 @@ const client = (data: unknown, error: unknown = null) =>
 
 beforeEach(() => {
   store.values.clear();
+  store.set.mockClear();
+  store.delete.mockClear();
 });
 
 describe("listWorkspaces", () => {
@@ -120,5 +123,35 @@ describe("active context cookies", () => {
   it("drops the branch cookie when there is no branch", async () => {
     await writeActiveContextCookies({ tenantId: T1, branchId: null });
     expect(store.delete).toHaveBeenCalledWith("mz_branch");
+  });
+});
+
+describe("preferWorkspace (a business's team sign-in, Task 12.5)", () => {
+  const T2 = "7f1c1a52-6b7e-4d61-9a43-2f0c4d1c9b11";
+
+  it("opens the business, at its default branch, for someone who works there", async () => {
+    store.values.set("mz_tenant", T2);
+    await preferWorkspace(client([row, { ...row, tenant_id: T2, slug: "other" }]), T1);
+    expect(store.set).toHaveBeenCalledWith("mz_tenant", T1, expect.anything());
+    expect(store.set).toHaveBeenCalledWith("mz_branch", B1, expect.anything());
+  });
+
+  it("keeps the remembered choice for anyone else", async () => {
+    store.values.set("mz_tenant", T2);
+    await preferWorkspace(client([{ ...row, tenant_id: T2 }]), T1);
+    expect(store.set).not.toHaveBeenCalled();
+  });
+
+  it("keeps a suspended business closed", async () => {
+    await preferWorkspace(client([{ ...row, tenant_status: "suspended" }]), T1);
+    expect(store.set).not.toHaveBeenCalled();
+  });
+
+  it("leaves the branch alone when the business is already the open one", async () => {
+    store.values.set("mz_tenant", T1).set("mz_branch", B2);
+    const c = client([row]);
+    await preferWorkspace(c, T1);
+    expect(store.set).not.toHaveBeenCalled();
+    expect(c.rpc).not.toHaveBeenCalled();
   });
 });

@@ -1,16 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { BusinessMark } from "@/components/shared/business-mark";
 import { Skeleton } from "@/components/ui/skeleton";
 import { brandStyle } from "@/lib/theme/brand";
 import { cn } from "@/lib/utils";
 
 interface Site {
+  slug: string;
   displayName: string;
   primaryColour: string | null;
+  logoVersion: string | null;
 }
 
-/** A page of a business's own site: its name on top, in its colour, then the page. */
+/** A page of a business's own site: its logo and name on top, in its colour, then the page. */
 export function SiteShell({
   site,
   title,
@@ -33,7 +36,7 @@ export function SiteShell({
             href="/"
             className="flex min-w-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <SiteInitial name={site.displayName} />
+            <BusinessMark business={site} />
             <span className="truncate font-heading font-semibold tracking-tight">
               {site.displayName}
             </span>
@@ -48,21 +51,6 @@ export function SiteShell({
         {children}
       </main>
     </div>
-  );
-}
-
-/** The business's first letter in its colour, where it has no logo to show. */
-export function SiteInitial({ name, large = false }: { name: string; large?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex shrink-0 items-center justify-center bg-primary font-heading font-semibold text-primary-foreground",
-        large ? "size-14 rounded-2xl text-2xl" : "size-7 rounded-lg text-sm",
-      )}
-    >
-      {Array.from(name.trim())[0]?.toUpperCase()}
-    </span>
   );
 }
 

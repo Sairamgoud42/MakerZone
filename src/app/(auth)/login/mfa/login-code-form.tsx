@@ -14,7 +14,16 @@ import { totpCodeSchema } from "@/modules/auth";
 import { verifyLoginCodeAction } from "../../actions";
 
 /** The 6-digit code from the member's authenticator (Task 11.9). */
-export function LoginCodeForm({ factorId, next }: { factorId: string; next: string }) {
+export function LoginCodeForm({
+  factorId,
+  next,
+  business,
+}: {
+  factorId: string;
+  next: string;
+  /** From a business's team sign-in (Task 12.5): its slug, already checked. */
+  business?: string;
+}) {
   const [pending, startTransition] = useTransition();
   const form = useForm<z.input<typeof totpCodeSchema>, unknown, z.output<typeof totpCodeSchema>>({
     resolver: zodResolver(totpCodeSchema),
@@ -24,7 +33,7 @@ export function LoginCodeForm({ factorId, next }: { factorId: string; next: stri
 
   const onSubmit = form.handleSubmit((values) =>
     startTransition(async () => {
-      const result = await verifyLoginCodeAction(values, next);
+      const result = await verifyLoginCodeAction(values, next, business);
       if (!result.ok) applyActionError(form, result.error);
     }),
   );

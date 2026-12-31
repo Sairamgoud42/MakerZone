@@ -9,13 +9,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { BusinessMark } from "@/components/shared/business-mark";
 import { Button } from "@/components/ui/button";
 import { requestMetaFromHeaders } from "@/lib/http/request-meta";
 import { brandStyle } from "@/lib/theme/brand";
 import { getPortalBusiness } from "@/modules/appointments/server";
 import { findSiteBySlug } from "@/modules/tenants/server";
 
-import { SiteInitial, SiteSkeleton } from "./_components/site-shell";
+import { SiteSkeleton } from "./_components/site-shell";
 
 async function Site({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -36,7 +37,7 @@ async function Site({ params }: { params: Promise<{ slug: string }> }) {
       style={brandStyle(site.primaryColour)}
       className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-4 px-6 py-16 text-center"
     >
-      <SiteInitial name={site.displayName} large />
+      <BusinessMark business={site} large />
       <h1 className="font-heading text-3xl font-semibold tracking-tight" data-testid="site-name">
         {site.displayName}
       </h1>

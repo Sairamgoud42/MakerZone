@@ -711,6 +711,8 @@ Where each case in the plan's payment webhook tests (§30) is covered. Nothing c
 
 SVG is refused because it can carry script; branding never takes custom HTML, CSS or JS (§18.3). Storage objects for soft-deleted files are removed by the cleanup job (§24).
 
+Where the branding shows (the site, the team sign-in, invitations and auth emails): [White label](#white-label-task-125).
+
 ## Customers
 
 One `customers` table per business (FR-CORE-01), shared by appointments, billing, CRM and the store. Code: `src/modules/customers` (part of the `core` registry module). Pages: `/customers` (search and list), `/customers/new` and `/customers/{id}`.
@@ -1555,6 +1557,32 @@ A business can use its own domain (such as `book.glowsalon.in`) for its site, be
 - **Locally:** under `next dev` without the Vercel settings, a stand-in connects domains at once, and `.test` domains pass the TXT check. Add `127.0.0.1 book.glow.test` to your hosts file, add `book.glow.test` in Settings → Domains, press **Check now**, and open `http://book.glow.test:3000`.
 - **Who:** `business_admin.settings.manage` (owners and admins) adds, removes and checks; anyone with `business_admin.settings.view` sees them. Every change is audited (`domain.added`, `domain.verified`, `domain.activated`, `domain.deactivated`, `domain.primary_set`, `domain.removal_requested`, `domain.removed`, `domain.removed_by_support`).
 - **Tests:** pgTAP `096_custom_domains`; `tests/integration/custom-domains.test.ts`; unit tests for the job's steps, the Vercel adapter (a stand-in `fetch`), the DNS and HTTPS checks and the redirect; component tests for the settings page.
+
+## White label (Task 12.5)
+
+A business's [branding](#branding) shows everywhere its customers and team meet it (§18.3). Code: `src/modules/tenants/branding.ts` (`brandingImagePath`, `teamSignInPath`), `services/branding.ts`, `src/services/email/html.ts` (the email frame), `src/modules/auth/services/auth-emails.ts` and `send-email-hook.ts`; migration `20270116090000`.
+
+| Where                        | What it shows                                                                                                                          |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Its site, booking and portal | the logo (else its first letter) in the header, its colour, its name in browser tabs and its favicon                                   |
+| Team sign-in                 | `app.<platform>/login?business=<slug>`: its logo, name and colour; no sign-up link. Its own `/login` (any of its addresses) leads here |
+| Team invitations             | from its sender name, with its logo, name and colour; no mention of MakerZone                                                          |
+| Notification emails          | the same frame (`renderEmail`), now with the logo                                                                                      |
+| Auth emails                  | password reset, email change and the rest, through the Send Email Hook: in its branding for its own team, else MakerZone's             |
+| Invoice PDFs                 | the logo, colour and footer, as before ([PDF invoices](#pdf-invoices))                                                                 |
+
+| Endpoint                                      | Does                                                                                                                                                                                                                             |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/branding/{slug}/{logo\|favicon}?v=` | the image of an active business, to anyone, on any of our hosts; 404 without one. With the current `v`: cached for a year (`immutable`); otherwise for 5 minutes. `Cross-Origin-Resource-Policy: cross-origin` for email clients |
+| `POST /api/hooks/auth/send-email`             | Supabase's Send Email Hook (Standard Webhooks signature); 200 `{}` once sent, else `{ error: { http_code, message } }`: 401 bad signature, 400 not a payload, 500 not sent. 404 without `SUPABASE_AUTH_EMAIL_HOOK_SECRET`        |
+| `GET <business host>/login`                   | 307 to the team sign-in                                                                                                                                                                                                          |
+
+- **Versions:** the public site (`public_site_by_slug` / `_by_hostname`) carries `logo_version` and `favicon_version`: the first 12 hex characters of the md5 of the file's id. They change with the image and say nothing about where it is stored. `branding_image(slug, kind)` (service role only) gives the path behind them; the images stay in the private bucket and the route streams them.
+- **Team sign-in:** session cookies belong to the app host, so the team signs in there, not on the business's host. After signing in (and after the authenticator code, when there is one) the business opens if the person works there; otherwise their remembered business stays. **Forgot password?** keeps `?business`, and so does the reset link. The top bar keeps the MakerZone mark: the workspace itself is MakerZone's (§18.3 💡).
+- **Auth emails:** Supabase hands each auth email (sign-up, invite, magic link, password reset, email change, re-authentication and the security notices) to the hook, which writes it and sends it through Resend. Links are Supabase's own verify links (`/auth/v1/verify?token=…&type=…&redirect_to=…`), as its default templates make them, so nothing after the click changes. A secure email change is two emails: the current address confirms with `token_hash_new`, the new one with `token_hash` (Supabase's names are the other way round).
+- **Whose branding:** a link that names a business (`&business=<slug>` in its redirect) is branded only when the person it goes to is an active or invited member of that active business (`auth_email_branding`). Anyone can ask for a reset naming any business, so its branding never reaches anyone else. Everything else is MakerZone's.
+- **Turning the hook on** (once per Supabase project): see the [deploy runbook](docs/runbooks/deploy.md#branded-auth-emails-send-email-hook). Without it, Supabase sends its own emails, as before. With it, Supabase's SMTP settings are no longer used, so Resend must be set up (`RESEND_API_KEY`, `EMAIL_FROM`).
+- **Tests:** pgTAP `097_white_label`; `tests/integration/white-label.test.ts` (the image route after an upload, the signed hook branded for the owner only); unit tests for the signature, the emails, the hook, the routes, the invitation and notification emails and the team sign-in.
 
 ## Access guard
 

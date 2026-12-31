@@ -20,7 +20,8 @@ const LINK_ERRORS: Record<string, string> = {
   invalid_link: "That link is not valid. Sign in, or request a new link.",
 };
 
-export function LoginForm() {
+/** `business`: a business's team sign-in (Task 12.5); its slug, already checked. */
+export function LoginForm({ business }: { business?: string }) {
   const searchParams = useSearchParams();
   const next = searchParams.get("next") ?? undefined;
   const linkError = LINK_ERRORS[searchParams.get("error") ?? ""];
@@ -34,7 +35,7 @@ export function LoginForm() {
 
   const onSubmit = form.handleSubmit((values) =>
     startTransition(async () => {
-      const result = await loginAction(values, next);
+      const result = await loginAction(values, next, business);
       if (!result.ok) applyActionError(form, result.error);
     }),
   );
@@ -58,7 +59,11 @@ export function LoginForm() {
       />
       <div className="-mt-2 text-right text-sm">
         <Link
-          href="/forgot-password"
+          href={
+            business
+              ? `/forgot-password?business=${encodeURIComponent(business)}`
+              : "/forgot-password"
+          }
           className="text-muted-foreground underline-offset-4 hover:underline"
         >
           Forgot password?
@@ -67,12 +72,15 @@ export function LoginForm() {
       <Button type="submit" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
-      <p className="text-center text-sm text-muted-foreground">
-        New to MakerZone?{" "}
-        <Link href="/signup" className="text-foreground underline-offset-4 hover:underline">
-          Create an account
-        </Link>
-      </p>
+      {/* A business's team is invited; nobody signs up from its page. */}
+      {!business && (
+        <p className="text-center text-sm text-muted-foreground">
+          New to MakerZone?{" "}
+          <Link href="/signup" className="text-foreground underline-offset-4 hover:underline">
+            Create an account
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

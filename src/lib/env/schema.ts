@@ -185,6 +185,14 @@ export const serverEnvSchema = z.object({
       error: "DOMAINS_VERCEL_TEAM_ID must be the team's id (team_…)",
     }),
   ),
+  // Branded auth emails (Task 12.5): the Send Email Hook's secret (Supabase → Authentication →
+  // Hooks → Send Email → HTTPS, <app>/api/hooks/auth/send-email), "v1,whsec_…". Several,
+  // separated by "|", while it is rotated. Unset: the hook answers 404 (Supabase sends its own).
+  SUPABASE_AUTH_EMAIL_HOOK_SECRET: optionalString(
+    z.string().regex(/^v1,whsec_[A-Za-z0-9+/]+={0,2}(?:\|v1,whsec_[A-Za-z0-9+/]+={0,2})*$/, {
+      error: "SUPABASE_AUTH_EMAIL_HOOK_SECRET must be the hook's secret (v1,whsec_…)",
+    }),
+  ),
   // Set by Vercel: this deployment's hosts (*.vercel.app). Served as the workspace.
   VERCEL_URL: optionalString(z.string()),
   VERCEL_BRANCH_URL: optionalString(z.string()),

@@ -12,10 +12,13 @@ import { FormError } from "@/components/forms/form-error";
 import { FormField } from "@/components/forms/form-field";
 import { Button } from "@/components/ui/button";
 import { forgotPasswordSchema } from "@/modules/auth";
+import { teamSignInPath } from "@/modules/tenants";
 
 import { forgotPasswordAction } from "../actions";
 
-export function ForgotPasswordForm() {
+/** `business`: from a business's team sign-in (Task 12.5); its slug, already checked. */
+export function ForgotPasswordForm({ business }: { business?: string }) {
+  const signIn = business ? teamSignInPath(business) : "/login";
   const [sent, setSent] = useState(false);
   const [pending, startTransition] = useTransition();
   const form = useForm<
@@ -30,7 +33,7 @@ export function ForgotPasswordForm() {
 
   const onSubmit = form.handleSubmit((values) =>
     startTransition(async () => {
-      const result = await forgotPasswordAction(values);
+      const result = await forgotPasswordAction(values, business);
       if (!result.ok) applyActionError(form, result.error);
       else setSent(true);
     }),
@@ -48,7 +51,7 @@ export function ForgotPasswordForm() {
           If an account exists for that address, we sent a link to reset the password. The link
           works once.
         </p>
-        <Link href="/login" className="underline-offset-4 hover:underline">
+        <Link href={signIn} className="underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </div>
@@ -69,7 +72,7 @@ export function ForgotPasswordForm() {
         {pending ? "Sending…" : "Send reset link"}
       </Button>
       <Link
-        href="/login"
+        href={signIn}
         className="text-center text-sm text-muted-foreground underline-offset-4 hover:underline"
       >
         Back to sign in
