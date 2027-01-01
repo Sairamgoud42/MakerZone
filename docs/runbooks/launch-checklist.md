@@ -19,7 +19,7 @@ How to use it:
 | B   | Every API route refuses signed-out, forged-token and other-business callers, with no 5xx and no data shown                                                                                                    | `tests/integration/route-sweep.test.ts` (#142)   | Done   |
 | B   | Load test within NFR-03: p95 for slot search 225 ms (target 500), portal free times 213 ms, calendar 54 ms, invoice 50 ms, payment 33 ms (target 400); 0% errors at about 22 requests a second on a CI runner | `tests/load/api.js`, workflow "Load test" (#143) | Done   |
 | B   | RLS performance review: helpers once per statement, indexed policy columns, one permissive policy per command                                                                                                 | pgTAP `101_rls_performance` (#144)               | Done   |
-| B   | OWASP ZAP baseline of the signed-out pages, weekly, with the guaranteed headers set to FAIL                                                                                                                   | workflow "Security scan (ZAP)" (#145)            | Done   |
+| B   | OWASP ZAP baseline of the signed-out pages, weekly, with the guaranteed headers set to FAIL. Its findings are fixed: `X-Powered-By`, and forms sent as GET (password in the URL) before the page loaded       | workflow "Security scan (ZAP)" (#145)            | Done   |
 | –   | Security E2E: headers, CSP without violations, cross-site POST refused                                                                                                                                        | `tests/e2e/security.spec.ts`                     | Done   |
 
 ## 2. Security (owner: you, with the pentester)
