@@ -1,0 +1,140 @@
+# OWASP ZAP baseline scan (requirements §30 "Security", Phase 12B;
+# docs/security-checklist.md, "Security testing"). A production build on a
+# local Supabase stack, with a made-up business (scripts/load/seed.mts), is
+# spidered and passively scanned: no attacks, nothing sent outside the runner.
+#
+# Scanned, signed out: the platform (home, sign-in, sign-up, legal pages),
+# the help centre, the admin portal's sign-in, and the business's own site
+# with its booking page. .zap/rules.tsv says which findings fail the scan
+# (what the app promises), which are reported for review, and which don't
+# apply. The reports are uploaded as "zap-reports".
+#
+# Weekly, by hand, and on pull requests that change the headers or the rules.
+name: Security scan (ZAP)
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .zap/**
+      - .github/workflows/zap.yml
+      - next.config.ts
+      - src/proxy.ts
+      - src/lib/http/security-headers.ts
+
+concurrency:
+  group: zap-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  baseline:
+    name: ZAP baseline on a local stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Start local Supabase
+        run: pnpm supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      # The build inlines NEXT_PUBLIC_*, so point it at the local stack before building.
+      - name: Point the app at the local stack
+        run: |
+          eval "$(pnpm --silent supabase status -o env)"
+          if [ -z "${PUBLISHABLE_KEY:-}" ] || [ -z "${SECRET_KEY:-}" ]; then
+            echo "::error::supabase status did not report PUBLISHABLE_KEY / SECRET_KEY"
+            exit 1
+          fi
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+          } >> "$GITHUB_ENV"
+
+      - name: Build
+        run: pnpm build
+
+      - name: Start the app
+        run: |
+          nohup pnpm start --port 3000 > "$RUNNER_TEMP/app.log" 2>&1 &
+          for _ in $(seq 60); do
+            curl -fsS http://localhost:3000/api/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "::error::The app did not answer /api/health in 2 minutes."
+          tail -50 "$RUNNER_TEMP/app.log"
+          exit 1
+
+      - name: Seed a made-up business
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/load/seed.mts
+
+      # *.localhost names for the runner and for ZAP's container, which shares
+      # the runner's network and hosts file.
+      - name: Name the hosts
+        run: |
+          site=$(node -p "require('./tests/load/.fixture.json').siteHost.split(':')[0]")
+          echo "127.0.0.1 help.localhost admin.localhost $site" | sudo tee -a /etc/hosts
+          echo "SITE_HOST=$site" >> "$GITHUB_ENV"
+          curl -fsS -o /dev/null "http://$site:3000/book"
+
+      - name: Scan
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap"
+          cp .zap/rules.tsv "$RUNNER_TEMP/zap/"
+          chmod -R a+rwX "$RUNNER_TEMP/zap"
+          status=0
+          for target in \
+            "platform http://localhost:3000" \
+            "help http://help.localhost:3000" \
+            "admin http://admin.localhost:3000" \
+            "site http://$SITE_HOST:3000"; do
+            set -- $target
+            echo "::group::$1 ($2)"
+            # -I: warnings don't fail; FAIL rules (exit 1) and errors (exit 3) do.
+            docker run --rm --network host -v "$RUNNER_TEMP/zap:/zap/wrk:rw" \
+              ghcr.io/zaproxy/zaproxy:stable \
+              zap-baseline.py -t "$2" -c rules.tsv -m 2 -I \
+                -r "$1.html" -J "$1.json" -w "$1.md" || code=$?
+            echo "::endgroup::"
+            if [ "${code:-0}" -ne 0 ]; then
+              echo "::error::ZAP $1: exit ${code} (1: a FAIL rule matched, 3: the scan broke)"
+              status=1
+            fi
+            unset code
+            { echo "## ZAP: $1 ($2)"; cat "$RUNNER_TEMP/zap/$1.md" 2>/dev/null || echo "No report."; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $status
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: zap-reports
+          path: |
+            ${{ runner.temp }}/zap/*.html
+            ${{ runner.temp }}/zap/*.json
+            ${{ runner.temp }}/zap/*.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Stop local Supabase
+        if: always()
+        run: pnpm supabase stop --no-backup

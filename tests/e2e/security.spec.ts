@@ -13,10 +13,12 @@ test.describe("security", () => {
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(headers["x-powered-by"]).toBeUndefined();
 
     const api = await request.get("/api/health");
     expect(api.headers()["x-content-type-options"]).toBe("nosniff");
     expect(api.headers()["content-security-policy"]).toBeUndefined();
+    expect(api.headers()["x-powered-by"]).toBeUndefined();
   });
 
   test("the app runs under its CSP without violations", async ({ page }) => {

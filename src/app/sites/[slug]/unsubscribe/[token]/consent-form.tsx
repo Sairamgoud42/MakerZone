@@ -88,6 +88,7 @@ export function ConsentForm({ token, initial }: { token: string; initial: Consen
       )}
 
       <form
+        method="post"
         aria-label="Your message choices"
         className="flex flex-col gap-3"
         onSubmit={(e) => {
