@@ -28,6 +28,7 @@ import { POST as postAppointment } from "@/app/api/v1/appointments/route";
 import { POST as postCustomerGroup } from "@/app/api/v1/customer-groups/route";
 import { POST as postCustomer } from "@/app/api/v1/customers/route";
 import { GET as listMembers } from "@/app/api/v1/members/route";
+import { POST as postOpeningStock } from "@/app/api/v1/opening-stock/route";
 import { POST as postProductCategory } from "@/app/api/v1/product-categories/route";
 import { POST as postProduct } from "@/app/api/v1/products/route";
 import { POST as postCategory } from "@/app/api/v1/service-categories/route";
@@ -36,6 +37,7 @@ import { POST as postService } from "@/app/api/v1/services/route";
 import { PUT as putSchedule } from "@/app/api/v1/staff/[id]/schedules/route";
 import { POST as postStaff } from "@/app/api/v1/staff/route";
 import { POST as postTaxRate } from "@/app/api/v1/tax-rates/route";
+import { POST as postWarehouse } from "@/app/api/v1/warehouses/route";
 
 import {
   INTEGRATION,
@@ -197,6 +199,9 @@ const BODIES: Record<string, unknown> = {
   "PATCH /api/v1/service-categories/[id]": { name: "Hacked" },
   "PATCH /api/v1/staff/[id]": { displayName: "Hacked" },
   "PATCH /api/v1/tax-rates/[id]": { name: "Hacked" },
+  "PATCH /api/v1/warehouses/[id]": { name: "Hacked", isDefault: true },
+  "PATCH /api/v1/inventory-settings": { allowNegativeStock: true },
+  // "POST /api/v1/opening-stock": set once Glow's warehouse exists.
   "POST /api/v1/appointments/[id]/cancel": { reason: "Hacked" },
 };
 
@@ -229,6 +234,7 @@ const RECORDS = [
   ["product_categories", "productCategory"],
   ["products", "product"],
   ["product_variants", "variant"],
+  ["warehouses", "warehouse"],
 ] as const;
 type Glow = Record<(typeof RECORDS)[number][1], string> & { tenant: string; owner: string };
 
@@ -341,6 +347,22 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
     const variant = (product.json.variants as { id: string }[] | undefined)?.[0];
     if (!variant) throw new Error(`product variants: ${product.text}`);
     glow.variant = variant.id;
+    glow.warehouse = await create(postWarehouse, "/api/v1/warehouses", {
+      branchId: glow.branch,
+      name: `${MARKER} Store`,
+      code: "ZEN",
+    });
+    const counted = await call(postOpeningStock, "/api/v1/opening-stock", {
+      ...as,
+      method: "POST",
+      body: { warehouseId: glow.warehouse, lines: [{ variantId: glow.variant, quantity: "5" }] },
+    });
+    if (counted.status !== 201) throw new Error(`opening stock: ${counted.status} ${counted.text}`);
+    BODIES["POST /api/v1/opening-stock"] = {
+      warehouseId: glow.warehouse,
+      note: "Hacked",
+      lines: [{ variantId: glow.variant, quantity: "1000" }],
+    };
     const members = await call(listMembers, "/api/v1/members", as);
     const owner = (members.json.data as { id: string; userId: string }[] | undefined)?.find(
       (m) => m.userId === asha.id,
@@ -377,6 +399,7 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
         products: glow.product,
         "product-categories": glow.productCategory,
         "product-variants": glow.variant,
+        warehouses: glow.warehouse,
       }[resource ?? ""];
       if (record) return record;
     }

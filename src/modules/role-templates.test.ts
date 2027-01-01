@@ -75,6 +75,27 @@ describe("ROLE_TEMPLATES", () => {
     expect(managing.map((t) => t.key)).toEqual(["owner", "business_admin"]);
   });
 
+  it("let a branch manager run their branch's warehouses, and removing one to the managers above", () => {
+    const holding = (p: string) => ROLE_TEMPLATES.filter((t) => has(t, p)).map((t) => t.key);
+    expect(holding("inventory.warehouse.create")).toEqual([
+      "owner",
+      "business_admin",
+      "branch_manager",
+      "inventory_manager",
+    ]);
+    expect(holding("inventory.warehouse.delete")).toEqual([
+      "owner",
+      "business_admin",
+      "inventory_manager",
+    ]);
+    // Whoever sees stock sees where it is.
+    for (const template of ROLE_TEMPLATES) {
+      if (has(template, "inventory.stock.view")) {
+        expect(has(template, "inventory.warehouse.view"), template.key).toBe(true);
+      }
+    }
+  });
+
   it("keep patients to those who serve them, and removing one to the Owner and Admin", () => {
     const holding = (p: string) => ROLE_TEMPLATES.filter((t) => has(t, p)).map((t) => t.key);
     expect(holding("clinic.patient.view")).toEqual([
@@ -137,10 +158,11 @@ describe("actionsFromLetters", () => {
 });
 
 describe("registry permissions", () => {
-  it("cover every resource row of the §15.2 matrix (30 resources, 115 permissions)", () => {
+  // §15.2 has 30 resources; inventory.warehouse (Task 13.2) makes 31.
+  it("cover every resource row of the §15.2 matrix, and warehouses (31 resources, 119 permissions)", () => {
     const all = Object.values(moduleRegistry).flatMap((m) => m.permissions as readonly string[]);
     const resources = new Set(all.map((p) => p.split(".").slice(0, 2).join(".")));
-    expect(resources.size).toBe(30);
-    expect(all).toHaveLength(115);
+    expect(resources.size).toBe(31);
+    expect(all).toHaveLength(119);
   });
 });

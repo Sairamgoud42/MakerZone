@@ -376,10 +376,16 @@ const registry: Registry = {
     requires: ["platform", "core", "notifications"],
     optional: ["crm", "reporting", "ecommerce"],
     permissions: permissionsOf("inventory", {
+      warehouse: "VCUD", // warehouses, branch-wise (FR-INV-02)
       stock: "VCE", // stock / inventory transactions
       stock_adjustment: "VCA",
       purchase_order: "VCUDEA", // purchase orders / suppliers
     }),
+    navTitle: "Inventory",
+    nav: [
+      { label: "Stock", href: "/stock", permission: "inventory.stock.view" },
+      { label: "Warehouses", href: "/warehouses", permission: "inventory.warehouse.view" },
+    ],
   }),
   ecommerce: mod("ecommerce", {
     name: "E-commerce + Online Store",

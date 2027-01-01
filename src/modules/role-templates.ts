@@ -86,6 +86,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "core.discount": "A",
       "crm.note": "VCUD",
       "core.product": "VCUDEM",
+      "inventory.warehouse": "VCUD",
       "inventory.stock": "VCE", // §15.2 says VE; C added so the owner holds everything other roles get
       "inventory.stock_adjustment": "VCA",
       "inventory.purchase_order": "VCUDEA",
@@ -124,6 +125,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "core.discount": "A",
       "crm.note": "VCUD",
       "core.product": "VCUDE",
+      "inventory.warehouse": "VCUD",
       "inventory.stock": "VCE", // §15.2 says VE; C added (Branch / Inventory Mgr have it)
       "inventory.stock_adjustment": "VCA",
       "inventory.purchase_order": "VCUDEA",
@@ -158,6 +160,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "core.discount": "A",
       "crm.note": "VCUD",
       "core.product": "V",
+      "inventory.warehouse": "VCU", // their own branches' warehouses
       "inventory.stock": "VC",
       "inventory.stock_adjustment": "VC",
       "inventory.purchase_order": "VC",
@@ -185,6 +188,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "core.payment": "VC",
       "crm.note": "VC",
       "core.product": "V",
+      "inventory.warehouse": "V",
       "inventory.stock": "V",
       "core.order": "VCU",
       "salon.commission": "V:own",
@@ -207,6 +211,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
     "core.refund": "VCA",
     "crm.note": "V",
     "core.product": "V",
+    "inventory.warehouse": "V",
     "inventory.stock": "VE",
     "inventory.stock_adjustment": "V",
     "inventory.purchase_order": "VEA",
@@ -224,6 +229,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "business_admin.branch": "V",
       "core.customer": "V",
       "core.product": "VCUDE",
+      "inventory.warehouse": "VCUD",
       "inventory.stock": "VCE",
       "inventory.stock_adjustment": "VCA",
       "inventory.purchase_order": "VCUDE",
@@ -247,6 +253,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
       "core.payment": "VC",
       "crm.note": "VCUD",
       "core.product": "V",
+      "inventory.warehouse": "V",
       "inventory.stock": "V",
       "core.order": "VCUE",
       // §15.2: "V (sales)": reports are filtered to sales by the reporting module.
