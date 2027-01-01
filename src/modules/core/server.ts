@@ -17,6 +17,26 @@ export {
   type ServiceCategory,
 } from "./services/catalog";
 export {
+  createProduct,
+  createProductCategory,
+  createProductVariant,
+  deleteProduct,
+  deleteProductCategory,
+  deleteProductVariant,
+  getProduct,
+  getProductVariant,
+  listProductCategories,
+  listProductVariants,
+  listProducts,
+  updateProduct,
+  updateProductCategory,
+  updateProductVariant,
+  type Product,
+  type ProductCategory,
+  type ProductVariant,
+  type ProductVariantWithProduct,
+} from "./services/products";
+export {
   getDiscountSettings,
   issueDiscountApproval,
   updateDiscountSettings,

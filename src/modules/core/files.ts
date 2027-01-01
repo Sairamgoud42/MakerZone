@@ -10,7 +10,7 @@ import { z } from "zod";
 import { formatBytes } from "@/lib/format-bytes";
 import type { PermissionKey } from "@/modules/registry";
 
-export const FILE_PURPOSES = ["customer_document"] as const;
+export const FILE_PURPOSES = ["customer_document", "product_image"] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 /** Types files may have, by MIME type: the extension they are stored under and a label. */
@@ -24,7 +24,7 @@ export type FileType = keyof typeof FILE_TYPES;
 
 export interface FilePurposeRule {
   /** What entityId points at. */
-  entityType: "customer";
+  entityType: "customer" | "product";
   /** {tenant}/{module}/{folder}/{entityId}/{uuid}.{ext} */
   module: string;
   folder: string;
@@ -46,6 +46,17 @@ export const FILE_PURPOSE_RULES: Record<FilePurpose, FilePurposeRule> = {
     types: ["application/pdf", "image/png", "image/jpeg", "image/webp"],
     maxBytes: 10 * 1024 * 1024,
     label: "a PDF, PNG, JPEG or WebP file",
+  },
+  // Task 13.1: pictures of a product (the first is its main picture).
+  product_image: {
+    entityType: "product",
+    module: "core",
+    folder: "products",
+    uploadPermission: "core.product.update",
+    viewPermission: "core.product.view",
+    types: ["image/png", "image/jpeg", "image/webp"],
+    maxBytes: 5 * 1024 * 1024,
+    label: "a PNG, JPEG or WebP image",
   },
 };
 

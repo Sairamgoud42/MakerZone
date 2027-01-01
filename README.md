@@ -1034,6 +1034,29 @@ Patients, their visits and consultation types for clinics (FR-CLN-01 to 04). Nee
 - **Not yet:** a free or cheaper follow-up within some days, a second person sharing a customer's phone number, importing or exporting patients.
 - **Storage:** `clinic_patients`, `consultation_types`, `clinic_patient_counters` (internal), and `invoices.patient_number`, set by the trigger `patient_number` (pgTAP 086).
 
+## Product catalogue (Task 13.1)
+
+One catalogue of what the business sells (FR-CORE-04, FR-INV-01), shared by Inventory and, later, the online store. It lives in Core, like services. Code: `src/modules/core` (`products.ts`, `services/products.ts`). Pages: `/products` (grouped by category, searchable by name, brand, SKU or barcode), `/products/new`, `/products/{id}` and `/products/categories`.
+
+| Endpoint                                                 | Does                                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/products?q=&categoryId=`                    | by name, with their variants; `q`: name, brand, SKU or barcode; a category includes its subcategories   |
+| `POST /api/v1/products`                                  | create, with 1 to 100 variants; 402 at the plan's products limit                                        |
+| `GET` / `PATCH` / `DELETE /api/v1/products/{id}`         | read; edit its own fields; remove it and its variants (soft, 204)                                       |
+| `GET /api/v1/product-variants?productId=&q=&barcode=`    | variants with their product; `barcode` is exact, for scanners                                           |
+| `POST /api/v1/product-variants`                          | `{ productId, attributes, sku?, barcode?, purchasePrice?, sellingPrice, mrp?, minStock?, reorderQty? }` |
+| `GET` / `PATCH` / `DELETE /api/v1/product-variants/{id}` | read; edit; remove (a product keeps at least one)                                                       |
+| `GET` / `POST /api/v1/product-categories`                | categories, each followed by its subcategories; create (`parentId` makes a subcategory)                 |
+| `PATCH` / `DELETE /api/v1/product-categories/{id}`       | rename, reorder or move; delete (its subcategories too; their products become uncategorised)            |
+
+- **A product:** name, brand, category or subcategory, description, unit (a GST unit quantity code such as `PCS`, `BTL` or `KGS`), HSN code, tax rate and whether its prices include tax. Its pictures are files (purpose `product_image`: PNG, JPEG or WebP up to 5 MB; the first is the main one).
+- **Variants:** what is stocked and priced. Each has a SKU (left empty: the next free `SKU-00001` style code), a barcode, purchase and selling prices, the MRP (never sold above it), and a reorder level and quantity. A simple product has one variant with no options. A product sold in sizes or colours has several, each with up to 3 options (`{ "Size": "250 ml" }`) and the same option names; two variants never have the same options. SKUs and barcodes are unique in the business.
+- **Categories:** one level of subcategories. Names are unique among siblings.
+- **Who changes what:** the catalogue belongs to the whole business, so `core.product.create` / `update` / `delete` need access to all branches. Adding, changing or removing a variant is `core.product.update`. Reads go through RLS (`core.product.view`); writes only through the catalogue functions, which audit (`product.*`, `product_variant.*`, `product_category.*`).
+- **Plan limit:** live products (not variants) count towards `products`: 200 on Starter, 2,000 on Growth and 10,000 on Professional to start with (Super Admin changes them under Plans).
+- **Tax rates:** a rate a product uses can't be deactivated, as for services (409).
+- **Not yet:** stock and warehouses, selling products on bills, import and export, and slugs and visibility for the online store. These come in the next Phase 13 and 14 tasks.
+
 ## Staff and services
 
 Which staff perform which services (FR-APT-01, FR-APT-02), each optionally with their own duration and price. Needs the Appointments module. Code: `src/modules/appointments` (`staff-services.ts`, `services/staff-services.ts`). Pages: a **Services** card on `/staff/{id}` and a **Performed by** card on `/services/{id}` (one shared table: tick, and fill in a duration or price only where it differs).
@@ -1438,7 +1461,7 @@ The bill's state is a reducer in `src/modules/core/billing.ts` (client-safe, pur
 
 ## Files
 
-Files belong to a record and a purpose (FR-CORE-10). The first purpose is `customer_document`: a customer's ID proofs, consent forms or reports. It accepts PDF, PNG, JPEG or WebP up to 10 MB, upload and remove with `core.customer.update`, see with `core.customer.view`. The customer page has a **Documents** card. Code: `src/modules/core` (`files.ts`, `services/files.ts`), with the storage adapter in `src/services/storage`.
+Files belong to a record and a purpose (FR-CORE-10). The first purpose is `customer_document`: a customer's ID proofs, consent forms or reports. It accepts PDF, PNG, JPEG or WebP up to 10 MB, upload and remove with `core.customer.update`, see with `core.customer.view`. The customer page has a **Documents** card. The second, `product_image` (Task 13.1), is a product's pictures: PNG, JPEG or WebP up to 5 MB, with `core.product.update` / `core.product.view`, on the product page. Code: `src/modules/core` (`files.ts`, `services/files.ts`), with the storage adapter in `src/services/storage`.
 
 | Endpoint                               | Does                                                                                                                                |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -1649,6 +1672,7 @@ export const POST = route(async (request) => {
 | `users`                  | active members                                             | `create_invitation`, `accept_invitation`, reactivating a member (`check_user_limit`, MZ016)                           |
 | `branches`               | active branches                                            | `create_branch`, reactivating one (`check_branch_limit`, MZ012)                                                       |
 | `customers`              | live customers                                             | `create_customer` (also each row of an import) (MZ016)                                                                |
+| `products`               | live products (not their variants)                         | `create_product` (MZ016)                                                                                              |
 | `storage_bytes`          | the size of the business's live files                      | `prepare_file_upload` (before any bytes are sent) and a trigger on `public.files` whenever a file is recorded (MZ016) |
 | `appointments_per_month` | appointments booked this calendar month (`usage_counters`) | a trigger on `public.appointments` whenever one is booked (`count_appointment_usage`, MZ016)                          |
 

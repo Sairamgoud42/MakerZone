@@ -1,5 +1,5 @@
 /**
- * Public API of the core module: staff, services catalogue, tax, invoices,
+ * Public API of the core module: staff, services and product catalogues, tax, invoices,
  * payments, files, the business's own payment account.
  *
  * This entry is client-safe (schemas, constants, helpers). Server code imports
@@ -25,6 +25,34 @@ export {
   type ServiceBranchInput,
   type UpdateServiceInput,
 } from "./catalog";
+export {
+  PRODUCT_UNITS,
+  createProductCategorySchema,
+  createProductSchema,
+  createProductVariantSchema,
+  formatQuantity,
+  listProductVariantsQuerySchema,
+  listProductsQuerySchema,
+  priceRange,
+  productVariantSchema,
+  unitLabel,
+  updateProductCategorySchema,
+  updateProductSchema,
+  updateProductVariantSchema,
+  variantAttributesSchema,
+  variantLabel,
+  type CreateProductCategoryInput,
+  type CreateProductInput,
+  type CreateProductVariantInput,
+  type ListProductVariantsQuery,
+  type ListProductsQuery,
+  type ProductUnit,
+  type ProductVariantInput,
+  type UpdateProductCategoryInput,
+  type UpdateProductInput,
+  type UpdateProductVariantInput,
+  type VariantAttributes,
+} from "./products";
 export {
   GST_STATES,
   STANDARD_GST_RATES,

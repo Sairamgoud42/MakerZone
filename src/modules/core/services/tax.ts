@@ -39,12 +39,21 @@ const ERRORS: DatabaseErrorOptions = {
   codes: {
     "22023": (e) => new AppError("VALIDATION_FAILED", { message: sentence(e.message), cause: e }),
     MZ005: () => new AppError("FORBIDDEN", { message: "This business is not active." }),
+    // Services and products (Task 13.1) still use the rate.
     MZ018: (e) => {
-      const count = Number(/"services"\s*:\s*(\d+)/.exec(e.details ?? "")?.[1]);
+      const count = (key: string) =>
+        Number(new RegExp(`"${key}"\\s*:\\s*(\\d+)`).exec(e.details ?? "")?.[1] ?? 0);
+      const services = count("services");
+      const products = count("products");
+      const users = [
+        services > 0 ? `${services} ${services === 1 ? "service" : "services"}` : null,
+        products > 0 ? `${products} ${products === 1 ? "product" : "products"}` : null,
+      ].filter(Boolean);
       return new AppError("CONFLICT", {
-        message: Number.isFinite(count)
-          ? `${count} ${count === 1 ? "service uses" : "services use"} this rate. Give ${count === 1 ? "it" : "them"} another rate first.`
-          : "Services still use this rate. Give them another rate first.",
+        message:
+          users.length > 0
+            ? `${users.join(" and ")} ${services + products === 1 ? "uses" : "use"} this rate. Give ${services + products === 1 ? "it" : "them"} another rate first.`
+            : "Services or products still use this rate. Give them another rate first.",
         cause: e,
       });
     },
