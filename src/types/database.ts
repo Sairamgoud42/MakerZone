@@ -3658,6 +3658,214 @@ export type Database = {
           },
         ];
       };
+      product_categories: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          id: string;
+          name: string;
+          parent_id: string | null;
+          sort: number;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          name: string;
+          parent_id?: string | null;
+          sort?: number;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          name?: string;
+          parent_id?: string | null;
+          sort?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_categories_parent_fkey";
+            columns: ["tenant_id", "parent_id"];
+            isOneToOne: false;
+            referencedRelation: "product_categories";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "product_categories_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      product_variants: {
+        Row: {
+          attributes: NonNullable<Json>;
+          barcode: string | null;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          id: string;
+          min_stock: number | null;
+          mrp: number | null;
+          product_id: string;
+          purchase_price: number | null;
+          reorder_qty: number | null;
+          selling_price: number;
+          sku: string;
+          sort: number;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          attributes?: NonNullable<Json>;
+          barcode?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          min_stock?: number | null;
+          mrp?: number | null;
+          product_id: string;
+          purchase_price?: number | null;
+          reorder_qty?: number | null;
+          selling_price: number;
+          sku: string;
+          sort?: number;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          attributes?: NonNullable<Json>;
+          barcode?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          min_stock?: number | null;
+          mrp?: number | null;
+          product_id?: string;
+          purchase_price?: number | null;
+          reorder_qty?: number | null;
+          selling_price?: number;
+          sku?: string;
+          sort?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_product_fkey";
+            columns: ["tenant_id", "product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "product_variants_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      products: {
+        Row: {
+          brand: string | null;
+          category_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          description: string | null;
+          hsn_code: string | null;
+          id: string;
+          name: string;
+          price_includes_tax: boolean | null;
+          tax_rate_id: string | null;
+          tenant_id: string;
+          unit: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          brand?: string | null;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          hsn_code?: string | null;
+          id?: string;
+          name: string;
+          price_includes_tax?: boolean | null;
+          tax_rate_id?: string | null;
+          tenant_id: string;
+          unit?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          brand?: string | null;
+          category_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          description?: string | null;
+          hsn_code?: string | null;
+          id?: string;
+          name?: string;
+          price_includes_tax?: boolean | null;
+          tax_rate_id?: string | null;
+          tenant_id?: string;
+          unit?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "products_category_fkey";
+            columns: ["tenant_id", "category_id"];
+            isOneToOne: false;
+            referencedRelation: "product_categories";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "products_tax_rate_fkey";
+            columns: ["tenant_id", "tax_rate_id"];
+            isOneToOne: false;
+            referencedRelation: "tax_rates";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "products_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_file_id: string | null;
@@ -6417,6 +6625,9 @@ export type Database = {
       create_invoice: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_membership: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_package: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_product: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_product_category: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_product_variant: { Args: { p_data: Json; p_product_id: string }; Returns: string };
       create_resource: { Args: { p_resource: Json; p_tenant_id: string }; Returns: string };
       create_role: { Args: { p_role: Json; p_tenant_id: string }; Returns: string };
       create_service:{ Args: { p_data: Json; p_tenant_id: string }; Returns: string };
@@ -6528,6 +6739,9 @@ export type Database = {
       delete_membership: { Args: { p_membership_id: string }; Returns: undefined };
       delete_package: { Args: { p_package_id: string }; Returns: undefined };
       delete_patient: { Args: { p_customer_id: string; p_tenant_id: string }; Returns: undefined };
+      delete_product: { Args: { p_product_id: string }; Returns: undefined };
+      delete_product_category: { Args: { p_category_id: string }; Returns: undefined };
+      delete_product_variant: { Args: { p_variant_id: string }; Returns: undefined };
       delete_resource: { Args: { p_resource_id: string }; Returns: undefined };
       delete_role: { Args: { p_role_id: string; p_tenant_id: string }; Returns: undefined };
       delete_service:{ Args: { p_service_id: string }; Returns: undefined };
@@ -7087,6 +7301,9 @@ export type Database = {
         Args: { p_changes: Json; p_customer_id: string; p_tenant_id: string };
         Returns: undefined;
       };
+      update_product: { Args: { p_changes: Json; p_product_id: string }; Returns: undefined };
+      update_product_category: { Args: { p_category_id: string; p_changes: Json }; Returns: undefined };
+      update_product_variant: { Args: { p_changes: Json; p_variant_id: string }; Returns: undefined };
       update_resource: {
         Args: { p_changes: Json; p_resource_id: string };
         Returns: undefined;

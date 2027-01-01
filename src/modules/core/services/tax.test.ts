@@ -128,6 +128,30 @@ describe("writes", () => {
     );
   });
 
+  it("names the services and products that still use a rate", async () => {
+    const c = client({
+      data: null,
+      error: { code: "MZ018", message: "used", details: '{"services" : 1, "products" : 2}' },
+    });
+    await rejectsWith(
+      updateTaxRate(c.client, "r-18", { isActive: false }),
+      (e) =>
+        e.code === "CONFLICT" &&
+        e.message === "1 service and 2 products use this rate. Give them another rate first.",
+    );
+  });
+
+  it("says when a single product uses a rate", async () => {
+    const c = client({
+      data: null,
+      error: { code: "MZ018", message: "used", details: '{"services" : 0, "products" : 1}' },
+    });
+    await rejectsWith(
+      updateTaxRate(c.client, "r-18", { isActive: false }),
+      (e) => e.message === "1 product uses this rate. Give it another rate first.",
+    );
+  });
+
   it("sends only the changed settings", async () => {
     const c = client({ data: null, error: null });
     await updateTaxSettings(c.client, "t-1", { taxRounding: "invoice" });

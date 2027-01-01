@@ -28,6 +28,8 @@ import { POST as postAppointment } from "@/app/api/v1/appointments/route";
 import { POST as postCustomerGroup } from "@/app/api/v1/customer-groups/route";
 import { POST as postCustomer } from "@/app/api/v1/customers/route";
 import { GET as listMembers } from "@/app/api/v1/members/route";
+import { POST as postProductCategory } from "@/app/api/v1/product-categories/route";
+import { POST as postProduct } from "@/app/api/v1/products/route";
 import { POST as postCategory } from "@/app/api/v1/service-categories/route";
 import { PUT as putServiceStaff } from "@/app/api/v1/services/[id]/staff/route";
 import { POST as postService } from "@/app/api/v1/services/route";
@@ -188,6 +190,9 @@ const BODIES: Record<string, unknown> = {
   "PUT /api/v1/customers/[id]/tags": { tags: ["Hacked"] },
   "PATCH /api/v1/customer-groups/[id]": { name: "Hacked" },
   "PATCH /api/v1/members/[id]": { status: "suspended" },
+  "PATCH /api/v1/products/[id]": { name: "Hacked" },
+  "PATCH /api/v1/product-categories/[id]": { name: "Hacked" },
+  "PATCH /api/v1/product-variants/[id]": { sellingPrice: 1 },
   "PATCH /api/v1/services/[id]": { name: "Hacked" },
   "PATCH /api/v1/service-categories/[id]": { name: "Hacked" },
   "PATCH /api/v1/staff/[id]": { displayName: "Hacked" },
@@ -221,6 +226,9 @@ const RECORDS = [
   ["customer_groups", "group"],
   ["appointments", "appointment"],
   ["tenant_users", "member"],
+  ["product_categories", "productCategory"],
+  ["products", "product"],
+  ["product_variants", "variant"],
 ] as const;
 type Glow = Record<(typeof RECORDS)[number][1], string> & { tenant: string; owner: string };
 
@@ -316,6 +324,23 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
       startAt: MONDAY_10,
       idempotencyKey: "sweep",
     });
+    glow.productCategory = await create(postProductCategory, "/api/v1/product-categories", {
+      name: `${MARKER} Hair care`,
+    });
+    const product = await call(postProduct, "/api/v1/products", {
+      ...as,
+      method: "POST",
+      body: {
+        name: `${MARKER} Shampoo`,
+        categoryId: glow.productCategory,
+        variants: [{ sku: "ZEN-1", barcode: "8900000000099", sellingPrice: "450" }],
+      },
+    });
+    if (product.status !== 201) throw new Error(`product: ${product.status} ${product.text}`);
+    glow.product = product.json.id as string;
+    const variant = (product.json.variants as { id: string }[] | undefined)?.[0];
+    if (!variant) throw new Error(`product variants: ${product.text}`);
+    glow.variant = variant.id;
     const members = await call(listMembers, "/api/v1/members", as);
     const owner = (members.json.data as { id: string; userId: string }[] | undefined)?.find(
       (m) => m.userId === asha.id,
@@ -349,6 +374,9 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
         "customer-groups": glow.group,
         appointments: glow.appointment,
         members: glow.member,
+        products: glow.product,
+        "product-categories": glow.productCategory,
+        "product-variants": glow.variant,
       }[resource ?? ""];
       if (record) return record;
     }

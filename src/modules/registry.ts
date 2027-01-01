@@ -258,6 +258,7 @@ const registry: Registry = {
       { label: "Payments", href: "/payments", permission: "core.payment.view" },
       { label: "Customers", href: "/customers", permission: "core.customer.view" },
       { label: "Services", href: "/services", permission: "core.service.view" },
+      { label: "Products", href: "/products", permission: "core.product.view" },
       { label: "Staff", href: "/staff", permission: "core.staff.view" },
       { label: "Import & export", href: "/import-export", permission: "core.import_export.view" },
     ],

@@ -8,8 +8,8 @@ import { z } from "zod";
 const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() === "" ? null : v);
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess(blankToNull, schema.nullable());
 
-/** Up to 2 decimals, 0 – 1 crore. Accepts "450", "450.5" or 450. */
-const money = z.preprocess(
+/** Up to 2 decimals, 0 – 1 crore. Accepts "450", "450.5" or 450. Products use it too. */
+export const money = z.preprocess(
   // Blank is missing (not 0); "1,299" is 1299.
   (v) => (typeof v === "string" ? v.trim().replace(/,/g, "") || undefined : v),
   z.coerce

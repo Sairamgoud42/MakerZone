@@ -280,6 +280,11 @@ begin
   insert into public.follow_ups (tenant_id, customer_id, assigned_to, due_at, note)
   select p_tenant, c.id, (select id from public.tenant_users where tenant_id = p_tenant limit 1), '2027-01-10', 'Call'
   from public.customers c where c.tenant_id = p_tenant limit 1;
+  -- Product catalogue (13.1): a category, a subcategory, a product and its variant.
+  insert into public.product_categories (id, tenant_id, name) values (p_tenant, p_tenant, 'Hair care');
+  insert into public.product_categories (tenant_id, parent_id, name) values (p_tenant, p_tenant, 'Shampoo');
+  insert into public.products (id, tenant_id, category_id, name, hsn_code) values (p_tenant, p_tenant, p_tenant, 'Argan shampoo', '3305');
+  insert into public.product_variants (tenant_id, product_id, sku, selling_price) values (p_tenant, p_tenant, 'ARG-250', 450);
 end;
 $$;
 
