@@ -2193,6 +2193,153 @@ export type Database = {
           },
         ];
       };
+      goods_receipt_items: {
+        Row: {
+          amount: number;
+          goods_receipt_id: string;
+          id: string;
+          purchase_order_item_id: string | null;
+          quantity: number;
+          sort: number;
+          tenant_id: string;
+          unit_cost: number;
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          goods_receipt_id: string;
+          id?: string;
+          purchase_order_item_id?: string | null;
+          quantity: number;
+          sort: number;
+          tenant_id: string;
+          unit_cost: number;
+          variant_id: string;
+        };
+        Update: {
+          amount?: number;
+          goods_receipt_id?: string;
+          id?: string;
+          purchase_order_item_id?: string | null;
+          quantity?: number;
+          sort?: number;
+          tenant_id?: string;
+          unit_cost?: number;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "goods_receipt_items_order_item_fkey";
+            columns: ["tenant_id", "purchase_order_item_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_order_items";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "goods_receipt_items_receipt_fkey";
+            columns: ["tenant_id", "goods_receipt_id"];
+            isOneToOne: false;
+            referencedRelation: "goods_receipts";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "goods_receipt_items_variant_fkey";
+            columns: ["tenant_id", "variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      goods_receipts: {
+        Row: {
+          branch_id: string;
+          created_at: string;
+          created_by: string | null;
+          financial_year: string;
+          grn_number: string;
+          id: string;
+          notes: string | null;
+          purchase_order_id: string | null;
+          received_date: string;
+          subtotal: number;
+          supplier_id: string;
+          supplier_ref: string | null;
+          tenant_id: string;
+          warehouse_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          financial_year: string;
+          grn_number: string;
+          id?: string;
+          notes?: string | null;
+          purchase_order_id?: string | null;
+          received_date: string;
+          subtotal?: number;
+          supplier_id: string;
+          supplier_ref?: string | null;
+          tenant_id: string;
+          warehouse_id: string;
+        };
+        Update: {
+          branch_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          financial_year?: string;
+          grn_number?: string;
+          id?: string;
+          notes?: string | null;
+          purchase_order_id?: string | null;
+          received_date?: string;
+          subtotal?: number;
+          supplier_id?: string;
+          supplier_ref?: string | null;
+          tenant_id?: string;
+          warehouse_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "goods_receipts_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "goods_receipts_purchase_order_fkey";
+            columns: ["tenant_id", "purchase_order_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_orders";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "goods_receipts_supplier_fkey";
+            columns: ["tenant_id", "supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "goods_receipts_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "goods_receipts_warehouse_fkey";
+            columns: ["tenant_id", "warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       holidays: {
         Row: {
           branch_id: string | null;
@@ -7077,6 +7224,7 @@ export type Database = {
         Returns: string;
       };
       create_follow_up: { Args: { p_customer_id: string; p_data: Json; p_tenant_id: string }; Returns: string };
+      create_goods_receipt: { Args: { p_data: Json; p_tenant_id: string }; Returns: Json };
       create_holiday: { Args: { p_holiday: Json; p_tenant_id: string }; Returns: string };
       create_import_job: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_invitation: {

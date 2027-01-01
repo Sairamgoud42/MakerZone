@@ -1,6 +1,7 @@
 /**
- * Database errors of the warehouse, stock, supplier and purchase order functions,
- * as AppErrors (migrations 20270123090000, 20270125090000, 20270126090000). A 22023 message starts with the field it is
+ * Database errors of the warehouse, stock, supplier, purchase order and goods
+ * receipt functions, as AppErrors (migrations 20270123090000, 20270125090000,
+ * 20270126090000, 20270127090000). A 22023 message starts with the field it is
  * about ("lines.2.quantity: enter a quantity above 0"); the issue goes there.
  */
 import "server-only";
@@ -29,6 +30,9 @@ const FIELD_NAMES: Record<string, string> = {
   order_date: "orderDate",
   expected_date: "expectedDate",
   tax_rate_id: "taxRateId",
+  purchase_order: "purchaseOrderId",
+  received_date: "receivedDate",
+  supplier_ref: "supplierRef",
 };
 
 /** "lines.2.variant_id: choose a product" → { path: "lines.2.variantId", message: "Choose a product." } */
@@ -51,6 +55,10 @@ const ERRORS: DatabaseErrorOptions = {
     suppliers_name_key: issue("name", "Another supplier already has this name."),
     suppliers_code_key: issue("code", "Another supplier already uses this code."),
     suppliers_gstin_key: issue("gstin", "Another supplier has this GSTIN."),
+    goods_receipts_number_key: issue(
+      "receivedDate",
+      "This goods receipt number is already used. Check the next number in the numbering settings.",
+    ),
     purchase_orders_number_key: issue(
       "orderDate",
       "This purchase order number is already used. Check the next number in the numbering settings.",
@@ -85,7 +93,8 @@ const ERRORS: DatabaseErrorOptions = {
       });
     },
     MZ044: (e) => new AppError("CONFLICT", { message: sentence(e.message), cause: e }),
-    // A purchase order (or its supplier) in a state that doesn't allow it.
+    // A purchase order (or its supplier) in a state that doesn't allow it, or
+    // receiving against one that isn't approved.
     MZ045: (e) => new AppError("CONFLICT", { message: sentence(e.message), cause: e }),
   },
 };

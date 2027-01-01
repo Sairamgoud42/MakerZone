@@ -50,3 +50,12 @@ export {
   type PurchaseOrderSummary,
   type SupplierOption,
 } from "./services/purchase-orders";
+export {
+  createGoodsReceipt,
+  getGoodsReceipt,
+  listGoodsReceipts,
+  type GoodsReceipt,
+  type GoodsReceiptLine,
+  type GoodsReceiptPage,
+  type GoodsReceiptSummary,
+} from "./services/goods-receipts";

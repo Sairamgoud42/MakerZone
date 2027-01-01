@@ -391,6 +391,7 @@ const registry: Registry = {
         href: "/purchase-orders",
         permission: "inventory.purchase_order.view",
       },
+      { label: "Goods received", href: "/goods-receipts", permission: "inventory.stock.view" },
     ],
   }),
   ecommerce: mod("ecommerce", {

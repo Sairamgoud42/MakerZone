@@ -8,6 +8,7 @@ import { CardSkeleton } from "@/components/shared/loading-state";
 import { PageContainer } from "@/components/shared/page-container";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -19,7 +20,12 @@ import {
 import { isAppError } from "@/lib/errors";
 import { formatMoney, formatQuantity } from "@/modules/core";
 import { getBusinessCurrency } from "@/modules/core/server";
-import { getPurchaseOrder, type PurchaseOrder } from "@/modules/inventory/server";
+import {
+  getPurchaseOrder,
+  listGoodsReceipts,
+  type GoodsReceiptSummary,
+  type PurchaseOrder,
+} from "@/modules/inventory/server";
 
 import { requireWorkspacePage } from "../../_lib/require-workspace";
 import { canAtBranch, inventoryUnavailable } from "../../stock/_lib/access";
@@ -127,6 +133,30 @@ function OrderView({ order, currency }: { order: PurchaseOrder; currency: string
   );
 }
 
+function Receipts({ receipts, currency }: { receipts: GoodsReceiptSummary[]; currency: string }) {
+  return (
+    <SectionCard title="Goods received">
+      {receipts.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing received against this order yet.</p>
+      ) : (
+        <ul className="flex flex-col divide-y text-sm">
+          {receipts.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <Link href={`/goods-receipts/${r.id}`} className="font-medium hover:underline">
+                {r.grnNumber}
+              </Link>
+              <span className="text-muted-foreground">
+                {formatDate(r.receivedDate)}
+                {r.supplierRef ? ` · ${r.supplierRef}` : ""} · {formatMoney(r.subtotal, currency)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
+
 async function OrderDetails({ params, searchParams }: PageProps<"/purchase-orders/[id]">) {
   const { id } = await params;
   const ctx = await requireWorkspacePage(`/purchase-orders/${id}`);
@@ -154,11 +184,22 @@ async function OrderDetails({ params, searchParams }: PageProps<"/purchase-order
     (draft || order.status === "approved") &&
     order.lines.every((l) => l.qtyReceived === 0) &&
     may("inventory.purchase_order.delete");
+  const receivable = order.status === "approved" || order.status === "partially_received";
+  const canReceive = receivable && may("inventory.stock.create");
+  const seesReceipts =
+    !draft && order.status !== "cancelled" && ctx.permissions.has("inventory.stock.view");
   const created = (await searchParams).created === "1";
 
-  const [currency, options] = await Promise.all([
+  const [currency, options, receipts] = await Promise.all([
     getBusinessCurrency(ctx.client, ctx.tenant.id),
     canEdit ? orderFormOptions(ctx, "inventory.purchase_order.update", order.supplierId) : null,
+    seesReceipts
+      ? listGoodsReceipts(ctx.client, ctx.tenant.id, {
+          purchaseOrderId: order.id,
+          page: 1,
+          pageSize: 100,
+        })
+      : null,
   ]);
 
   return (
@@ -175,10 +216,17 @@ async function OrderDetails({ params, searchParams }: PageProps<"/purchase-order
         }
         breadcrumbs={[{ label: "Purchase orders", href: "/purchase-orders" }]}
         actions={
-          (canApprove || canCancel) && (
+          (canApprove || canCancel || canReceive) && (
             <div className="flex gap-2">
               {canCancel && <CancelOrder id={order.id} number={order.poNumber} />}
               {canApprove && <ApproveOrder id={order.id} />}
+              {canReceive && (
+                <Button asChild size="sm">
+                  <Link href={`/goods-receipts/new?purchaseOrderId=${order.id}`}>
+                    Receive goods
+                  </Link>
+                </Button>
+              )}
             </div>
           )
         }
@@ -212,6 +260,7 @@ async function OrderDetails({ params, searchParams }: PageProps<"/purchase-order
       ) : (
         <OrderView order={order} currency={currency} />
       )}
+      {receipts && <Receipts receipts={receipts.items} currency={currency} />}
       {order.supplierName && (
         <p className="text-sm text-muted-foreground">
           <Link

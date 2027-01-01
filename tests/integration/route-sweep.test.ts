@@ -27,6 +27,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { POST as postAppointment } from "@/app/api/v1/appointments/route";
 import { POST as postCustomerGroup } from "@/app/api/v1/customer-groups/route";
 import { POST as postCustomer } from "@/app/api/v1/customers/route";
+import { POST as postGoodsReceipt } from "@/app/api/v1/goods-receipts/route";
 import { GET as listMembers } from "@/app/api/v1/members/route";
 import { POST as postOpeningStock } from "@/app/api/v1/opening-stock/route";
 import { POST as postProductCategory } from "@/app/api/v1/product-categories/route";
@@ -206,7 +207,8 @@ const BODIES: Record<string, unknown> = {
   "PATCH /api/v1/purchase-orders/[id]": { notes: "Hacked" },
   "POST /api/v1/purchase-orders/[id]/cancel": { reason: "Hacked" },
   "PATCH /api/v1/inventory-settings": { allowNegativeStock: true },
-  // "POST /api/v1/opening-stock": set once Glow's warehouse exists.
+  // "POST /api/v1/opening-stock" and "POST /api/v1/goods-receipts": set once
+  // Glow's warehouse exists.
   "POST /api/v1/appointments/[id]/cancel": { reason: "Hacked" },
 };
 
@@ -242,6 +244,7 @@ const RECORDS = [
   ["warehouses", "warehouse"],
   ["suppliers", "supplier"],
   ["purchase_orders", "purchaseOrder"],
+  ["goods_receipts", "goodsReceipt"],
 ] as const;
 type Glow = Record<(typeof RECORDS)[number][1], string> & { tenant: string; owner: string };
 
@@ -381,6 +384,18 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
       notes: `${MARKER} order`,
       lines: [{ variantId: glow.variant, quantity: "3", unitCost: "200" }],
     });
+    glow.goodsReceipt = await create(postGoodsReceipt, "/api/v1/goods-receipts", {
+      supplierId: glow.supplier,
+      warehouseId: glow.warehouse,
+      supplierRef: `${MARKER}-1`,
+      lines: [{ variantId: glow.variant, quantity: "2", unitCost: "180" }],
+    });
+    BODIES["POST /api/v1/goods-receipts"] = {
+      supplierId: glow.supplier,
+      warehouseId: glow.warehouse,
+      notes: "Hacked",
+      lines: [{ variantId: glow.variant, quantity: "1000" }],
+    };
     const members = await call(listMembers, "/api/v1/members", as);
     const owner = (members.json.data as { id: string; userId: string }[] | undefined)?.find(
       (m) => m.userId === asha.id,
@@ -420,6 +435,7 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
         warehouses: glow.warehouse,
         suppliers: glow.supplier,
         "purchase-orders": glow.purchaseOrder,
+        "goods-receipts": glow.goodsReceipt,
       }[resource ?? ""];
       if (record) return record;
     }

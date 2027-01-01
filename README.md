@@ -1096,7 +1096,7 @@ Who the business buys from (FR-INV-05), in the Inventory module. Purchase orders
 
 ## Purchase orders (Task 13.5)
 
-What the business orders from a supplier, into one warehouse (FR-INV-05), in the Inventory module. Goods receipts (the next task) receive stock against an approved order. Code: `src/modules/inventory` (`purchase-orders.ts`, `services/purchase-orders.ts`). Pages: `/purchase-orders` (open ones by default), `/purchase-orders/new` and `/purchase-orders/{id}` (a draft is edited in place).
+What the business orders from a supplier, into one warehouse (FR-INV-05), in the Inventory module. Goods receipts (below) receive stock against an approved order. Code: `src/modules/inventory` (`purchase-orders.ts`, `services/purchase-orders.ts`). Pages: `/purchase-orders` (open ones by default), `/purchase-orders/new` and `/purchase-orders/{id}` (a draft is edited in place).
 
 | Endpoint                                                                                             | Does                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1112,7 +1112,24 @@ What the business orders from a supplier, into one warehouse (FR-INV-05), in the
 - **GST (an estimate; the supplier's bill decides):** CGST + SGST from a supplier in the branch's state, IGST from another state, none from a supplier without a GSTIN. The database works the totals out, each line rounded to paise; the form shows the same numbers while typing. Changing the supplier works them out again.
 - **Suppliers:** a supplier with open orders can't be removed (409); a removed supplier's closed orders still read, without its name.
 - **Who:** `inventory.purchase_order.*` at the order's branch: the Owner and Business Admin do everything; the Inventory Manager creates, changes and cancels (`delete`) but doesn't approve; the Accountant sees and approves; a Branch Manager sees and creates at their branches. Reads go through RLS (by branch); writes only through `create_purchase_order` / `update_purchase_order` / `approve_purchase_order` / `cancel_purchase_order`, which also need the Inventory module and audit (`purchase_order.*`).
-- **Not yet:** receiving goods (with goods receipts), sending the order to the supplier as a PDF or message, and approval rules by amount.
+- **Not yet:** sending the order to the supplier as a PDF or message, and approval rules by amount.
+
+## Goods receipts (Task 13.6)
+
+Goods that arrived at a warehouse from a supplier (GRN, FR-INV-04), in the Inventory module: against an approved purchase order or directly. Code: `src/modules/inventory` (`goods-receipts.ts`, `services/goods-receipts.ts`). Pages: `/goods-receipts` (Goods received), `/goods-receipts/new` (direct, or `?purchaseOrderId=` from an order's **Receive goods** button, with what is still to come filled in) and `/goods-receipts/{id}`.
+
+| Endpoint                                                                                  | Does                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/goods-receipts?purchaseOrderId=&supplierId=&warehouseId=&q=&page=&pageSize=` | `{ items, total, page, pageSize }` newest first, 25 a page; `q`: part of the number or the supplier's challan/bill number                                  |
+| `POST /api/v1/goods-receipts`                                                             | `{ purchaseOrderId }` or `{ supplierId, warehouseId }`, with `receivedDate?`, `supplierRef?`, `notes?`, `lines: [{ variantId, quantity, unitCost? }]`; 201 |
+| `GET /api/v1/goods-receipts/{id}`                                                         | the receipt with its lines                                                                                                                                 |
+
+- **Posted once:** saving moves the goods into stock straight away, one `grn` movement per line through `stock_move()` (the ledger's source is the receipt, its note the number), which also moves the weighted average cost. A receipt never changes; a purchase return or a stock adjustment (later tasks) corrects one.
+- **Against an order:** the order must be approved or partly received (a draft: 409 "approve it first"); the goods come from its supplier into its warehouse. An item must be on the order, and a line can't take more than is still to come (422 on the line: "Only 6 left to receive."). A blank cost is the order line's. The order becomes partly received, then received; after that nothing more is received and it can't be cancelled.
+- **Direct:** a supplier (active) and a warehouse; a blank cost is the item's purchase price.
+- **Dates and numbers:** received today by default, never in the future nor before the order date. Each branch numbers its receipts `GRN/26-27/0001` (the second branch `GRN2/`), in **Settings → Numbering**.
+- **Who:** receiving moves stock, so it is `inventory.stock.create` at the warehouse's branch (the Owner, Business Admin, Inventory Manager, and a Branch Manager at their branches); seeing receipts is `inventory.stock.view` in the branches they work in (the Accountant too). Reads go through RLS; writes only through `create_goods_receipt`, which also needs the Inventory module and audits (`goods_receipt.created`).
+- **Not yet:** batches, expiry dates and serial numbers on receipt (with the batch/expiry/serial task), closing an order short when the rest won't come, and matching receipts to the supplier's bill (supplier invoices, next).
 
 ## Staff and services
 

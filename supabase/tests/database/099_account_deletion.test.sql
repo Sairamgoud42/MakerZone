@@ -299,6 +299,12 @@ begin
   values (p_tenant, p_tenant, v_branch, p_tenant, p_tenant, 'PO/26-27/0001', '2026-27', date '2027-01-01', 2500, 2500);
   insert into public.purchase_order_items (tenant_id, purchase_order_id, variant_id, sort, quantity, unit_cost, amount, total)
   values (p_tenant, p_tenant, p_tenant, 0, 10, 250, 2500, 2500);
+  -- Goods receipts (13.6): a direct receipt with one line.
+  insert into public.goods_receipts (id, tenant_id, branch_id, warehouse_id, supplier_id, grn_number, financial_year,
+    received_date, subtotal)
+  values (p_tenant, p_tenant, v_branch, p_tenant, p_tenant, 'GRN/26-27/0001', '2026-27', date '2027-01-02', 500);
+  insert into public.goods_receipt_items (tenant_id, goods_receipt_id, variant_id, sort, quantity, unit_cost, amount)
+  values (p_tenant, p_tenant, p_tenant, 0, 2, 250, 500);
 end;
 $$;
 

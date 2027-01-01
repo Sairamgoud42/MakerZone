@@ -63,3 +63,13 @@ export {
   type Supply,
   type UpdatePurchaseOrderInput,
 } from "./purchase-orders";
+export {
+  GOODS_RECEIPT_MAX_LINES,
+  GOODS_RECEIPT_PAGE_SIZE,
+  createGoodsReceiptSchema,
+  listGoodsReceiptsQuerySchema,
+  remainingQuantity,
+  type CreateGoodsReceiptInput,
+  type GoodsReceiptLineInput,
+  type ListGoodsReceiptsQuery,
+} from "./goods-receipts";

@@ -1,6 +1,6 @@
 /**
  * Document numbering (FR-CORE-06, §8.H): how each branch numbers invoices,
- * credit notes, receipts and purchase orders (Task 13.5). Client-safe; the database checks every rule
+ * credit notes, receipts, purchase orders (Task 13.5) and goods receipts (13.6). Client-safe; the database checks every rule
  * again and hands out the numbers (gap-free) when documents are saved.
  *
  * GST: at most 16 characters (letters, digits, / and -), unique per GSTIN per
@@ -8,13 +8,20 @@
  */
 import { z } from "zod";
 
-export const DOCUMENT_TYPES = ["invoice", "credit_note", "receipt", "purchase_order"] as const;
+export const DOCUMENT_TYPES = [
+  "invoice",
+  "credit_note",
+  "receipt",
+  "purchase_order",
+  "goods_receipt",
+] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   invoice: "Invoices",
   credit_note: "Credit notes",
   receipt: "Receipts",
   purchase_order: "Purchase orders",
+  goods_receipt: "Goods receipts",
 };
 
 export const MAX_DOCUMENT_NUMBER = 16;
