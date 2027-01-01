@@ -3988,6 +3988,203 @@ export type Database = {
           },
         ];
       };
+      purchase_order_items: {
+        Row: {
+          amount: number;
+          cess_rate: number;
+          id: string;
+          purchase_order_id: string;
+          qty_received: number;
+          quantity: number;
+          sort: number;
+          tax_amount: number;
+          tax_rate: number;
+          tax_rate_id: string | null;
+          tenant_id: string;
+          total: number;
+          unit_cost: number;
+          variant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          cess_rate?: number;
+          id?: string;
+          purchase_order_id: string;
+          qty_received?: number;
+          quantity: number;
+          sort: number;
+          tax_amount?: number;
+          tax_rate?: number;
+          tax_rate_id?: string | null;
+          tenant_id: string;
+          total: number;
+          unit_cost: number;
+          variant_id: string;
+        };
+        Update: {
+          amount?: number;
+          cess_rate?: number;
+          id?: string;
+          purchase_order_id?: string;
+          qty_received?: number;
+          quantity?: number;
+          sort?: number;
+          tax_amount?: number;
+          tax_rate?: number;
+          tax_rate_id?: string | null;
+          tenant_id?: string;
+          total?: number;
+          unit_cost?: number;
+          variant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchase_order_items_order_fkey";
+            columns: ["tenant_id", "purchase_order_id"];
+            isOneToOne: false;
+            referencedRelation: "purchase_orders";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "purchase_order_items_tax_rate_fkey";
+            columns: ["tenant_id", "tax_rate_id"];
+            isOneToOne: false;
+            referencedRelation: "tax_rates";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "purchase_order_items_variant_fkey";
+            columns: ["tenant_id", "variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      purchase_orders: {
+        Row: {
+          approved_at: string | null;
+          approved_by: string | null;
+          branch_id: string;
+          cancel_reason: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          cess_total: number;
+          cgst_total: number;
+          created_at: string;
+          created_by: string | null;
+          expected_date: string | null;
+          financial_year: string;
+          id: string;
+          igst_total: number;
+          notes: string | null;
+          order_date: string;
+          po_number: string;
+          sgst_total: number;
+          status: string;
+          subtotal: number;
+          supplier_id: string;
+          supply: string | null;
+          tax_total: number;
+          tenant_id: string;
+          total: number;
+          updated_at: string;
+          updated_by: string | null;
+          warehouse_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          branch_id: string;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          cess_total?: number;
+          cgst_total?: number;
+          created_at?: string;
+          created_by?: string | null;
+          expected_date?: string | null;
+          financial_year: string;
+          id?: string;
+          igst_total?: number;
+          notes?: string | null;
+          order_date: string;
+          po_number: string;
+          sgst_total?: number;
+          status?: string;
+          subtotal?: number;
+          supplier_id: string;
+          supply?: string | null;
+          tax_total?: number;
+          tenant_id: string;
+          total?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+          warehouse_id: string;
+        };
+        Update: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          branch_id?: string;
+          cancel_reason?: string | null;
+          cancelled_at?: string | null;
+          cancelled_by?: string | null;
+          cess_total?: number;
+          cgst_total?: number;
+          created_at?: string;
+          created_by?: string | null;
+          expected_date?: string | null;
+          financial_year?: string;
+          id?: string;
+          igst_total?: number;
+          notes?: string | null;
+          order_date?: string;
+          po_number?: string;
+          sgst_total?: number;
+          status?: string;
+          subtotal?: number;
+          supplier_id?: string;
+          supply?: string | null;
+          tax_total?: number;
+          tenant_id?: string;
+          total?: number;
+          updated_at?: string;
+          updated_by?: string | null;
+          warehouse_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchase_orders_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_supplier_fkey";
+            columns: ["tenant_id", "supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_orders_warehouse_fkey";
+            columns: ["tenant_id", "warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       resources: {
         Row: {
           branch_id: string;
@@ -6779,6 +6976,7 @@ export type Database = {
         Args: { p_payment: Json; p_provider: string; p_subscription: Json };
         Returns: Json;
       };
+      approve_purchase_order: { Args: { p_order_id: string }; Returns: undefined };
       attach_checkout_subscription: {
         Args: {
           p_change_id: string;
@@ -6815,6 +7013,10 @@ export type Database = {
       cancel_import_job: { Args: { p_job_id: string }; Returns: undefined };
       cancel_invoice: {
         Args: { p_invoice_id: string; p_reason: string };
+        Returns: undefined;
+      };
+      cancel_purchase_order: {
+        Args: { p_order_id: string; p_reason?: string };
         Returns: undefined;
       };
       cancel_subscription: { Args: { p_tenant_id: string }; Returns: Json };
@@ -6894,6 +7096,7 @@ export type Database = {
       create_product: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_product_category: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_product_variant: { Args: { p_data: Json; p_product_id: string }; Returns: string };
+      create_purchase_order: { Args: { p_data: Json; p_tenant_id: string }; Returns: Json };
       create_resource: { Args: { p_resource: Json; p_tenant_id: string }; Returns: string };
       create_role: { Args: { p_role: Json; p_tenant_id: string }; Returns: string };
       create_service:{ Args: { p_data: Json; p_tenant_id: string }; Returns: string };
@@ -7579,6 +7782,10 @@ export type Database = {
       update_product: { Args: { p_changes: Json; p_product_id: string }; Returns: undefined };
       update_product_category: { Args: { p_category_id: string; p_changes: Json }; Returns: undefined };
       update_product_variant: { Args: { p_changes: Json; p_variant_id: string }; Returns: undefined };
+      update_purchase_order: {
+        Args: { p_changes: Json; p_order_id: string };
+        Returns: undefined;
+      };
       update_resource: {
         Args: { p_changes: Json; p_resource_id: string };
         Returns: undefined;

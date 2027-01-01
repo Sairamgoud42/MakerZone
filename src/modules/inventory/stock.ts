@@ -212,3 +212,7 @@ export function isLowStock(onHand: number, minStock: number | null): boolean {
 export function stockValue(onHand: number, avgCost: number): number {
   return Math.round(onHand * avgCost * 100) / 100;
 }
+
+/** The quantity and cost rules, for the module's other documents (purchase orders). */
+export const stockQuantitySchema = quantity;
+export const stockUnitCostSchema = unitCost;

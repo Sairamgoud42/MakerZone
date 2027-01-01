@@ -386,6 +386,11 @@ const registry: Registry = {
       { label: "Stock", href: "/stock", permission: "inventory.stock.view" },
       { label: "Warehouses", href: "/warehouses", permission: "inventory.warehouse.view" },
       { label: "Suppliers", href: "/suppliers", permission: "inventory.purchase_order.view" },
+      {
+        label: "Purchase orders",
+        href: "/purchase-orders",
+        permission: "inventory.purchase_order.view",
+      },
     ],
   }),
   ecommerce: mod("ecommerce", {
