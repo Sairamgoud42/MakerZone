@@ -1,10 +1,12 @@
-// /api/v1/imports (§8.E): customers and services from CSV or Excel.
+// /api/v1/imports (§8.E): customers, services and opening stock from CSV or Excel.
 //   GET   the latest imports (core.import_export.view)
-//   POST  multipart/form-data { entity: customers|services, file }: reads and
-//         checks the file and stores it as an import waiting to run (201): the
-//         preview, with every problem by row. Nothing is imported yet: POST
-//         /api/v1/imports/{id}/commit runs it. core.import_export.create and
-//         the right to create those records (checked again by the database).
+//   POST  multipart/form-data { entity: customers|services|opening_stock, file }:
+//         reads and checks the file and stores it as an import waiting to run
+//         (201): the preview, with every problem by row. Nothing is imported
+//         yet: POST /api/v1/imports/{id}/commit runs it. core.import_export.create
+//         and the right to create those records (checked again by the
+//         database); opening stock needs the Inventory module and
+//         inventory.stock.create (each row, its warehouse's branch).
 import { AppError } from "@/lib/errors";
 import { route } from "@/lib/http";
 import { IMPORT_MAX_BYTES, importEntitySchema } from "@/modules/core";
@@ -36,9 +38,12 @@ export const POST = route(
     const parsed = importEntitySchema.safeParse(form.get("entity"));
     if (!parsed.success) {
       throw new AppError("VALIDATION_FAILED", {
-        message: "Choose customers or services.",
-        details: { issues: [{ path: "entity", message: "Choose customers or services." }] },
+        message: "Choose what to import.",
+        details: { issues: [{ path: "entity", message: "Choose what to import." }] },
       });
+    }
+    if (parsed.data === "opening_stock") {
+      requireAccess(ctx, { module: "inventory", permission: "inventory.stock.create" });
     }
     const file = form.get("file");
     if (!(file instanceof File)) throw fileProblem("Choose a file.");

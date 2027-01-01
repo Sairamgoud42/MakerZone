@@ -4,11 +4,11 @@
 import { z } from "zod";
 
 import { downloadResponse, parseParams, parseQuery, route } from "@/lib/http";
-import { importEntitySchema, spreadsheetFormatSchema } from "@/modules/core";
+import { exportEntitySchema, spreadsheetFormatSchema } from "@/modules/core";
 import { exportRecords } from "@/modules/core/server";
 import { getRequestContext, requireAccess } from "@/modules/tenants/server";
 
-const paramsSchema = z.object({ entity: importEntitySchema });
+const paramsSchema = z.object({ entity: exportEntitySchema });
 const querySchema = z.object({ format: spreadsheetFormatSchema });
 
 export const GET = route(

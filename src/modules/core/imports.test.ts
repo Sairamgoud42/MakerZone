@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  EXPORT_ENTITIES,
+  IMPORT_ENTITIES,
   checkCustomerRow,
+  checkOpeningStockRow,
   checkServiceRow,
   cleanCell,
   duplicateKeys,
   findTaxRate,
   importTemplate,
+  indexOpeningStock,
   matchHeader,
   parseDate,
   parseYesNo,
@@ -208,6 +212,119 @@ describe("duplicateKeys", () => {
       { field: "Name", value: "haircut" },
     ]);
   });
+
+  it("is the item at its warehouse for opening stock", () => {
+    expect(
+      duplicateKeys("opening_stock", { line: 2, data: { warehouse_id: "w1", variant_id: "v1" } }),
+    ).toEqual([{ field: "SKU", value: "w1:v1" }]);
+  });
+});
+
+const W1 = "00000000-0000-4000-8000-0000000000a1";
+const W2 = "00000000-0000-4000-8000-0000000000a2";
+const W3 = "00000000-0000-4000-8000-0000000000a3";
+const V1 = "00000000-0000-4000-8000-0000000000b1";
+const V2 = "00000000-0000-4000-8000-0000000000b2";
+const STOCK = indexOpeningStock(
+  [
+    { id: W1, code: "WH-1", name: "Main store" },
+    { id: W2, code: "NORTH", name: "Back room" },
+    { id: W3, code: "SOUTH", name: "back room" },
+  ],
+  [
+    { id: V1, sku: "SKU-00001", barcode: "8901234567890", label: "Shampoo (200 ml)" },
+    { id: V2, sku: "OIL-1", barcode: null, label: "Hair oil" },
+  ],
+);
+const stockRow = (values: Record<string, string>) => checkOpeningStockRow(4, values, STOCK);
+
+describe("checkOpeningStockRow", () => {
+  it("finds the warehouse by code or name and the item by SKU or barcode", () => {
+    expect(
+      stockRow({ warehouse: "wh-1", sku: "sku-00001", quantity: "1,200.5", unitCost: "₹ 45.50" }),
+    ).toEqual({
+      ready: {
+        line: 4,
+        data: {
+          warehouse_id: W1,
+          variant_id: V1,
+          quantity: 1200.5,
+          unit_cost: 45.5,
+          warehouse: "Main store",
+          item: "Shampoo (200 ml)",
+        },
+      },
+      problems: [],
+    });
+    // By name (any case) and barcode; no cost: the purchase price (left to the database).
+    expect(
+      stockRow({ warehouse: " main STORE ", barcode: "8901234567890", quantity: "3" }).ready?.data,
+    ).toEqual({
+      warehouse_id: W1,
+      variant_id: V1,
+      quantity: 3,
+      warehouse: "Main store",
+      item: "Shampoo (200 ml)",
+    });
+    // Both given and the same item.
+    expect(
+      stockRow({ warehouse: "NORTH", sku: "SKU-00001", barcode: "8901234567890", quantity: "2" })
+        .problems,
+    ).toEqual([]);
+  });
+
+  it("names the column of each problem", () => {
+    const problems = (values: Record<string, string>) =>
+      stockRow(values).problems.map((p) => [p.column, p.message]);
+    expect(problems({ quantity: "1" })).toEqual([
+      ["Warehouse", "Enter the warehouse's code or name."],
+      ["SKU", "Enter the item's SKU or barcode."],
+    ]);
+    expect(problems({ warehouse: "Back room", sku: "OIL-1", quantity: "1" })).toEqual([
+      ["Warehouse", 'More than one warehouse is called "Back room"; use its code.'],
+    ]);
+    expect(problems({ warehouse: "Attic", sku: "NOPE", quantity: "1" })).toEqual([
+      [
+        "Warehouse",
+        'No warehouse you can use has the code or name "Attic". Add it under Warehouses first.',
+      ],
+      ["SKU", 'No item has the SKU "NOPE". Add it under Products first.'],
+    ]);
+    expect(problems({ warehouse: "WH-1", barcode: "000000", quantity: "1" })).toEqual([
+      ["Barcode", 'No item has the barcode "000000".'],
+    ]);
+    expect(
+      problems({ warehouse: "WH-1", sku: "OIL-1", barcode: "8901234567890", quantity: "1" }),
+    ).toEqual([["Barcode", "This barcode is Shampoo (200 ml)'s, not the SKU's item."]]);
+    expect(problems({ warehouse: "WH-1", sku: "OIL-1", barcode: "000000", quantity: "1" })).toEqual(
+      [["Barcode", "The SKU's item doesn't have the barcode \"000000\"."]],
+    );
+    expect(problems({ warehouse: "WH-1", sku: "OIL-1", quantity: "" })).toEqual([
+      ["Quantity", "Enter a quantity."],
+    ]);
+    expect(problems({ warehouse: "WH-1", sku: "OIL-1", quantity: "0" })).toEqual([
+      ["Quantity", "Enter a quantity above 0."],
+    ]);
+    expect(problems({ warehouse: "WH-1", sku: "OIL-1", quantity: "1.2345" })).toEqual([
+      ["Quantity", "Use at most 3 decimals."],
+    ]);
+    expect(problems({ warehouse: "WH-1", sku: "OIL-1", quantity: "1", unitCost: "-2" })).toEqual([
+      ["Cost each", "The cost can't be negative."],
+    ]);
+    expect(problems({ warehouse: "WH-1", sku: "OIL-1", quantity: "1", unitCost: "2.345" })).toEqual(
+      [["Cost each", "Use at most 2 decimals."]],
+    );
+    expect(problems({ warehouse: "WH-1", sku: "OIL-1", quantity: "ten" })).toEqual([
+      ["Quantity", "Enter a quantity."],
+    ]);
+  });
+});
+
+describe("entities", () => {
+  it("imports opening stock, but exports only customers and services", () => {
+    expect(IMPORT_ENTITIES).toContain("opening_stock");
+    expect(EXPORT_ENTITIES).toEqual(["customers", "services"]);
+  });
 });
 
 describe("importTemplate", () => {
@@ -225,5 +342,31 @@ describe("importTemplate", () => {
     expect(
       checkCustomerRow(2, Object.fromEntries(cm.keys.map((k, i) => [k, c.example[i]]))).problems,
     ).toEqual([]);
+    const o = importTemplate("opening_stock");
+    expect(o.header).toEqual([
+      "Warehouse *",
+      "Product",
+      "SKU",
+      "Barcode",
+      "Quantity *",
+      "Cost each",
+    ]);
+    const om = matchHeader("opening_stock", o.header);
+    expect(om.missing).toEqual([]);
+    const example = Object.fromEntries(om.keys.map((k, i) => [k, o.example[i]]));
+    expect(
+      checkOpeningStockRow(
+        2,
+        example,
+        indexOpeningStock(
+          [{ id: W1, code: "WH-1", name: "Main" }],
+          [{ id: V1, sku: "SKU-00001", barcode: null, label: "Shampoo" }],
+        ),
+      ).problems,
+    ).toEqual([]);
+    // What people call these columns.
+    expect(
+      matchHeader("opening_stock", ["Location", "Item code", "Qty", "Cost price"]).keys,
+    ).toEqual(["warehouse", "sku", "quantity", "unitCost"]);
   });
 });

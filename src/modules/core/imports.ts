@@ -1,9 +1,10 @@
 /**
- * Import / export (§8.E, Task 6.12) for customers and services: the columns
- * of each template, how a file's header is matched to them, and how each row
- * is checked: with the same schemas as the forms, so an imported record
- * obeys the same rules as one typed in. Client-safe and pure; reading files
- * and storing the job is done by the server (services/imports.ts).
+ * Import / export (§8.E, Task 6.12) for customers and services, and opening
+ * stock (Task 13.3, FR-INV-12): the columns of each template, how a file's
+ * header is matched to them, and how each row is checked: with the same
+ * rules as the forms, so an imported record obeys the same rules as one typed
+ * in. Client-safe and pure; reading files and storing the job is done by the
+ * server (services/imports.ts).
  */
 import { z } from "zod";
 
@@ -11,13 +12,21 @@ import { createCustomerSchema } from "@/modules/customers";
 
 import { createServiceSchema } from "./catalog";
 
-export const IMPORT_ENTITIES = ["customers", "services"] as const;
+export const IMPORT_ENTITIES = ["customers", "services", "opening_stock"] as const;
 export type ImportEntity = (typeof IMPORT_ENTITIES)[number];
 export const IMPORT_ENTITY_LABELS: Record<ImportEntity, string> = {
   customers: "Customers",
   services: "Services",
+  opening_stock: "Opening stock",
 };
 export const importEntitySchema = z.enum(IMPORT_ENTITIES, {
+  error: "Choose what to import.",
+});
+
+/** What can be exported. Opening stock is imported once; stock reports export it (later). */
+export const EXPORT_ENTITIES = ["customers", "services"] as const satisfies readonly ImportEntity[];
+export type ExportEntity = (typeof EXPORT_ENTITIES)[number];
+export const exportEntitySchema = z.enum(EXPORT_ENTITIES, {
   error: "Choose customers or services.",
 });
 
@@ -183,6 +192,52 @@ export const IMPORT_COLUMNS: Record<ImportEntity, readonly ImportColumn[]> = {
       aliases: ["bookable online", "online"],
     },
     { key: "description", label: "Description", hint: "Up to 1000 characters.", example: "" },
+  ],
+  opening_stock: [
+    {
+      key: "warehouse",
+      label: "Warehouse",
+      required: true,
+      hint: "The warehouse's code (e.g. WH-1) or its name.",
+      example: "WH-1",
+      aliases: ["warehouse code", "warehouse name", "location", "store", "godown"],
+    },
+    {
+      key: "product",
+      label: "Product",
+      hint: "For your reference; the SKU or barcode picks the item.",
+      example: "Shampoo 200 ml",
+      aliases: ["product name", "item", "item name"],
+    },
+    {
+      key: "sku",
+      label: "SKU",
+      hint: "The item's SKU (any case). Blank: its barcode.",
+      example: "SKU-00001",
+      aliases: ["item code", "product code", "sku code"],
+    },
+    {
+      key: "barcode",
+      label: "Barcode",
+      hint: "Picks the item when there's no SKU.",
+      example: "",
+      aliases: ["ean", "upc", "barcode number"],
+    },
+    {
+      key: "quantity",
+      label: "Quantity",
+      required: true,
+      hint: "On hand now: above 0, up to 3 decimals.",
+      example: "12",
+      aliases: ["qty", "stock", "opening stock", "opening quantity", "on hand"],
+    },
+    {
+      key: "unitCost",
+      label: "Cost each",
+      hint: "What one cost, in rupees, up to 2 decimals. Blank: the item's purchase price.",
+      example: "45",
+      aliases: ["unit cost", "cost", "cost price", "purchase price", "rate"],
+    },
   ],
 };
 
@@ -431,13 +486,165 @@ export function checkServiceRow(
   };
 }
 
-/** The keys a record must not share with another: customers' phone, email, code; services' name. */
+// ── Opening stock (Task 13.3) ──────────────────────────────────────────────
+
+export interface ImportWarehouse {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface ImportVariant {
+  id: string;
+  sku: string;
+  barcode: string | null;
+  /** "Shampoo (200 ml)", for the preview. */
+  label: string;
+}
+
+/** The warehouses and items a file's rows are matched to, indexed once per file. */
+export interface OpeningStockIndex {
+  byCode: ReadonlyMap<string, ImportWarehouse>;
+  byName: ReadonlyMap<string, readonly ImportWarehouse[]>;
+  bySku: ReadonlyMap<string, ImportVariant>;
+  byBarcode: ReadonlyMap<string, ImportVariant>;
+}
+
+export function indexOpeningStock(
+  warehouses: readonly ImportWarehouse[],
+  variants: readonly ImportVariant[],
+): OpeningStockIndex {
+  const byName = new Map<string, ImportWarehouse[]>();
+  for (const w of warehouses) {
+    const key = w.name.trim().toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), w]);
+  }
+  return {
+    byCode: new Map(warehouses.map((w) => [w.code.toUpperCase(), w])),
+    byName,
+    bySku: new Map(variants.map((v) => [v.sku.toLowerCase(), v])),
+    byBarcode: new Map(variants.filter((v) => v.barcode).map((v) => [v.barcode as string, v])),
+  };
+}
+
+/** "1,250.5" or "₹ 45" → a number; blank is missing. */
+const numberText = (v: unknown) =>
+  typeof v === "string" ? v.replace(/[₹,\s]/g, "") || undefined : v;
+const decimals = (places: number) => (n: number) =>
+  Math.abs(n * 10 ** places - Math.round(n * 10 ** places)) < 1e-6;
+
+/** As the opening-stock form (modules/inventory): above 0, up to 100 crore, 3 decimals. */
+const stockQuantity = z.preprocess(
+  numberText,
+  z.coerce
+    .number({ error: "Enter a quantity." })
+    .gt(0, { error: "Enter a quantity above 0." })
+    .max(1_000_000_000, { error: "Enter at most 1,00,00,00,000." })
+    .refine(decimals(3), { error: "Use at most 3 decimals." }),
+);
+const stockCost = z.preprocess(
+  numberText,
+  z.coerce
+    .number({ error: "Enter the cost." })
+    .min(0, { error: "The cost can't be negative." })
+    .max(10_000_000, { error: "Enter at most 1,00,00,000." })
+    .refine(decimals(2), { error: "Use at most 2 decimals." })
+    .optional(),
+);
+
+/**
+ * One row of an opening-stock file: the warehouse by code or name, the item
+ * by SKU or barcode (both must agree), the quantity and the cost. Ready
+ * rows carry the ids (warehouse_id, variant_id, quantity, unit_cost) and,
+ * for the preview, the warehouse's name and the item's label.
+ */
+export function checkOpeningStockRow(
+  line: number,
+  values: Readonly<Record<string, string>>,
+  index: OpeningStockIndex,
+): CheckedRow {
+  const v = (key: string) => cleanCell(values[key]);
+  const problems: RowProblem[] = [];
+  const problem = (column: string, message: string) => problems.push({ line, column, message });
+
+  let warehouse: ImportWarehouse | undefined;
+  const place = v("warehouse");
+  if (!place) problem("Warehouse", "Enter the warehouse's code or name.");
+  else {
+    warehouse = index.byCode.get(place.toUpperCase());
+    if (!warehouse) {
+      const named = index.byName.get(place.toLowerCase()) ?? [];
+      if (named.length === 1) warehouse = named[0];
+      else if (named.length > 1) {
+        problem("Warehouse", `More than one warehouse is called "${place}"; use its code.`);
+      } else {
+        problem(
+          "Warehouse",
+          `No warehouse you can use has the code or name "${place}". Add it under Warehouses first.`,
+        );
+      }
+    }
+  }
+
+  let item: ImportVariant | undefined;
+  const sku = v("sku");
+  const barcode = v("barcode");
+  if (!sku && !barcode) problem("SKU", "Enter the item's SKU or barcode.");
+  if (sku) {
+    item = index.bySku.get(sku.toLowerCase());
+    if (!item) problem("SKU", `No item has the SKU "${sku}". Add it under Products first.`);
+  }
+  if (barcode) {
+    const scanned = index.byBarcode.get(barcode);
+    if (!scanned) {
+      if (!sku) problem("Barcode", `No item has the barcode "${barcode}".`);
+      else if (item) problem("Barcode", `The SKU's item doesn't have the barcode "${barcode}".`);
+    } else if (!item && !sku) item = scanned;
+    else if (item && scanned.id !== item.id) {
+      problem("Barcode", `This barcode is ${scanned.label}'s, not the SKU's item.`);
+    }
+  }
+
+  const quantity = stockQuantity.safeParse(v("quantity"));
+  if (!quantity.success)
+    problem("Quantity", quantity.error.issues[0]?.message ?? "Enter a quantity.");
+  const cost = stockCost.safeParse(v("unitCost"));
+  if (!cost.success) problem("Cost each", cost.error.issues[0]?.message ?? "Enter the cost.");
+
+  if (problems.length > 0 || !warehouse || !item || !quantity.success || !cost.success) {
+    return { ready: null, problems };
+  }
+  return {
+    ready: {
+      line,
+      data: defined({
+        warehouse_id: warehouse.id,
+        variant_id: item.id,
+        quantity: quantity.data,
+        unit_cost: cost.data,
+        warehouse: warehouse.name,
+        item: item.label,
+      }),
+    },
+    problems: [],
+  };
+}
+
+/**
+ * The keys a record must not share with another: customers' phone, email,
+ * code; services' name; opening stock's item at a warehouse (field "SKU").
+ */
 export function duplicateKeys(
   entity: ImportEntity,
   row: ReadyRow,
 ): { field: string; value: string }[] {
   if (entity === "services") {
     return [{ field: "Name", value: String(row.data.name).toLowerCase() }];
+  }
+  if (entity === "opening_stock") {
+    return [
+      { field: "SKU", value: `${String(row.data.warehouse_id)}:${String(row.data.variant_id)}` },
+    ];
   }
   const keys: { field: string; value: string }[] = [];
   if (row.data.phone_e164) keys.push({ field: "Phone", value: String(row.data.phone_e164) });
