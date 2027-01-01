@@ -5298,6 +5298,78 @@ export type Database = {
           },
         ];
       };
+      suppliers: {
+        Row: {
+          address: NonNullable<Json>;
+          code: string;
+          contact_person: string | null;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          email: string | null;
+          gstin: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          notes: string | null;
+          payment_terms_days: number | null;
+          phone_e164: string | null;
+          state_code: string | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          address?: NonNullable<Json>;
+          code: string;
+          contact_person?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          email?: string | null;
+          gstin?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          notes?: string | null;
+          payment_terms_days?: number | null;
+          phone_e164?: string | null;
+          state_code?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          address?: NonNullable<Json>;
+          code?: string;
+          contact_person?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          email?: string | null;
+          gstin?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          notes?: string | null;
+          payment_terms_days?: number | null;
+          phone_e164?: string | null;
+          state_code?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "suppliers_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       support_ticket_attachments: {
         Row: {
           author_id: string | null;
@@ -6831,6 +6903,7 @@ export type Database = {
       };
       create_staff: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_staff_break: { Args: { p_break: Json; p_staff_id: string }; Returns: string };
+      create_supplier: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       create_support_ticket: {
         Args: { p_tenant_id: string; p_ticket: Json };
         Returns: string;
@@ -6942,6 +7015,7 @@ export type Database = {
       delete_service:{ Args: { p_service_id: string }; Returns: undefined };
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
+      delete_supplier: { Args: { p_supplier_id: string }; Returns: undefined };
       delete_tag: { Args: { p_tag_id: string; p_tenant_id: string }; Returns: undefined };
       delete_warehouse: { Args: { p_warehouse_id: string }; Returns: undefined };
       deposit_refunds_due: {
@@ -7523,6 +7597,10 @@ export type Database = {
       };
       update_staff: {
         Args: { p_changes: Json; p_staff_id: string };
+        Returns: undefined;
+      };
+      update_supplier: {
+        Args: { p_changes: Json; p_supplier_id: string };
         Returns: undefined;
       };
       update_tax_rate: {

@@ -219,6 +219,9 @@ begin
   insert into public.stock_balances (tenant_id, variant_id, warehouse_id, qty_on_hand, avg_cost) values (p_tenant, p_tenant, p_tenant, 12, 300);
   insert into public.inventory_transactions (tenant_id, variant_id, warehouse_id, txn_type, qty_in, unit_cost, balance_after)
   values (p_tenant, p_tenant, p_tenant, 'opening', 12, 300, 12);
+  -- Suppliers (13.4).
+  insert into public.suppliers (id, tenant_id, code, name, gstin, state_code)
+  values (p_tenant, p_tenant, 'SUP-1', 'Kerala Oils', '32ABCDE1234F1Z5', '32');
 end;
 $$;
 

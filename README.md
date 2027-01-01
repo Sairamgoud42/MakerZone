@@ -1077,6 +1077,23 @@ Where stock is kept and how it moves (FR-INV-02, FR-INV-03, FR-INV-08, FR-INV-10
 - **Who:** `inventory.warehouse.*` (new; the Owner, Business Admin and Inventory Manager have all of it, a Branch Manager adds and changes their own branch's warehouses, everyone who sees stock sees warehouses) and `inventory.stock.view` / `create`, each for the warehouse's branch. Reads go through RLS in the caller's branches; writes only through the functions, which also need the Inventory module and audit (`warehouse.*`, `stock.opening_recorded`).
 - **Not yet:** goods receipts and purchase orders, sales and goods issues, transfers, adjustments, batches, low-stock alerts, product import and stock export, and stock reports. These come in the next Phase 13 tasks. Removing a product that still has stock is allowed for now (its balance stays, hidden); the adjustments task adds the check.
 
+## Suppliers (Task 13.4)
+
+Who the business buys from (FR-INV-05), in the Inventory module. Purchase orders, goods receipts, supplier invoices and purchase returns (the next Phase 13 tasks) refer to them. Code: `src/modules/inventory` (`suppliers.ts`, `services/suppliers.ts`). Pages: `/suppliers` (search, active or inactive), `/suppliers/new` and `/suppliers/{id}`.
+
+| Endpoint                                                                | Does                                                                                                                                         |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/suppliers?q=&status=active\|inactive\|all&page=&pageSize=` | `{ items, total, page, pageSize }` by name, 25 a page; `q`: name, code, contact person, email, GSTIN or 3+ phone digits                      |
+| `POST /api/v1/suppliers`                                                | `{ name, code?, contactPerson?, phone?, email?, gstin?, stateCode?, address?, paymentTermsDays?, notes?, isActive? }`; 201 with the supplier |
+| `GET` / `PATCH` / `DELETE /api/v1/suppliers/{id}`                       | read; change (null or blank clears an optional field); remove (soft, 204)                                                                    |
+
+- **One of each:** a name (any case), a code and a GSTIN belong to one supplier in the business (409 on the field). Codes are short references (`SUP-1`, `SUP-2`, … when left empty, or their own, e.g. from Tally).
+- **GST:** the GSTIN is checked and upper-cased; its first two digits are the supplier's GST state, which decides IGST or CGST + SGST on its bills. A supplier with a GSTIN always has that state.
+- **Payment terms:** days to pay a bill (0 is on receipt; up to 365); blank when not agreed.
+- **Inactive** suppliers keep their history but won't be offered for new purchases. Removing one frees its name, code and GSTIN; a supplier with open purchase orders will be refused once purchase orders exist.
+- **Who:** the role matrix groups suppliers with purchase orders, so it is `inventory.purchase_order.*`: the Owner, Business Admin and Inventory Manager manage them, a Branch Manager sees and adds them, the Accountant sees them. Reads go through RLS; writes only through `create_supplier` / `update_supplier` / `delete_supplier`, which also need the Inventory module and audit (`supplier.*`).
+- **Not yet:** a supplier's purchases, bills and balance due (with purchase orders and supplier invoices), and importing suppliers from Excel (with the Phase 13 import/export task).
+
 ## Staff and services
 
 Which staff perform which services (FR-APT-01, FR-APT-02), each optionally with their own duration and price. Needs the Appointments module. Code: `src/modules/appointments` (`staff-services.ts`, `services/staff-services.ts`). Pages: a **Services** card on `/staff/{id}` and a **Performed by** card on `/services/{id}` (one shared table: tick, and fill in a duration or price only where it differs).

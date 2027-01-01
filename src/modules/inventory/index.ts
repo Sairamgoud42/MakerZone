@@ -1,7 +1,7 @@
 /**
  * Public API of the inventory module: warehouses and the stock ledger
- * (Task 13.2). Later tasks add goods receipts, transfers, adjustments and the
- * rest of Phase 13.
+ * (Task 13.2), suppliers (Task 13.4). Later tasks add purchase orders, goods
+ * receipts, transfers, adjustments and the rest of Phase 13.
  *
  * This entry is client-safe (schemas, types, helpers). Server code imports the
  * services from "@/modules/inventory/server".
@@ -31,3 +31,13 @@ export {
   type TxnType,
   type UpdateWarehouseInput,
 } from "./stock";
+export {
+  SUPPLIER_PAGE_SIZE,
+  createSupplierSchema,
+  listSuppliersQuerySchema,
+  paymentTermsLabel,
+  updateSupplierSchema,
+  type CreateSupplierInput,
+  type ListSuppliersQuery,
+  type UpdateSupplierInput,
+} from "./suppliers";
