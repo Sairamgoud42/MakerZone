@@ -17,6 +17,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import {
+  EXPORT_ENTITIES,
   IMPORT_ENTITIES,
   IMPORT_ENTITY_LABELS,
   importEntitySchema,
@@ -115,16 +116,16 @@ async function ImportExport({
   }
 
   const active = ctx.tenant.status === "active";
+  const inventory = ctx.entitlements.inventory && ctx.enabledModules.has("inventory");
+  const mayImport: Record<ImportEntity, boolean> = {
+    customers: can("core.customer.create"),
+    services: can("core.service.create") && ctx.membership.allBranches,
+    opening_stock: Boolean(inventory) && can("inventory.stock.create"),
+  };
   const importable: ImportEntity[] =
-    active && can("core.import_export.create")
-      ? IMPORT_ENTITIES.filter((e) =>
-          e === "customers"
-            ? can("core.customer.create")
-            : can("core.service.create") && ctx.membership.allBranches,
-        )
-      : [];
+    active && can("core.import_export.create") ? IMPORT_ENTITIES.filter((e) => mayImport[e]) : [];
   const exportable = canExport
-    ? IMPORT_ENTITIES.filter((e) =>
+    ? EXPORT_ENTITIES.filter((e) =>
         can(e === "customers" ? "core.customer.view" : "core.service.view"),
       )
     : [];
@@ -139,7 +140,10 @@ async function ImportExport({
           title="Import"
           description={
             <>
-              Add many {importable.map((e) => IMPORT_ENTITY_LABELS[e].toLowerCase()).join(" or ")}{" "}
+              Add many{" "}
+              {new Intl.ListFormat("en-GB", { type: "disjunction" }).format(
+                importable.map((e) => IMPORT_ENTITY_LABELS[e].toLowerCase()),
+              )}{" "}
               at once from Excel or CSV. Every row is checked like a form; rows with problems are
               skipped and listed.
             </>

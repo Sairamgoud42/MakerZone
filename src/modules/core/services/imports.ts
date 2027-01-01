@@ -1,5 +1,7 @@
 /**
- * Imports (§8.E, Task 6.12): customers and services from CSV or Excel.
+ * Imports (§8.E, Task 6.12): customers and services from CSV or Excel; and
+ * opening stock (Task 13.3, FR-INV-12), matched to the warehouses and items
+ * they can see.
  *
  *   1. checkImportFile reads the file (src/services/spreadsheets), matches the
  *      header to the template's columns, checks every row with the forms'
@@ -7,7 +9,8 @@
  *      and stores the job with create_import_job(): the ready rows and every
  *      problem. Nothing is imported yet; the job is the preview.
  *   2. runImportJob → commit_import_job(): the ready rows, each through
- *      create_customer / create_service, in one transaction with the result.
+ *      create_customer / create_service / the opening-stock line (each row
+ *      on its own), in one transaction with the result.
  *   3. The problems can be downloaded as a CSV (row, column, problem).
  */
 import "server-only";
@@ -34,14 +37,20 @@ import {
   IMPORT_MAX_BYTES,
   IMPORT_MAX_ROWS,
   checkCustomerRow,
+  checkOpeningStockRow,
   checkServiceRow,
   duplicateKeys,
   importTemplate,
+  indexOpeningStock,
   matchHeader,
+  type CheckedRow,
   type ImportEntity,
+  type ImportVariant,
+  type OpeningStockIndex,
   type ReadyRow,
   type RowProblem,
 } from "../imports";
+import { variantLabel } from "../products";
 import { listTaxRates } from "./tax";
 
 type Client = SupabaseClient<Database>;
@@ -158,6 +167,18 @@ function previewOf(entity: ImportEntity, value: unknown): ImportJob["preview"] {
       ]),
     };
   }
+  if (entity === "opening_stock") {
+    return {
+      columns: ["Row", "Warehouse", "Item", "Quantity", "Cost each"],
+      rows: rows.map((r) => [
+        String(r.line),
+        text(r.data.warehouse),
+        text(r.data.item),
+        text(r.data.quantity),
+        r.data.unit_cost === undefined ? "Purchase price" : text(r.data.unit_cost),
+      ]),
+    };
+  }
   return {
     columns: ["Row", "Name", "Category", "Duration", "Price"],
     rows: rows.map((r) => [
@@ -186,10 +207,14 @@ async function withoutDuplicates(
     const keys = duplicateKeys(entity, row);
     const repeat = keys.find((k) => seen.has(`${k.field}|${k.value}`));
     if (repeat) {
+      const first = seen.get(`${repeat.field}|${repeat.value}`);
       problems.push({
         line: row.line,
         column: repeat.field,
-        message: `The same ${repeat.field.toLowerCase()} is on row ${seen.get(`${repeat.field}|${repeat.value}`)}.`,
+        message:
+          entity === "opening_stock"
+            ? `This item and warehouse are on row ${first} too.`
+            : `The same ${repeat.field.toLowerCase()} is on row ${first}.`,
       });
       continue;
     }
@@ -206,7 +231,9 @@ async function withoutDuplicates(
     p_values:
       entity === "customers"
         ? { phones: values("Phone"), emails: values("Email"), codes: values("Customer code") }
-        : { names: values("Name") },
+        : entity === "opening_stock"
+          ? { pairs: values("SKU") }
+          : { names: values("Name") },
   });
   if (error) throw importError(error);
   const found = z.record(z.string(), z.array(z.string())).parse(data ?? {});
@@ -215,18 +242,58 @@ async function withoutDuplicates(
     ...(found.emails ?? []).map((v) => `Email|${v.toLowerCase()}`),
     ...(found.codes ?? []).map((v) => `Customer code|${v}`),
     ...(found.names ?? []).map((v) => `Name|${v.toLowerCase()}`),
+    ...(found.pairs ?? []).map((v) => `SKU|${v}`),
   ]);
-  const what = entity === "customers" ? "A customer" : "A service";
+  const exists = (field: string) =>
+    entity === "opening_stock"
+      ? "This item already has stock movements at this warehouse."
+      : `${entity === "customers" ? "A customer" : "A service"} with this ${field.toLowerCase()} already exists.`;
   return unique.filter((row) => {
     const clash = duplicateKeys(entity, row).find((k) => existing.has(`${k.field}|${k.value}`));
     if (!clash) return true;
     problems.push({
       line: row.line,
       column: clash.field,
-      message: `${what} with this ${clash.field.toLowerCase()} already exists.`,
+      message: exists(clash.field),
     });
     return false;
   });
+}
+
+const VARIANT_PAGE = 1000;
+/** Catalogues larger than this need background processing (later). */
+const VARIANT_MAX = 50_000;
+
+/** The warehouses and items they can see, for matching an opening-stock file. */
+async function openingStockIndex(client: Client, tenantId: string): Promise<OpeningStockIndex> {
+  const warehouses = await client
+    .from("warehouses")
+    .select("id, code, name")
+    .eq("tenant_id", tenantId)
+    .limit(VARIANT_PAGE);
+  if (warehouses.error) throw importError(warehouses.error);
+  const variants: ImportVariant[] = [];
+  for (let from = 0; from < VARIANT_MAX; from += VARIANT_PAGE) {
+    const { data, error } = await client
+      .from("product_variants")
+      .select("id, sku, barcode, attributes, products!inner(name)")
+      .eq("tenant_id", tenantId)
+      .order("id")
+      .range(from, from + VARIANT_PAGE - 1);
+    if (error) throw importError(error);
+    for (const v of data ?? []) {
+      const options = variantLabel((v.attributes ?? {}) as Record<string, string>);
+      const product = (v.products as { name: string } | null)?.name ?? v.sku;
+      variants.push({
+        id: v.id,
+        sku: v.sku,
+        barcode: v.barcode,
+        label: options ? `${product} (${options})` : product,
+      });
+    }
+    if (!data || data.length < VARIANT_PAGE) break;
+  }
+  return indexOpeningStock(warehouses.data ?? [], variants);
 }
 
 /** Reads and checks a file, and stores it as a job waiting to be imported. */
@@ -252,7 +319,15 @@ export async function checkImportFile(
   }
   if (data.length === 0) throw fileProblem("This file has a header but no rows.");
 
-  const rates = entity === "services" ? await listTaxRates(client, tenantId) : [];
+  let check: (line: number, values: Record<string, string>) => CheckedRow;
+  if (entity === "customers") check = checkCustomerRow;
+  else if (entity === "services") {
+    const rates = await listTaxRates(client, tenantId);
+    check = (line, values) => checkServiceRow(line, values, rates);
+  } else {
+    const index = await openingStockIndex(client, tenantId);
+    check = (line, values) => checkOpeningStockRow(line, values, index);
+  }
   const ready: ReadyRow[] = [];
   const problems: RowProblem[] = [];
   for (const row of data) {
@@ -260,10 +335,7 @@ export async function checkImportFile(
     match.keys.forEach((key, i) => {
       if (key) values[key] = row.cells[i] ?? "";
     });
-    const checked =
-      entity === "customers"
-        ? checkCustomerRow(row.line, values)
-        : checkServiceRow(row.line, values, rates);
+    const checked = check(row.line, values);
     if (checked.ready) ready.push(checked.ready);
     problems.push(...checked.problems);
   }

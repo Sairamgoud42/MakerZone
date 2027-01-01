@@ -1,4 +1,4 @@
-// GET /api/v1/imports/templates/{customers|services}?format=xlsx|csv: the
+// GET /api/v1/imports/templates/{customers|services|opening_stock}?format=xlsx|csv: the
 // file to fill in (header, an example row; Excel adds notes on each column).
 import { z } from "zod";
 

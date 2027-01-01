@@ -135,7 +135,13 @@ export function ImportPanel({
 
       <ol className="flex list-decimal flex-col gap-3 pl-5 text-sm">
         <li>
-          <span>Download the template and fill in your {label}, one per row.</span>
+          <span>
+            Download the template and fill in{" "}
+            {entity === "opening_stock"
+              ? "what each warehouse holds now, one item per row"
+              : `your ${label}, one per row`}
+            .
+          </span>
           <span className="mt-2 flex flex-wrap gap-2">
             <Button asChild size="sm" variant="outline">
               <a href={`${template}?format=xlsx`}>

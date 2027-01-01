@@ -20,7 +20,7 @@ import {
 } from "@/services/spreadsheets";
 import type { Database } from "@/types/database";
 
-import { IMPORT_COLUMNS, IMPORT_ENTITY_LABELS, type ImportEntity } from "../imports";
+import { IMPORT_COLUMNS, IMPORT_ENTITY_LABELS, type ExportEntity } from "../imports";
 import type { DownloadFile } from "./imports";
 
 type Client = SupabaseClient<Database>;
@@ -114,7 +114,7 @@ async function serviceRows(client: Client, tenantId: string): Promise<Cell[][]> 
 export async function exportRecords(
   client: Client,
   tenantId: string,
-  entity: ImportEntity,
+  entity: ExportEntity,
   format: SpreadsheetFormat,
 ): Promise<DownloadFile & { rows: number }> {
   const rows =
