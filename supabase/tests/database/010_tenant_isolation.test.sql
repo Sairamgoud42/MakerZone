@@ -213,7 +213,12 @@ begin
   insert into public.product_categories (id, tenant_id, name) values (p_tenant, p_tenant, 'Hair care');
   insert into public.product_categories (tenant_id, parent_id, name) values (p_tenant, p_tenant, 'Shampoo');
   insert into public.products (id, tenant_id, category_id, name, hsn_code) values (p_tenant, p_tenant, p_tenant, 'Argan shampoo', '3305');
-  insert into public.product_variants (tenant_id, product_id, sku, selling_price) values (p_tenant, p_tenant, 'ARG-250', 450);
+  insert into public.product_variants (id, tenant_id, product_id, sku, selling_price) values (p_tenant, p_tenant, p_tenant, 'ARG-250', 450);
+  -- Warehouses and the stock ledger (13.2): a warehouse, its opening stock and the balance.
+  insert into public.warehouses (id, tenant_id, branch_id, name, code, is_default) values (p_tenant, p_tenant, v_branch, 'Main store', 'MAIN', true);
+  insert into public.stock_balances (tenant_id, variant_id, warehouse_id, qty_on_hand, avg_cost) values (p_tenant, p_tenant, p_tenant, 12, 300);
+  insert into public.inventory_transactions (tenant_id, variant_id, warehouse_id, txn_type, qty_in, unit_cost, balance_after)
+  values (p_tenant, p_tenant, p_tenant, 'opening', 12, 300, 12);
 end;
 $$;
 

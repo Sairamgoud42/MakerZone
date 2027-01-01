@@ -2,6 +2,7 @@ import {
   Armchair,
   ArrowLeftRight,
   Banknote,
+  Boxes,
   BellRing,
   Blocks,
   BookOpen,
@@ -41,6 +42,7 @@ import {
   Store,
   Users,
   Wallet,
+  Warehouse,
 } from "lucide-react";
 
 /** Icons by link. A new page without one gets a plain dot, never an error. */
@@ -53,6 +55,8 @@ const ICONS: Record<string, LucideIcon> = {
   "/customers": ContactRound,
   "/services": Scissors,
   "/products": Package,
+  "/stock": Boxes,
+  "/warehouses": Warehouse,
   "/staff": IdCard,
   "/import-export": ArrowLeftRight,
   "/calendar": CalendarDays,

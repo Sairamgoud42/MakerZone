@@ -2414,6 +2414,86 @@ export type Database = {
           },
         ];
       };
+      inventory_transactions: {
+        Row: {
+          balance_after: number;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          note: string | null;
+          occurred_at: string;
+          qty_in: number;
+          qty_out: number;
+          seq: number;
+          source_id: string | null;
+          source_type: string | null;
+          tenant_id: string;
+          txn_type: string;
+          unit_cost: number;
+          variant_id: string;
+          warehouse_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          balance_after: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          note?: string | null;
+          occurred_at?: string;
+          qty_in?: number;
+          qty_out?: number;
+          seq?: never;
+          source_id?: string | null;
+          source_type?: string | null;
+          tenant_id: string;
+          txn_type: string;
+          unit_cost?: number;
+          variant_id: string;
+          warehouse_id: string;
+        };
+        Update: {
+          balance_after?: number;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          note?: string | null;
+          occurred_at?: string;
+          qty_in?: number;
+          qty_out?: number;
+          seq?: never;
+          source_id?: string | null;
+          source_type?: string | null;
+          tenant_id?: string;
+          txn_type?: string;
+          unit_cost?: number;
+          variant_id?: string;
+          warehouse_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "inventory_transactions_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "inventory_transactions_variant_fkey";
+            columns: ["tenant_id", "variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "inventory_transactions_warehouse_fkey";
+            columns: ["tenant_id", "warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       invitations: {
         Row: {
           accepted_at: string | null;
@@ -4620,6 +4700,59 @@ export type Database = {
           },
         ];
       };
+      stock_balances: {
+        Row: {
+          avg_cost: number;
+          qty_on_hand: number;
+          qty_reserved: number;
+          tenant_id: string;
+          updated_at: string;
+          variant_id: string;
+          warehouse_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          avg_cost?: number;
+          qty_on_hand?: number;
+          qty_reserved?: number;
+          tenant_id: string;
+          updated_at?: string;
+          variant_id: string;
+          warehouse_id: string;
+        };
+        Update: {
+          avg_cost?: number;
+          qty_on_hand?: number;
+          qty_reserved?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          variant_id?: string;
+          warehouse_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_balances_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_balances_variant_fkey";
+            columns: ["tenant_id", "variant_id"];
+            isOneToOne: false;
+            referencedRelation: "product_variants";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "stock_balances_warehouse_fkey";
+            columns: ["tenant_id", "warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
       subscription_changes: {
         Row: {
           authorized_at: string | null;
@@ -5910,6 +6043,7 @@ export type Database = {
       };
       tenant_settings: {
         Row: {
+          allow_negative_stock: boolean;
           booking_settings: NonNullable<Json>;
           created_at: string;
           currency: string;
@@ -5929,6 +6063,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          allow_negative_stock?: boolean;
           booking_settings?: NonNullable<Json>;
           created_at?: string;
           currency?: string;
@@ -5947,6 +6082,7 @@ export type Database = {
           updated_by?: string | null;
         };
         Update: {
+          allow_negative_stock?: boolean;
           booking_settings?: NonNullable<Json>;
           created_at?: string;
           currency?: string;
@@ -6247,6 +6383,64 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "roles";
             referencedColumns: ["tenant_id", "id"];
+          },
+        ];
+      };
+      warehouses: {
+        Row: {
+          branch_id: string;
+          code: string;
+          created_at: string;
+          created_by: string | null;
+          deleted_at: string | null;
+          id: string;
+          is_default: boolean;
+          name: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          branch_id: string;
+          code: string;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          is_default?: boolean;
+          name: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          branch_id?: string;
+          code?: string;
+          created_at?: string;
+          created_by?: string | null;
+          deleted_at?: string | null;
+          id?: string;
+          is_default?: boolean;
+          name?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "warehouses_branch_fkey";
+            columns: ["tenant_id", "branch_id"];
+            isOneToOne: false;
+            referencedRelation: "tenant_branches";
+            referencedColumns: ["tenant_id", "id"];
+          },
+          {
+            foreignKeyName: "warehouses_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
           },
         ];
       };
@@ -6642,6 +6836,7 @@ export type Database = {
         Returns: string;
       };
       create_tax_rate: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
+      create_warehouse: { Args: { p_data: Json; p_tenant_id: string }; Returns: string };
       customer_bookings: {
         Args: { p_customer_id: string; p_tenant_id: string };
         Returns: Json;
@@ -6748,6 +6943,7 @@ export type Database = {
       delete_service_category: { Args: { p_category_id: string }; Returns: undefined };
       delete_staff_break: { Args: { p_break_id: string }; Returns: undefined };
       delete_tag: { Args: { p_tag_id: string; p_tenant_id: string }; Returns: undefined };
+      delete_warehouse: { Args: { p_warehouse_id: string }; Returns: undefined };
       deposit_refunds_due: {
         Args: { p_appointment_id?: string; p_limit?: number; p_tenant_id?: string };
         Returns: Json;
@@ -6989,6 +7185,7 @@ export type Database = {
         };
         Returns: string;
       };
+      record_opening_stock: { Args: { p_data: Json; p_tenant_id: string }; Returns: Json };
       record_payments: {
         Args: { p_idempotency_key?: string; p_invoice_id: string; p_payments: Json };
         Returns: Json;
@@ -7283,6 +7480,10 @@ export type Database = {
       };
       update_follow_up: { Args: { p_changes: Json; p_follow_up_id: string; p_tenant_id: string }; Returns: undefined };
       update_holiday: { Args: { p_changes: Json; p_holiday_id: string }; Returns: undefined };
+      update_inventory_settings: {
+        Args: { p_changes: Json; p_tenant_id: string };
+        Returns: undefined;
+      };
       update_member_access: {
         Args: {
           p_all_branches: boolean;
@@ -7342,6 +7543,10 @@ export type Database = {
       };
       update_tenant_settings: {
         Args: { p_changes: Json; p_tenant_id: string };
+        Returns: undefined;
+      };
+      update_warehouse: {
+        Args: { p_changes: Json; p_warehouse_id: string };
         Returns: undefined;
       };
       write_audit_log: {

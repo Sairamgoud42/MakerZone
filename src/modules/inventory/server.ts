@@ -1,0 +1,26 @@
+/** Server-only API of the inventory module. Client code imports "@/modules/inventory". */
+import "server-only";
+
+export {
+  STOCK_LIST_LIMIT,
+  listStock,
+  listStockItems,
+  listStockLedger,
+  recordOpeningStock,
+  type LedgerEntry,
+  type LedgerPage,
+  type OpeningStockResult,
+  type StockItem,
+  type StockRow,
+} from "./services/stock";
+export {
+  createWarehouse,
+  deleteWarehouse,
+  getInventorySettings,
+  getWarehouse,
+  listWarehouses,
+  updateInventorySettings,
+  updateWarehouse,
+  type InventorySettings,
+  type Warehouse,
+} from "./services/warehouses";

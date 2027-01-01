@@ -1055,7 +1055,27 @@ One catalogue of what the business sells (FR-CORE-04, FR-INV-01), shared by Inve
 - **Who changes what:** the catalogue belongs to the whole business, so `core.product.create` / `update` / `delete` need access to all branches. Adding, changing or removing a variant is `core.product.update`. Reads go through RLS (`core.product.view`); writes only through the catalogue functions, which audit (`product.*`, `product_variant.*`, `product_category.*`).
 - **Plan limit:** live products (not variants) count towards `products`: 200 on Starter, 2,000 on Growth and 10,000 on Professional to start with (Super Admin changes them under Plans).
 - **Tax rates:** a rate a product uses can't be deactivated, as for services (409).
-- **Not yet:** stock and warehouses, selling products on bills, import and export, and slugs and visibility for the online store. These come in the next Phase 13 and 14 tasks.
+- **Not yet:** selling products on bills, import and export, and slugs and visibility for the online store. These come in the next Phase 13 and 14 tasks. Stock and warehouses: Task 13.2 below.
+
+## Warehouses and stock (Task 13.2)
+
+Where stock is kept and how it moves (FR-INV-02, FR-INV-03, FR-INV-08, FR-INV-10, FR-INV-13), in the Inventory module (Professional and Enterprise). Code: `src/modules/inventory` (`stock.ts`, `services/warehouses.ts`, `services/stock.ts`). Pages: `/stock` (what each warehouse holds and its value), `/stock/opening`, `/stock/ledger` and `/warehouses` (with the stock rules).
+
+| Endpoint                                                                    | Does                                                                                                                        |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `GET` / `POST /api/v1/warehouses`                                           | by branch, each branch's default first; create `{ branchId, name, code?, isDefault? }`                                      |
+| `GET` / `PATCH` / `DELETE /api/v1/warehouses/{id}`                          | read; rename, recode or make it the default; remove an empty one (409 while it holds stock; soft, 204)                      |
+| `GET /api/v1/stock-balances?warehouseId=&q=&low=true`                       | on hand, reserved, average cost and value per item and warehouse; `q`: name, SKU or barcode; `low`: at or below the minimum |
+| `GET /api/v1/inventory-transactions?warehouseId=&variantId=&before=&limit=` | the stock ledger, newest first, with the balance after each movement; `{ data, nextBefore }`                                |
+| `POST /api/v1/opening-stock`                                                | `{ warehouseId, note?, lines: [{ variantId, quantity, unitCost? }] }`: 1 to 200 items; 201 `{ id, lines }`                  |
+| `GET` / `PATCH /api/v1/inventory-settings`                                  | `{ allowNegativeStock }`                                                                                                    |
+
+- **Warehouses** belong to a branch (branch-wise inventory, §24 D10); the branch is fixed once created. Codes are unique in the business (left empty: the next free `WH-1`). Each branch has one default warehouse: its first one, or the one made default. The default goes last, and only an empty warehouse can be removed; its history stays in the ledger.
+- **Stock** lives only in `stock_balances` (variant × warehouse): on hand, reserved (for sales orders, later) and the weighted average cost. Every movement is a line in `inventory_transactions`, the append-only stock ledger (a trigger refuses changes). Each line has its type (`opening`, `grn`, `issue`, `sale`, `return`, `adjust`, `transfer_out`, `transfer_in`), quantity in or out, cost, the balance after it and the document that made it.
+- **`app_private.stock_move()`** is the only way stock changes. It locks the balance row, so concurrent movements of the same item and warehouse run one after another and never oversell. It writes the ledger line and the balance in the same transaction. Goods in update the average cost; goods out are valued at it. It refuses to take stock below zero (MZ043, 409 "Not enough stock: 12 on hand.") unless the business allows negative stock (Warehouses → Stock rules, `business_admin.settings.update`). Goods receipts, sales, transfers and adjustments will all go through it.
+- **Opening stock:** what a warehouse holds when the business starts using Inventory. Each item is counted once per warehouse: an item that already has movements there is refused. A blank cost uses the item's purchase price.
+- **Who:** `inventory.warehouse.*` (new; the Owner, Business Admin and Inventory Manager have all of it, a Branch Manager adds and changes their own branch's warehouses, everyone who sees stock sees warehouses) and `inventory.stock.view` / `create`, each for the warehouse's branch. Reads go through RLS in the caller's branches; writes only through the functions, which also need the Inventory module and audit (`warehouse.*`, `stock.opening_recorded`).
+- **Not yet:** goods receipts and purchase orders, sales and goods issues, transfers, adjustments, batches, low-stock alerts, stock import and export, and stock reports. These come in the next Phase 13 tasks. Removing a product that still has stock is allowed for now (its balance stays, hidden); the adjustments task adds the check.
 
 ## Staff and services
 
