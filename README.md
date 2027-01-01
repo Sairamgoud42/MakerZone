@@ -1090,9 +1090,29 @@ Who the business buys from (FR-INV-05), in the Inventory module. Purchase orders
 - **One of each:** a name (any case), a code and a GSTIN belong to one supplier in the business (409 on the field). Codes are short references (`SUP-1`, `SUP-2`, … when left empty, or their own, e.g. from Tally).
 - **GST:** the GSTIN is checked and upper-cased; its first two digits are the supplier's GST state, which decides IGST or CGST + SGST on its bills. A supplier with a GSTIN always has that state.
 - **Payment terms:** days to pay a bill (0 is on receipt; up to 365); blank when not agreed.
-- **Inactive** suppliers keep their history but won't be offered for new purchases. Removing one frees its name, code and GSTIN; a supplier with open purchase orders will be refused once purchase orders exist.
+- **Inactive** suppliers keep their history but won't be offered for new purchases. Removing one frees its name, code and GSTIN; a supplier with open purchase orders can't be removed (409).
 - **Who:** the role matrix groups suppliers with purchase orders, so it is `inventory.purchase_order.*`: the Owner, Business Admin and Inventory Manager manage them, a Branch Manager sees and adds them, the Accountant sees them. Reads go through RLS; writes only through `create_supplier` / `update_supplier` / `delete_supplier`, which also need the Inventory module and audit (`supplier.*`).
-- **Not yet:** a supplier's purchases, bills and balance due (with purchase orders and supplier invoices), and importing suppliers from Excel (with the Phase 13 import/export task).
+- **Not yet:** a supplier's bills and balance due (with supplier invoices), and importing suppliers from Excel (with the Phase 13 import/export task).
+
+## Purchase orders (Task 13.5)
+
+What the business orders from a supplier, into one warehouse (FR-INV-05), in the Inventory module. Goods receipts (the next task) receive stock against an approved order. Code: `src/modules/inventory` (`purchase-orders.ts`, `services/purchase-orders.ts`). Pages: `/purchase-orders` (open ones by default), `/purchase-orders/new` and `/purchase-orders/{id}` (a draft is edited in place).
+
+| Endpoint                                                                                             | Does                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/purchase-orders?status=open\|all\|<status>&supplierId=&warehouseId=&q=&page=&pageSize=` | `{ items, total, page, pageSize }` newest first, 25 a page; `open`: draft, approved or partly received; `q`: part of the number         |
+| `POST /api/v1/purchase-orders`                                                                       | `{ supplierId, warehouseId, orderDate?, expectedDate?, notes?, lines: [{ variantId, quantity, unitCost?, taxRateId? }] }`; 201, a draft |
+| `GET` / `PATCH /api/v1/purchase-orders/{id}`                                                         | the order with its lines; change a draft (lines, when given, replace them all)                                                          |
+| `POST /api/v1/purchase-orders/{id}/approve`                                                          | draft → approved                                                                                                                        |
+| `POST /api/v1/purchase-orders/{id}/cancel`                                                           | `{ reason? }`: a draft or approved order with nothing received → cancelled                                                              |
+
+- **Statuses:** draft → approved → partly received → received, or cancelled. Only a draft changes; anything else is 409. Approving needs an active supplier.
+- **Numbers:** each branch numbers its orders like its invoices, `PO/26-27/0001` (the second branch `PO2/`), in **Settings → Numbering**, from the draft's order date. A draft keeps its number: its order date stays in that financial year and its warehouse in that branch.
+- **Lines:** 1 to 200, an item once. A blank cost is the item's purchase price; no `taxRateId` is the product's GST rate, `null` none.
+- **GST (an estimate; the supplier's bill decides):** CGST + SGST from a supplier in the branch's state, IGST from another state, none from a supplier without a GSTIN. The database works the totals out, each line rounded to paise; the form shows the same numbers while typing. Changing the supplier works them out again.
+- **Suppliers:** a supplier with open orders can't be removed (409); a removed supplier's closed orders still read, without its name.
+- **Who:** `inventory.purchase_order.*` at the order's branch: the Owner and Business Admin do everything; the Inventory Manager creates, changes and cancels (`delete`) but doesn't approve; the Accountant sees and approves; a Branch Manager sees and creates at their branches. Reads go through RLS (by branch); writes only through `create_purchase_order` / `update_purchase_order` / `approve_purchase_order` / `cancel_purchase_order`, which also need the Inventory module and audit (`purchase_order.*`).
+- **Not yet:** receiving goods (with goods receipts), sending the order to the supplier as a PDF or message, and approval rules by amount.
 
 ## Staff and services
 

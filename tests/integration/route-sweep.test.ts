@@ -31,6 +31,7 @@ import { GET as listMembers } from "@/app/api/v1/members/route";
 import { POST as postOpeningStock } from "@/app/api/v1/opening-stock/route";
 import { POST as postProductCategory } from "@/app/api/v1/product-categories/route";
 import { POST as postProduct } from "@/app/api/v1/products/route";
+import { POST as postPurchaseOrder } from "@/app/api/v1/purchase-orders/route";
 import { POST as postCategory } from "@/app/api/v1/service-categories/route";
 import { PUT as putServiceStaff } from "@/app/api/v1/services/[id]/staff/route";
 import { POST as postService } from "@/app/api/v1/services/route";
@@ -202,6 +203,8 @@ const BODIES: Record<string, unknown> = {
   "PATCH /api/v1/tax-rates/[id]": { name: "Hacked" },
   "PATCH /api/v1/warehouses/[id]": { name: "Hacked", isDefault: true },
   "PATCH /api/v1/suppliers/[id]": { name: "Hacked", isActive: false },
+  "PATCH /api/v1/purchase-orders/[id]": { notes: "Hacked" },
+  "POST /api/v1/purchase-orders/[id]/cancel": { reason: "Hacked" },
   "PATCH /api/v1/inventory-settings": { allowNegativeStock: true },
   // "POST /api/v1/opening-stock": set once Glow's warehouse exists.
   "POST /api/v1/appointments/[id]/cancel": { reason: "Hacked" },
@@ -238,6 +241,7 @@ const RECORDS = [
   ["product_variants", "variant"],
   ["warehouses", "warehouse"],
   ["suppliers", "supplier"],
+  ["purchase_orders", "purchaseOrder"],
 ] as const;
 type Glow = Record<(typeof RECORDS)[number][1], string> & { tenant: string; owner: string };
 
@@ -371,6 +375,12 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
       gstin: "29ABCDE1234F1Z5",
       paymentTermsDays: 30,
     });
+    glow.purchaseOrder = await create(postPurchaseOrder, "/api/v1/purchase-orders", {
+      supplierId: glow.supplier,
+      warehouseId: glow.warehouse,
+      notes: `${MARKER} order`,
+      lines: [{ variantId: glow.variant, quantity: "3", unitCost: "200" }],
+    });
     const members = await call(listMembers, "/api/v1/members", as);
     const owner = (members.json.data as { id: string; userId: string }[] | undefined)?.find(
       (m) => m.userId === asha.id,
@@ -409,6 +419,7 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
         "product-variants": glow.variant,
         warehouses: glow.warehouse,
         suppliers: glow.supplier,
+        "purchase-orders": glow.purchaseOrder,
       }[resource ?? ""];
       if (record) return record;
     }

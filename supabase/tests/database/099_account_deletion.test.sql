@@ -293,6 +293,12 @@ begin
   -- Suppliers (13.4).
   insert into public.suppliers (id, tenant_id, code, name, gstin, state_code)
   values (p_tenant, p_tenant, 'SUP-1', 'Kerala Oils', '32ABCDE1234F1Z5', '32');
+  -- Purchase orders (13.5): a draft with one line.
+  insert into public.purchase_orders (id, tenant_id, branch_id, warehouse_id, supplier_id, po_number, financial_year,
+    order_date, subtotal, total)
+  values (p_tenant, p_tenant, v_branch, p_tenant, p_tenant, 'PO/26-27/0001', '2026-27', date '2027-01-01', 2500, 2500);
+  insert into public.purchase_order_items (tenant_id, purchase_order_id, variant_id, sort, quantity, unit_cost, amount, total)
+  values (p_tenant, p_tenant, p_tenant, 0, 10, 250, 2500, 2500);
 end;
 $$;
 
