@@ -35,7 +35,7 @@ export function ResetPasswordForm() {
   );
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form method="post" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <FormError message={rootError?.message} />
       {rootError?.type === "UNAUTHENTICATED" && (
         <Link href="/forgot-password" className="-mt-2 text-sm underline-offset-4 hover:underline">

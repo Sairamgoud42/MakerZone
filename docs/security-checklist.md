@@ -316,7 +316,9 @@ Remove each entry when a fixed version lands (Dependabot will open the PR).
   - **WARN** (in the report, for a person): the trade-offs above. These are `'unsafe-inline'` in the CSP; no `Cross-Origin-Embedder-Policy`, which would break Storage images and Razorpay's frames; and Turnstile's and Razorpay's scripts without SRI.
   - **IGNORE**: what doesn't apply over http on localhost (HSTS, Secure cookies), CSRF tokens (JSON APIs refused cross-site by origin instead), and informational rules.
 
-  The reports are uploaded as `zap-reports`. `X-Powered-By: Next.js` (rule 10037), found while setting the scan up, is fixed.
+  The reports are uploaded as `zap-reports`. Fixed so far:
+  - `X-Powered-By: Next.js` (rule 10037), found while setting the scan up;
+  - the first scan (rule 10024): public forms without a method were sent as GET if submitted before the page loaded, with the email and password in the URL. The sign-in, sign-up, password, MFA and business-site forms now say `method="post"`; `tests/unit/form-methods.test.ts` fails on a public form without one.
 
 - **Open (CR):**
   - a ZAP scan of a Preview or staging deployment, signed in, by a person (it needs the deployment and a test account)

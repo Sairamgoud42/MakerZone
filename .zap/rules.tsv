@@ -17,6 +17,8 @@
 10010	WARN	(Cookie without HttpOnly: Supabase's browser client reads its session cookie)
 10003	WARN	(Vulnerable JS library (Retire.js): check against pnpm audit)
 90022	WARN	(Application error disclosure: check the page)
+10024	WARN	(Sensitive data in a URL: public forms are POST (tests/unit/form-methods.test.ts); check any new one)
+10031	WARN	(A request value in an HTML attribute: React escapes it; check it isn't a URL or an event handler)
 10035	IGNORE	(HSTS: the scan runs over http on localhost; production sends it (security-headers.test.ts))
 10011	IGNORE	(Cookie without Secure: http on localhost; production cookies are Secure)
 10202	IGNORE	(No anti-CSRF tokens: state changes are JSON API calls, refused cross-site by origin (security.spec.ts))

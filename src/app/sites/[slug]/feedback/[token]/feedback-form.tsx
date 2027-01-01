@@ -79,6 +79,7 @@ export function FeedbackForm({ token, initial }: { token: string; initial: Feedb
 
   return (
     <form
+      method="post"
       noValidate
       aria-label="Your feedback"
       onSubmit={(e) => {

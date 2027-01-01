@@ -70,6 +70,7 @@ export function CustomerSignIn({ siteKey }: { siteKey?: string }) {
   if (!sent) {
     return (
       <form
+        method="post"
         className={FORM}
         onSubmit={(e) => {
           e.preventDefault();
@@ -118,6 +119,7 @@ export function CustomerSignIn({ siteKey }: { siteKey?: string }) {
 
   return (
     <form
+      method="post"
       className={FORM}
       onSubmit={(e) => {
         e.preventDefault();

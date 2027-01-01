@@ -258,6 +258,7 @@ export function BookingPortal({
 
   return (
     <form
+      method="post"
       className="flex flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
