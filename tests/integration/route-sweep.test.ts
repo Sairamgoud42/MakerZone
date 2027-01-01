@@ -37,6 +37,7 @@ import { POST as postService } from "@/app/api/v1/services/route";
 import { PUT as putSchedule } from "@/app/api/v1/staff/[id]/schedules/route";
 import { POST as postStaff } from "@/app/api/v1/staff/route";
 import { POST as postTaxRate } from "@/app/api/v1/tax-rates/route";
+import { POST as postSupplier } from "@/app/api/v1/suppliers/route";
 import { POST as postWarehouse } from "@/app/api/v1/warehouses/route";
 
 import {
@@ -200,6 +201,7 @@ const BODIES: Record<string, unknown> = {
   "PATCH /api/v1/staff/[id]": { displayName: "Hacked" },
   "PATCH /api/v1/tax-rates/[id]": { name: "Hacked" },
   "PATCH /api/v1/warehouses/[id]": { name: "Hacked", isDefault: true },
+  "PATCH /api/v1/suppliers/[id]": { name: "Hacked", isActive: false },
   "PATCH /api/v1/inventory-settings": { allowNegativeStock: true },
   // "POST /api/v1/opening-stock": set once Glow's warehouse exists.
   "POST /api/v1/appointments/[id]/cancel": { reason: "Hacked" },
@@ -235,6 +237,7 @@ const RECORDS = [
   ["products", "product"],
   ["product_variants", "variant"],
   ["warehouses", "warehouse"],
+  ["suppliers", "supplier"],
 ] as const;
 type Glow = Record<(typeof RECORDS)[number][1], string> & { tenant: string; owner: string };
 
@@ -363,6 +366,11 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
       note: "Hacked",
       lines: [{ variantId: glow.variant, quantity: "1000" }],
     };
+    glow.supplier = await create(postSupplier, "/api/v1/suppliers", {
+      name: `${MARKER} Oils`,
+      gstin: "29ABCDE1234F1Z5",
+      paymentTermsDays: 30,
+    });
     const members = await call(listMembers, "/api/v1/members", as);
     const owner = (members.json.data as { id: string; userId: string }[] | undefined)?.find(
       (m) => m.userId === asha.id,
@@ -400,6 +408,7 @@ describe.skipIf(!INTEGRATION)("every route refuses who mustn't use it", () => {
         "product-categories": glow.productCategory,
         "product-variants": glow.variant,
         warehouses: glow.warehouse,
+        suppliers: glow.supplier,
       }[resource ?? ""];
       if (record) return record;
     }

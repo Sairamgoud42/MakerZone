@@ -1,6 +1,6 @@
 /**
- * Database errors of the warehouse and stock functions, as AppErrors
- * (migration 20270123090000). A 22023 message starts with the field it is
+ * Database errors of the warehouse, stock and supplier functions, as AppErrors
+ * (migrations 20270123090000, 20270125090000). A 22023 message starts with the field it is
  * about ("lines.2.quantity: enter a quantity above 0"); the issue goes there.
  */
 import "server-only";
@@ -20,11 +20,16 @@ const FIELD_NAMES: Record<string, string> = {
   variant_id: "variantId",
   unit_cost: "unitCost",
   "unit cost": "unitCost",
+  contact_person: "contactPerson",
+  phone_e164: "phone",
+  state_code: "stateCode",
+  payment_terms_days: "paymentTermsDays",
+  is_active: "isActive",
 };
 
 /** "lines.2.variant_id: choose a product" → { path: "lines.2.variantId", message: "Choose a product." } */
 export function splitFieldMessage(message: string): { path: string | null; message: string } {
-  const match = /^([a-z_ ]+|lines\.\d+\.[a-z_]+): (.+)$/.exec(message);
+  const match = /^([a-z][a-z0-9_ ]*|lines\.\d+\.[a-z_]+): (.+)$/.exec(message);
   if (!match) return { path: null, message: sentence(message) };
   const path = match[1]
     .split(".")
@@ -39,6 +44,9 @@ const ERRORS: DatabaseErrorOptions = {
     warehouses_name_key: issue("name", "This branch already has a warehouse with this name."),
     warehouses_code_format: issue("code", "Use up to 12 letters, digits or dashes."),
     warehouses_code_key: issue("code", "Another warehouse already uses this code."),
+    suppliers_name_key: issue("name", "Another supplier already has this name."),
+    suppliers_code_key: issue("code", "Another supplier already uses this code."),
+    suppliers_gstin_key: issue("gstin", "Another supplier has this GSTIN."),
   },
   codes: {
     "22023": (e) => {

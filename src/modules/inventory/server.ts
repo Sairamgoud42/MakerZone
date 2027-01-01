@@ -14,6 +14,15 @@ export {
   type StockRow,
 } from "./services/stock";
 export {
+  createSupplier,
+  deleteSupplier,
+  getSupplier,
+  listSuppliers,
+  updateSupplier,
+  type Supplier,
+  type SupplierPage,
+} from "./services/suppliers";
+export {
   createWarehouse,
   deleteWarehouse,
   getInventorySettings,
